@@ -1,4 +1,5 @@
 import { cookies, headers } from 'next/headers';
+import type { UserProfile } from '@prisma/client';
 
 import { buildGuestUserEmail, getGuestPlaceholderName, guestSessionCookieName } from '@/lib/auth-session';
 import { getUserForNativeSessionToken } from '@/lib/auth/native-session';
@@ -55,27 +56,6 @@ async function readNativeSessionToken() {
   }
 }
 
-/** True when Prisma rejected a write because a unique constraint (here: the guest email) already exists. */
-function isUniqueConstraintError(error: unknown) {
-  return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2002';
-}
-
-/**
- * Pages load several things in parallel (e.g. history + favorites), and each one may be the first to
- * create the guest user for a new session. The losers of that race hit the unique email constraint;
- * they just read the row the winner created instead of failing the whole render.
- */
-async function createOrFetchGuest<T>(create: () => Promise<T>, fetchExisting: () => Promise<T | null>): Promise<T> {
-  try {
-    return await create();
-  } catch (error) {
-    if (!isUniqueConstraintError(error)) throw error;
-    const existing = await fetchExisting();
-    if (!existing) throw error;
-    return existing;
-  }
-}
-
 async function getOrCreateGuestUserWithProfile() {
   const sessionId = await readGuestSessionId();
   if (!sessionId) {
@@ -83,66 +63,39 @@ async function getOrCreateGuestUserWithProfile() {
   }
 
   const email = buildGuestUserEmail(sessionId);
-
-  const existing = await prisma.user.findUnique({
+  const user = await prisma.user.upsert({
     where: { email },
-    include: { profile: true },
-  });
-
-  if (existing) {
-    return existing;
-  }
-
-  const created = await createOrFetchGuest(() => prisma.user.create({
-    data: {
+    update: {},
+    create: {
       name: getGuestPlaceholderName(),
       email,
       demo: true,
-      profile: {
-        create: {
-          age: defaultProfileSettings.age ?? null,
-          heightCm: defaultProfileSettings.heightCm ?? null,
-          weightLbs: defaultProfileSettings.weightLbs ?? null,
-          goal: defaultProfileSettings.goal,
-          activityLevel: defaultProfileSettings.activityLevel,
-          dailyCalorieGoal: defaultProfileSettings.dailyCalorieGoal,
-          proteinGoal: defaultProfileSettings.proteinGoal,
-          aiPreferenceNotes: defaultProfileSettings.nutritionPreferences ?? null,
-        },
-      },
     },
-    include: { profile: true },
-  }), () => prisma.user.findUnique({ where: { email }, include: { profile: true } }));
+  });
 
-  return ensureProfileForUser(created);
+  return ensureProfileForUser(user);
 }
 
-async function ensureProfileForUser<T extends { id: string; profile?: unknown | null }>(user: T | null) {
-  if (!user || user.profile) {
-    return user;
-  }
+async function ensureProfileForUser<T extends { id: string; profile?: UserProfile | null }>(user: T | null) {
+  if (!user) return null;
+  if (user.profile) return { ...user, profile: user.profile };
 
-  return prisma.user.update({
-    where: { id: user.id },
-    data: {
-      profile: {
-        upsert: {
-          create: {
-            age: defaultProfileSettings.age ?? null,
-            heightCm: defaultProfileSettings.heightCm ?? null,
-            weightLbs: defaultProfileSettings.weightLbs ?? null,
-            goal: defaultProfileSettings.goal,
-            activityLevel: defaultProfileSettings.activityLevel,
-            dailyCalorieGoal: defaultProfileSettings.dailyCalorieGoal,
-            proteinGoal: defaultProfileSettings.proteinGoal,
-            aiPreferenceNotes: defaultProfileSettings.nutritionPreferences ?? null,
-          },
-          update: {},
-        },
-      },
+  const profile = await prisma.userProfile.upsert({
+    where: { userId: user.id },
+    create: {
+      userId: user.id,
+      age: defaultProfileSettings.age ?? null,
+      heightCm: defaultProfileSettings.heightCm ?? null,
+      weightLbs: defaultProfileSettings.weightLbs ?? null,
+      goal: defaultProfileSettings.goal,
+      activityLevel: defaultProfileSettings.activityLevel,
+      dailyCalorieGoal: defaultProfileSettings.dailyCalorieGoal,
+      proteinGoal: defaultProfileSettings.proteinGoal,
+      aiPreferenceNotes: defaultProfileSettings.nutritionPreferences ?? null,
     },
-    include: { profile: true },
+    update: {},
   });
+  return { ...user, profile };
 }
 
 async function getOrCreateGuestUserId() {
@@ -152,23 +105,16 @@ async function getOrCreateGuestUserId() {
   }
 
   const email = buildGuestUserEmail(sessionId);
-  const existing = await prisma.user.findUnique({
+  return prisma.user.upsert({
     where: { email },
-    select: { id: true },
-  });
-
-  if (existing) {
-    return existing;
-  }
-
-  return createOrFetchGuest(() => prisma.user.create({
-    data: {
+    update: {},
+    create: {
       name: getGuestPlaceholderName(),
       email,
       demo: true,
     },
     select: { id: true },
-  }), () => prisma.user.findUnique({ where: { email }, select: { id: true } }));
+  });
 }
 
 export async function getCurrentUserWithProfile() {
@@ -186,10 +132,7 @@ export async function getCurrentUserWithProfile() {
     return guestUser;
   }
 
-  return ensureProfileForUser(await prisma.user.findFirst({
-    orderBy: { createdAt: 'asc' },
-    include: { profile: true },
-  }));
+  return null;
 }
 
 export async function getCurrentUserId() {
@@ -207,10 +150,5 @@ export async function getCurrentUserId() {
     return guestUser.id;
   }
 
-  const user = await prisma.user.findFirst({
-    orderBy: { createdAt: 'asc' },
-    select: { id: true },
-  });
-
-  return user?.id ?? null;
+  return null;
 }
