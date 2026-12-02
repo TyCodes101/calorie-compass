@@ -4,19 +4,24 @@ import { NextResponse } from 'next/server';
 import { guestSessionCookieName } from '@/lib/auth-session';
 
 export function proxy(request: NextRequest) {
-  const response = NextResponse.next();
-
-  if (!request.cookies.get(guestSessionCookieName)?.value) {
-    response.cookies.set({
-      name: guestSessionCookieName,
-      value: crypto.randomUUID(),
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 365,
-    });
+  if (request.cookies.get(guestSessionCookieName)?.value) {
+    return NextResponse.next();
   }
+
+  // First visit: mint the guest session and also put it on the incoming request, so server components rendering
+  // this same request resolve the new guest instead of seeing "no session".
+  const sessionId = crypto.randomUUID();
+  request.cookies.set(guestSessionCookieName, sessionId);
+  const response = NextResponse.next({ request: { headers: request.headers } });
+  response.cookies.set({
+    name: guestSessionCookieName,
+    value: sessionId,
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: 60 * 60 * 24 * 365,
+  });
 
   return response;
 }
