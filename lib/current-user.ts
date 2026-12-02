@@ -55,6 +55,27 @@ async function readNativeSessionToken() {
   }
 }
 
+/** True when Prisma rejected a write because a unique constraint (here: the guest email) already exists. */
+function isUniqueConstraintError(error: unknown) {
+  return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2002';
+}
+
+/**
+ * Pages load several things in parallel (e.g. history + favorites), and each one may be the first to
+ * create the guest user for a new session. The losers of that race hit the unique email constraint;
+ * they just read the row the winner created instead of failing the whole render.
+ */
+async function createOrFetchGuest<T>(create: () => Promise<T>, fetchExisting: () => Promise<T | null>): Promise<T> {
+  try {
+    return await create();
+  } catch (error) {
+    if (!isUniqueConstraintError(error)) throw error;
+    const existing = await fetchExisting();
+    if (!existing) throw error;
+    return existing;
+  }
+}
+
 async function getOrCreateGuestUserWithProfile() {
   const sessionId = await readGuestSessionId();
   if (!sessionId) {
@@ -72,7 +93,7 @@ async function getOrCreateGuestUserWithProfile() {
     return existing;
   }
 
-  return prisma.user.create({
+  const created = await createOrFetchGuest(() => prisma.user.create({
     data: {
       name: getGuestPlaceholderName(),
       email,
@@ -91,7 +112,9 @@ async function getOrCreateGuestUserWithProfile() {
       },
     },
     include: { profile: true },
-  });
+  }), () => prisma.user.findUnique({ where: { email }, include: { profile: true } }));
+
+  return ensureProfileForUser(created);
 }
 
 async function ensureProfileForUser<T extends { id: string; profile?: unknown | null }>(user: T | null) {
@@ -138,14 +161,14 @@ async function getOrCreateGuestUserId() {
     return existing;
   }
 
-  return prisma.user.create({
+  return createOrFetchGuest(() => prisma.user.create({
     data: {
       name: getGuestPlaceholderName(),
       email,
       demo: true,
     },
     select: { id: true },
-  });
+  }), () => prisma.user.findUnique({ where: { email }, select: { id: true } }));
 }
 
 export async function getCurrentUserWithProfile() {
