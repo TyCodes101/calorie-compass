@@ -266,6 +266,22 @@ struct PrivacyAboutSheet: View {
                         }
 
                         AppCard(padding: 16) {
+                            VStack(alignment: .leading, spacing: 12) {
+                                SectionHeader("Policies & Help")
+                                Link(destination: AppConfig.privacyPolicyURL) {
+                                    Label("Privacy Policy", systemImage: "doc.text")
+                                        .font(.subheadline.weight(.semibold))
+                                }
+                                .accessibilityHint("Opens the MacroMesh privacy policy in Safari.")
+                                Link(destination: AppConfig.supportURL) {
+                                    Label("Support", systemImage: "questionmark.circle")
+                                        .font(.subheadline.weight(.semibold))
+                                }
+                                .accessibilityHint("Opens MacroMesh support in Safari.")
+                            }
+                        }
+
+                        AppCard(padding: 16) {
                             VStack(alignment: .leading, spacing: 10) {
                                 SectionHeader("About MacroMesh", subtitle: "A calmer way to stay consistent.")
                                 Text("MacroMesh helps you log meals naturally, review every estimate before saving, and track calories + macros over time.")

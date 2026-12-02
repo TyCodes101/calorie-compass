@@ -4,8 +4,16 @@ import { verifyAppleIdentityToken } from '@/lib/auth/apple-token-verification';
 import { getNativeAuthScaffoldStatus, validateNativeAppleAuthRequest } from '@/lib/auth/native-auth-contract';
 import { hasNativeSessionPersistence, issueNativeSessionForAppleIdentity } from '@/lib/auth/native-session';
 
+/** The shipped iOS bundle ID. Native Sign in with Apple tokens carry it as their audience. */
+const DEFAULT_NATIVE_APPLE_AUDIENCE = 'com.tycodes.macromate';
+
 function getExpectedAppleAudience() {
-  return process.env.APPLE_AUTH_AUDIENCE ?? process.env.APPLE_CLIENT_ID ?? process.env.NEXT_PUBLIC_APPLE_BUNDLE_ID;
+  return (
+    process.env.APPLE_AUTH_AUDIENCE?.trim() ||
+    process.env.APPLE_CLIENT_ID?.trim() ||
+    process.env.NEXT_PUBLIC_APPLE_BUNDLE_ID?.trim() ||
+    DEFAULT_NATIVE_APPLE_AUDIENCE
+  );
 }
 
 export async function POST(request: Request) {
