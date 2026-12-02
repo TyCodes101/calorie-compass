@@ -48,8 +48,8 @@ afterEach(() => {
 
 describe('measure words stay out of provider search text', () => {
   it.each([
-    ['1 bowl of oatmeal', 'oatmeal', null, 'bowl'],
-    ['a bowl of cereal with milk', 'cereal milk', null, 'bowl'],
+    ['1 bowl of oatmeal', 'oatmeal', null, null],
+    ['a bowl of cereal with milk', 'cereal milk', null, null],
     ['2 slices of pepperoni pizza', 'pepperoni pizza', 'slice', null],
     ['a cup of white rice', 'white rice', 'cup', null],
     ['half a cup of greek yogurt', 'greek yogurt', 'cup', null],
@@ -163,5 +163,53 @@ describe('USDA ranking prefers the plain preparation', () => {
       normalizedQuery: normalizeFoodQuery('grilled chicken breast'),
     });
     expect(response?.items[0]?.food_name).toBe('Chicken breast, grilled without sauce, skin not eaten');
+  });
+
+  it('keeps the sauced variant when the user asked for sauce', async () => {
+    stubUsda([
+      {
+        fdcId: 2705968,
+        description: 'Chicken breast, grilled without sauce, skin not eaten',
+        foodMeasures: [{ disseminationText: '1 cup', gramWeight: 135 }],
+        per100g: { calories: 176, protein: 29.6, carbs: 0, fat: 5.5 },
+      },
+      {
+        fdcId: 2705970,
+        description: 'Chicken breast, grilled with sauce, skin not eaten',
+        foodMeasures: [{ disseminationText: '1 cup', gramWeight: 135 }],
+        per100g: { calories: 178, protein: 24.3, carbs: 7.3, fat: 4.9 },
+      },
+    ]);
+    const response = await usdaProvider.lookup({
+      text: 'grilled chicken breast with sauce',
+      mealType: 'dinner',
+      normalizedQuery: normalizeFoodQuery('grilled chicken breast with sauce'),
+    });
+    expect(response?.items[0]?.food_name).toBe('Chicken breast, grilled with sauce, skin not eaten');
+  });
+});
+
+describe('USDA branded serving weight follows the selected measure', () => {
+  it('scales one slice by the slice weight, not the label serving weight', async () => {
+    vi.stubEnv('USDA_FDC_API_KEY', 'test-usda-key');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ foods: [{
+      ...usdaFood({
+        fdcId: 77,
+        description: 'Pepperoni pizza',
+        dataType: 'Branded',
+        foodMeasures: [{ disseminationText: '1 slice', gramWeight: 100 }],
+        per100g: { calories: 250, protein: 10, carbs: 30, fat: 10 },
+      }),
+      brandOwner: 'Acme',
+      servingSize: 200,
+      servingSizeUnit: 'g',
+    }] }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
+    const response = await usdaProvider.lookup({
+      text: 'acme pepperoni pizza 1 slice',
+      mealType: 'dinner',
+      normalizedQuery: { ...normalizeFoodQuery('1 slice acme pepperoni pizza'), brandHint: 'Acme' },
+    });
+    expect(response?.items[0]).toMatchObject({ quantity: 1, unit: 'slice' });
+    expect(response?.items[0]?.calories).toBe(250);
   });
 });

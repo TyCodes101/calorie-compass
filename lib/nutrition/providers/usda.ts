@@ -190,7 +190,9 @@ function getDirectServingWeightGrams(food: UsdaFood) {
 type PreferredUnits = ReadonlyArray<string | null | undefined>;
 
 function getServingWeightGrams(food: UsdaFood, preferredUnits: PreferredUnits = []) {
-  return getDirectServingWeightGrams(food) ?? pickNaturalServing(food, preferredUnits)?.weightGrams ?? null;
+  // The displayed unit comes from the natural serving, so its weight must drive
+  // scaling too; the label serving weight is only the fallback.
+  return pickNaturalServing(food, preferredUnits)?.weightGrams ?? getDirectServingWeightGrams(food) ?? null;
 }
 
 function findUsdaNutrient(food: UsdaFood, names: string[], nutrientNumbers: string[] = []) {
@@ -246,7 +248,7 @@ function nutrientScaleForServing(food: UsdaFood, preferredUnits: PreferredUnits 
   return naturalWeight ? naturalWeight / 100 : 1;
 }
 
-function scoreUsdaFood(food: UsdaFood, searchText: string, brandHint: string | null, unitHint: string | null) {
+function scoreUsdaFood(food: UsdaFood, searchText: string, brandHint: string | null, unitHint: string | null, requestedText: string = searchText) {
   const normalizedQuery = normalizeText(searchText);
   const normalizedDescription = normalizeText(food.description ?? '');
   const normalizedBrand = normalizeText(food.brandOwner ?? '');
@@ -287,15 +289,24 @@ function scoreUsdaFood(food: UsdaFood, searchText: string, brandHint: string | n
     score += 12;
   }
 
+  // Checked against the user's full text: the canonical search text can drop
+  // words ("grilled chicken breast with sauce" searches "grilled chicken breast").
+  const normalizedRequest = normalizeText(requestedText);
   // FNDDS lists every preparation variant ("grilled with sauce, skin eaten").
   // When the user didn't mention those additions, the plain variant is the
   // honest default; otherwise "grilled chicken breast" picked up sauce + skin.
   for (const addition of ['sauce', 'gravy', 'breaded', 'battered', 'coated', 'glazed', 'stuffed']) {
-    if (!normalizedDescription.includes(addition) || normalizedQuery.includes(addition)) continue;
-    if (new RegExp(`\\b(?:without|no)\\s+${addition}\\b`).test(normalizedDescription)) continue;
-    score -= 18;
+    if (!normalizedDescription.includes(addition)) continue;
+    const descriptionExcludes = new RegExp(`\\b(?:without|no)\\s+${addition}\\b`).test(normalizedDescription);
+    const requestExcludes = new RegExp(`\\b(?:without|no)\\s+${addition}\\b`).test(normalizedRequest);
+    const requested = normalizedRequest.includes(addition) && !requestExcludes;
+    if (descriptionExcludes) {
+      if (requested) score -= 18;
+      continue;
+    }
+    score += requested ? 18 : -18;
   }
-  if (/\bskin eaten\b/.test(normalizedDescription) && !/\bskin\b/.test(normalizedQuery) && !/\bskin not eaten\b/.test(normalizedDescription)) {
+  if (/\bskin eaten\b/.test(normalizedDescription) && !/\bskin\b/.test(normalizedRequest) && !/\bskin not eaten\b/.test(normalizedDescription)) {
     score -= 14;
   }
 
@@ -420,7 +431,7 @@ async function searchUsdaCandidates(normalizedQuery: ReturnType<typeof normalize
   const scoredPrimary = primaryFoods
     .map((food) => ({
       food,
-      score: scoreUsdaFood(food, normalizedQuery.searchText, normalizedQuery.brandHint, normalizedQuery.unitHint),
+      score: scoreUsdaFood(food, normalizedQuery.searchText, normalizedQuery.brandHint, normalizedQuery.unitHint, normalizedQuery.normalizedText || normalizedQuery.searchText),
     }))
     .filter((candidate) => candidate.score >= 44);
   const fallbackFoods = !scoredPrimary.length && !normalizedQuery.brandHint
@@ -428,7 +439,7 @@ async function searchUsdaCandidates(normalizedQuery: ReturnType<typeof normalize
     : [];
   return [...scoredPrimary, ...fallbackFoods.map((food) => ({
     food,
-    score: scoreUsdaFood(food, normalizedQuery.searchText, normalizedQuery.brandHint, normalizedQuery.unitHint),
+    score: scoreUsdaFood(food, normalizedQuery.searchText, normalizedQuery.brandHint, normalizedQuery.unitHint, normalizedQuery.normalizedText || normalizedQuery.searchText),
   })).filter((candidate) => candidate.score >= 44)]
     .sort((left, right) => right.score - left.score)
     .slice(0, 5)
@@ -454,7 +465,7 @@ export const usdaProvider: NutritionLookupProvider = {
     const chooseBestMatch = (foods: UsdaFood[] = []) => foods
       .map((food) => ({
         food,
-        score: scoreUsdaFood(food, normalizedQuery.searchText, normalizedQuery.brandHint, normalizedQuery.unitHint),
+        score: scoreUsdaFood(food, normalizedQuery.searchText, normalizedQuery.brandHint, normalizedQuery.unitHint, normalizedQuery.normalizedText || normalizedQuery.searchText),
       }))
       .filter((candidate) => candidate.score >= 44)
       .sort((left, right) => right.score - left.score)[0]?.food;

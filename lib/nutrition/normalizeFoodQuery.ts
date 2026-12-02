@@ -446,9 +446,8 @@ export function normalizeFoodQuery(text: string): NormalizedFoodQuery {
   const normalizedText = [base, ...details].filter(Boolean).join(' ').trim();
   const extracted = extractQuantity(buildNormalizedSearchText(base, details));
   const { quantity } = extracted;
-  const { remainder, measure } = stripLeadingMeasure(extracted.remainder);
+  const { remainder } = stripLeadingMeasure(extracted.remainder);
   const canonical = canonicalize(remainder);
-  const measureHint = measure && /^bowls?$/.test(measure) ? 'bowl' : null;
 
   return {
     rawText: text,
@@ -457,7 +456,7 @@ export function normalizeFoodQuery(text: string): NormalizedFoodQuery {
     matchedQuery: canonical.matchedQuery,
     quantity,
     quantityUnit: extractQuantityUnit(normalizedText),
-    unitHint: canonical.unitHint ?? measureHint,
+    unitHint: canonical.unitHint,
     brandHint: detectBrandHint(canonical.searchText) ?? detectBrandHint(normalizedText),
     requestedModifiers: extractRequestedModifiers(normalizedText),
   };
