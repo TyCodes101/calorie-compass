@@ -1,0 +1,135 @@
+name: App Store Screenshots
+
+# Captures 6.9" iPhone screenshots of the native app against a real local backend
+# with a throwaway database. Run it by hand, or push to a screenshots/* branch.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'screenshots/**'
+
+concurrency:
+  group: app-store-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      DATABASE_URL: postgresql://postgres@127.0.0.1:5432/macromesh_screenshots
+      DATABASE_URL_UNPOOLED: postgresql://postgres@127.0.0.1:5432/macromesh_screenshots
+      SCREENSHOT_DIR: ${{ github.workspace }}/app-store-screenshots
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Start throwaway Postgres
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew list postgresql@16 >/dev/null 2>&1 || brew install postgresql@16
+          PG="$(brew --prefix postgresql@16)/bin"
+          "$PG/initdb" -D "$RUNNER_TEMP/pg" -A trust -U postgres >/dev/null
+          "$PG/pg_ctl" -D "$RUNNER_TEMP/pg" -o "-p 5432" -l "$RUNNER_TEMP/pg.log" -w start
+          "$PG/createdb" -h 127.0.0.1 -U postgres macromesh_screenshots
+
+      - name: Install, migrate and build the backend
+        run: |
+          npm ci
+          npx prisma migrate deploy
+          npm run build
+
+      - name: Start the backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx next start -p 3000 > backend.log 2>&1 &
+          for attempt in {1..60}; do
+            if curl --silent --fail 'http://127.0.0.1:3000/support' >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat backend.log >&2
+          exit 1
+
+      - name: Pick a 6.9-inch simulator
+        id: simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          devices="$(xcrun simctl list devices available)"
+          for name in "iPhone 17 Pro Max" "iPhone 16 Pro Max" "iPhone Air"; do
+            line="$(printf '%s\n' "$devices" | grep -E "^[[:space:]]+${name}[[:space:]]+\(" | head -n 1 || true)"
+            if [[ -n "$line" ]]; then
+              udid="$(printf '%s' "$line" | sed -E 's/.*\(([0-9A-Fa-f-]+)\).*/\1/')"
+              echo "udid=$udid" >> "$GITHUB_OUTPUT"
+              echo "Using simulator: $name ($udid)"
+              exit 0
+            fi
+          done
+          printf '%s\n' "$devices" >&2
+          exit 1
+
+      - name: Boot simulator with a clean status bar
+        shell: bash
+        run: |
+          set -euo pipefail
+          udid='${{ steps.simulator.outputs.udid }}'
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl ui "$udid" appearance light
+          xcrun simctl status_bar "$udid" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+
+      - name: Capture screenshots
+        timeout-minutes: 25
+        env:
+          TEST_RUNNER_MACROMESH_SCREENSHOT_BASE_URL: http://127.0.0.1:3000
+          TEST_RUNNER_MACROMESH_SCREENSHOT_DIR: ${{ github.workspace }}/app-store-screenshots
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ios/CalorieCompass/CalorieCompass.xcodeproj \
+            -scheme CalorieCompass \
+            -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}' \
+            -parallel-testing-enabled NO \
+            -only-testing:CalorieCompassUITests/AppStoreScreenshotUITests \
+            -resultBundlePath screenshot-results.xcresult \
+            test | tee screenshot-test.log
+
+      - name: Check screenshot sizes
+        if: always()
+        shell: bash
+        run: |
+          ls -la "$SCREENSHOT_DIR" || true
+          for f in "$SCREENSHOT_DIR"/*.png; do
+            [[ -e "$f" ]] || continue
+            sips -g pixelWidth -g pixelHeight "$f" | tail -2 | tr '\n' ' '
+            echo " $(basename "$f")"
+          done
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-store-screenshots
+          path: app-store-screenshots
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-store-screenshot-logs
+          path: |
+            backend.log
+            screenshot-test.log
+            screenshot-results.xcresult

@@ -46,6 +46,7 @@
 		2A9100000000000000000003 /* HistorySortingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A9000000000000000000003 /* HistorySortingTests.swift */; };
 		2A9100000000000000000004 /* WeightChartSanitizerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A9000000000000000000004 /* WeightChartSanitizerTests.swift */; };
 		100000000000000000000204 /* FoodIntelligenceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000024 /* FoodIntelligenceUITests.swift */; };
+		1000000000000000000002E3 /* AppStoreScreenshotUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1000000000000000000000E3 /* AppStoreScreenshotUITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -108,6 +109,7 @@
 		2A9000000000000000000003 /* HistorySortingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistorySortingTests.swift; sourceTree = "<group>"; };
 		2A9000000000000000000004 /* WeightChartSanitizerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeightChartSanitizerTests.swift; sourceTree = "<group>"; };
 		100000000000000000000024 /* FoodIntelligenceUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodIntelligenceUITests.swift; sourceTree = "<group>"; };
+		1000000000000000000000E3 /* AppStoreScreenshotUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStoreScreenshotUITests.swift; sourceTree = "<group>"; };
 		100000000000000000000603 /* CalorieCompassUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CalorieCompassUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -195,6 +197,7 @@
 			isa = PBXGroup;
 			children = (
 				100000000000000000000024 /* FoodIntelligenceUITests.swift */,
+				1000000000000000000000E3 /* AppStoreScreenshotUITests.swift */,
 			);
 			path = ../CalorieCompassUITests;
 			sourceTree = "<group>";
@@ -288,7 +291,7 @@
 /* Begin PBXSourcesBuildPhase section */
 		100000000000000000000901 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (100000000000000000000101, 100000000000000000000102, 100000000000000000000103, 100000000000000000000104, 100000000000000000000105, 100000000000000000000106, 100000000000000000000107, 10000000000000000000011A, 10000000000000000000011B, 10000000000000000000011C, 10000000000000000000011D, 2A9310000000000000000010, 100000000000000000000108, 100000000000000000000109, 10000000000000000000010A, 10000000000000000000010B, 10000000000000000000010D, 10000000000000000000010E, 10000000000000000000010F, 100000000000000000000110, 100000000000000000000111, 100000000000000000000112, 100000000000000000000113, 100000000000000000000114, 100000000000000000000115, 100000000000000000000116, 100000000000000000000117, 100000000000000000000118, 100000000000000000000119, 2A9100000000000000000001, 2A9100000000000000000002, ); runOnlyForDeploymentPostprocessing = 0; };
 		100000000000000000000902 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (100000000000000000000201, 100000000000000000000202, 100000000000000000000203, 2A9100000000000000000003, 2A9100000000000000000004, ); runOnlyForDeploymentPostprocessing = 0; };
-		100000000000000000000904 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (100000000000000000000204, ); runOnlyForDeploymentPostprocessing = 0; };
+		100000000000000000000904 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (100000000000000000000204, 1000000000000000000002E3, ); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
