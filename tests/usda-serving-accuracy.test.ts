@@ -213,3 +213,59 @@ describe('USDA branded serving weight follows the selected measure', () => {
     expect(response?.items[0]?.calories).toBe(250);
   });
 });
+
+describe('USDA ranking prefers the plain food over mixed dishes', () => {
+  it('picks cooked white rice over beans and white rice', async () => {
+    stubUsda([
+      {
+        fdcId: 2708990,
+        description: 'Beans and white rice',
+        foodMeasures: [{ disseminationText: '1 cup', gramWeight: 170 }],
+        per100g: { calories: 164, protein: 6.5, carbs: 25.2, fat: 4.2 },
+      },
+      {
+        fdcId: 2708994,
+        description: 'Black beans and white rice',
+        foodMeasures: [{ disseminationText: '1 cup', gramWeight: 170 }],
+        per100g: { calories: 160, protein: 6, carbs: 24.4, fat: 4.3 },
+      },
+      {
+        fdcId: 2708418,
+        description: 'Rice, white, cooked, no added fat',
+        foodMeasures: [{ disseminationText: '1 cup', gramWeight: 158 }],
+        per100g: { calories: 130, protein: 2.7, carbs: 28.2, fat: 0.3 },
+      },
+    ]);
+    const response = await usdaProvider.lookup({
+      text: 'a cup of white rice',
+      mealType: 'dinner',
+      normalizedQuery: normalizeFoodQuery('a cup of white rice'),
+    });
+    expect(response?.items[0]?.food_name).toBe('Rice, white, cooked, no added fat');
+    expect(response?.items[0]?.calories).toBeCloseTo(205.4, 0);
+  });
+
+  it('still matches a mixed dish when the user asked for it', async () => {
+    stubUsda([
+      {
+        fdcId: 2708418,
+        description: 'Rice, white, cooked, no added fat',
+        foodMeasures: [{ disseminationText: '1 cup', gramWeight: 158 }],
+        per100g: { calories: 130, protein: 2.7, carbs: 28.2, fat: 0.3 },
+      },
+      {
+        fdcId: 2708994,
+        description: 'Black beans and white rice',
+        foodMeasures: [{ disseminationText: '1 cup', gramWeight: 170 }],
+        per100g: { calories: 160, protein: 6, carbs: 24.4, fat: 4.3 },
+      },
+    ]);
+    const response = await usdaProvider.lookup({
+      text: 'black beans and white rice',
+      mealType: 'dinner',
+      normalizedQuery: normalizeFoodQuery('black beans and white rice'),
+    });
+    expect(response?.items[0]?.food_name).toBe('Black beans and white rice');
+  });
+});
+

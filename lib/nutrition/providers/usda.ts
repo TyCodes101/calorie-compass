@@ -262,12 +262,27 @@ function scoreUsdaFood(food: UsdaFood, searchText: string, brandHint: string | n
   const isBranded = Boolean(food.brandOwner) || /branded/i.test(food.dataType ?? '');
   const calories = findUsdaNutrient(food, ['Energy']);
 
+  const headTokens = tokenize((food.description ?? '').split(',').slice(0, 3).join(' '));
   let score = 0;
 
   if (normalizedDescription === normalizedQuery) score += 140;
   else if (normalizedDescription.includes(normalizedQuery) || normalizedQuery.includes(normalizedDescription)) score += 92;
+  else if (queryTokens.length > 1 && queryTokens.every((token) => headTokens.includes(token))) {
+    // USDA names foods head-first ("Rice, white, cooked"), so "white rice"
+    // never matched as a substring while "Beans and white rice" did.
+    score += 80;
+  }
   score += countOverlap(queryTokens, descriptionTokens) * 10;
   score += scoreIdentityConstraints(queryTokens, descriptionTokens);
+
+  // Extra foods in the head segment ("Beans and white rice") mean a different
+  // dish than the one asked for.
+  const firstSegment = normalizeText((food.description ?? '').split(',')[0] ?? '');
+  if (/\b(?:and|with)\b/.test(firstSegment)) {
+    const extraHeadTokens = tokenize(firstSegment)
+      .filter((token) => !queryTokens.includes(token) && !['and', 'with', 'or', 'of', 'in'].includes(token));
+    score -= Math.min(extraHeadTokens.length, 3) * 24;
+  }
 
   if (brandHint) {
     const normalizedHint = normalizeText(brandHint);
