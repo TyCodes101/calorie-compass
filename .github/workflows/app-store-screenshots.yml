@@ -109,6 +109,14 @@ jobs:
             -resultBundlePath screenshot-results.xcresult \
             test | tee screenshot-test.log
 
+      - name: Show backend log and saved rows
+        if: always()
+        shell: bash
+        run: |
+          tail -n 200 backend.log || true
+          PG="$(brew --prefix postgresql@16)/bin"
+          "$PG/psql" -h 127.0.0.1 -U postgres macromesh_screenshots -c 'select id, name, email, "createdAt" from "User" order by "createdAt"' -c 'select "userId", "rawText", "date", "totalCalories" from "Meal" order by "createdAt"' || true
+
       - name: Check screenshot sizes
         if: always()
         shell: bash
