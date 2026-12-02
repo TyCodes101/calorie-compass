@@ -428,6 +428,16 @@ describe('LLM-assisted food search service', () => {
     });
   });
 
+  it.each(['Big Mac', 'a Big Mac', '2 Big Macs', 'McChicken no mayo'])('keeps the verified restaurant match for "%s" without an explicit brand', async (query) => {
+    const response = await buildFoodSearchResponse(
+      { query, customFoods: [], favoriteMeals: [], recentMeals: [] },
+      { providers: [], ai: { resolveQuery: vi.fn(async () => null) } },
+    );
+
+    expect(response.results[0]).toMatchObject({ restaurant: "McDonald's", estimated: false });
+    expect(response.results[0]?.name).toMatch(/Big Mac|McChicken/);
+  });
+
   it('rejects a contradictory preparation when a raw result is requested', async () => {
     const rawProvider: NutritionLookupProvider = {
       id: 'raw-fixture',

@@ -393,6 +393,18 @@ function conflictsWithExplicitBrand(query: string, result: FoodSearchResult, res
   return !candidate.includes(requested);
 }
 
+/**
+ * Restaurant items must match the food the user named, ignoring quantities, articles and modifiers
+ * ("2 Big Macs", "McChicken no mayo"), which normalizeFoodQuery already strips from searchText.
+ */
+function matchesFoodIdentity(identityText: string, candidate: string) {
+  const candidateCompact = compactSearchText(candidate);
+  const tokens = normalizeSearchText(identityText).split(' ').filter(Boolean);
+  if (tokens.length === 0) return true;
+  return tokens.every((token) =>
+    candidateCompact.includes(token) || (token.length > 3 && token.endsWith('s') && candidateCompact.includes(token.slice(0, -1))));
+}
+
 function conflictsWithPreparationOrContext(query: string, result: FoodSearchResult) {
   const normalizedQuery = normalizeSearchText(query);
   const candidate = normalizeSearchText([
@@ -401,9 +413,10 @@ function conflictsWithPreparationOrContext(query: string, result: FoodSearchResu
     result.restaurant ?? '',
     ...result.items.map((item) => item.food_name),
   ].join(' '));
-  const brandHint = normalizeFoodQuery(query).brandHint;
+  const parsedQuery = normalizeFoodQuery(query);
+  const brandHint = parsedQuery.brandHint;
 
-  if (!brandHint && result.restaurant && !candidate.includes(normalizedQuery)) {
+  if (!brandHint && result.restaurant && !matchesFoodIdentity(parsedQuery.searchText || query, candidate)) {
     return true;
   }
 
