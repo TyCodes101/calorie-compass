@@ -120,13 +120,14 @@ describe('native Apple auth route safety', () => {
     expect(prismaMocks.prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('fails closed when valid-shaped requests are missing server Apple audience config', async () => {
+  it('defaults the Apple audience to the shipped bundle ID when no env override is set', async () => {
     const response = await postAppleAuth({ provider: 'apple', identityToken: 'header.payload.signature', nonce: 'nonce-123' });
     const payload = await response.json();
 
-    expect(response.status).toBe(503);
+    // Audience config resolves, so verification proceeds and rejects the malformed token instead of a 503.
+    expect(response.status).toBe(401);
     expect(payload.ok).toBe(false);
-    expect(payload.code).toBe('APPLE_TOKEN_CONFIG_MISSING');
+    expect(payload.code).toBe('APPLE_TOKEN_INVALID');
     expect(prismaMocks.prisma.$transaction).not.toHaveBeenCalled();
   });
 

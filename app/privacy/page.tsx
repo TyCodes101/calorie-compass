@@ -1,0 +1,141 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+
+import { POLICY_LAST_UPDATED, SUPPORT_EMAIL, SUPPORT_PATH } from '@/lib/legal';
+
+export const metadata: Metadata = {
+  title: 'Privacy Policy · MacroMesh',
+  description: 'What MacroMesh collects, why, who processes it, and how to export or delete your data.',
+};
+
+const sections: { heading: string; body: React.ReactNode }[] = [
+  {
+    heading: 'What we collect',
+    body: (
+      <ul className="list-disc space-y-2 pl-5">
+        <li>
+          <strong>Meal logs you save:</strong> the text you type to describe a meal, the foods, portions, calories and
+          macros you confirm, and when you logged them.
+        </li>
+        <li>
+          <strong>Profile and goals you enter:</strong> calorie and protein goals, and optionally age, height, weight,
+          activity level, and weight entries.
+        </li>
+        <li>
+          <strong>Account details:</strong> if you choose Sign in with Apple, we receive a stable Apple user identifier
+          and, if you share it, your email address (which may be an Apple private relay address). Guest mode uses a
+          random identifier stored in a cookie or on your device instead.
+        </li>
+        <li>
+          <strong>Barcodes and photos:</strong> barcode numbers you scan are looked up to find the product. Photos you
+          pick for label review stay on your device and are not uploaded.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    heading: 'What we do not collect',
+    body: (
+      <p>
+        No advertising identifiers, no cross-app tracking, no location, no contacts, and no third-party analytics or ad
+        SDKs. We do not sell or share your data for advertising.
+      </p>
+    ),
+  },
+  {
+    heading: 'How we use it',
+    body: (
+      <p>
+        Only to run the app: to turn your meal descriptions into nutrition estimates, save and show your history and
+        progress, and keep your account working across sessions. Your data is not used to train AI models by us.
+      </p>
+    ),
+  },
+  {
+    heading: 'Service providers',
+    body: (
+      <ul className="list-disc space-y-2 pl-5">
+        <li>
+          <strong>OpenAI</strong> receives the meal text you type so it can be interpreted into foods and portions. It
+          does not receive your name, email, or account identifier.
+        </li>
+        <li>
+          <strong>Nutrition databases</strong> (USDA FoodData Central, FatSecret, Open Food Facts, UPC Database, and
+          CalorieAPI) receive food search terms or barcode numbers only.
+        </li>
+        <li>
+          <strong>Vercel</strong> hosts the app and <strong>Neon</strong> hosts the database, both in the United States.
+        </li>
+        <li>
+          <strong>Apple</strong> handles Sign in with Apple if you use it.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    heading: 'Export and deletion',
+    body: (
+      <p>
+        If you use Sign in with Apple, you can export your data or permanently delete your account from the Account section of Profile in the iOS app. Deleting your account
+        removes your meals, profile, weight entries, and sign-in links from our database. Anyone, including guests, can email us to
+        request either.
+      </p>
+    ),
+  },
+  {
+    heading: 'Retention',
+    body: (
+      <p>
+        We keep your data while your account or guest session is in use, and delete it when you delete your account.
+        Hosting providers may keep encrypted backups for a short period before they expire.
+      </p>
+    ),
+  },
+  {
+    heading: 'Children',
+    body: <p>MacroMesh is not directed to children under 13, and we do not knowingly collect their data.</p>,
+  },
+  {
+    heading: 'Not medical advice',
+    body: (
+      <p>
+        Nutrition values are estimates from databases and AI and may be wrong. MacroMesh is not a medical device and does
+        not give medical advice.
+      </p>
+    ),
+  },
+  {
+    heading: 'Changes and contact',
+    body: (
+      <p>
+        If this policy changes, we will update the date above. Questions or requests:{' '}
+        <a className="font-medium text-teal-700 hover:text-teal-600" href={`mailto:${SUPPORT_EMAIL}`}>
+          {SUPPORT_EMAIL}
+        </a>{' '}
+        or the{' '}
+        <Link className="font-medium text-teal-700 hover:text-teal-600" href={SUPPORT_PATH}>
+          support page
+        </Link>
+        .
+      </p>
+    ),
+  },
+];
+
+export default function PrivacyPage() {
+  return (
+    <div className="app-page app-screen-wide flex min-w-0 flex-col gap-6 py-6">
+      <section className="app-card min-w-0 rounded-[32px] p-6">
+        <p className="app-section-label">Privacy</p>
+        <h1 className="mt-2 text-3xl font-semibold text-slate-950">MacroMesh Privacy Policy</h1>
+        <p className="mt-3 text-sm text-slate-600">Last updated {POLICY_LAST_UPDATED}</p>
+      </section>
+      {sections.map((section) => (
+        <section key={section.heading} className="app-card min-w-0 rounded-[32px] p-6">
+          <h2 className="text-lg font-semibold text-slate-950">{section.heading}</h2>
+          <div className="mt-3 text-sm leading-6 text-slate-700">{section.body}</div>
+        </section>
+      ))}
+    </div>
+  );
+}

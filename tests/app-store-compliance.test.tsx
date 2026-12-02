@@ -1,0 +1,45 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import PrivacyPage from '@/app/privacy/page';
+import SupportPage from '@/app/support/page';
+import { SUPPORT_EMAIL } from '@/lib/legal';
+
+const iosRoot = path.resolve(__dirname, '../ios/CalorieCompass');
+const pbxproj = readFileSync(path.join(iosRoot, 'CalorieCompass.xcodeproj/project.pbxproj'), 'utf8');
+
+describe('public policy pages', () => {
+  it('renders the privacy policy with a contact email and the data processors', () => {
+    render(<PrivacyPage />);
+    expect(screen.getByRole('heading', { level: 1, name: /privacy policy/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: SUPPORT_EMAIL })[0]).toHaveAttribute('href', `mailto:${SUPPORT_EMAIL}`);
+    expect(screen.getByText(/OpenAI/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /export and deletion/i })).toBeInTheDocument();
+  });
+
+  it('renders the support page with contact, export, and deletion help', () => {
+    render(<SupportPage />);
+    expect(screen.getByRole('link', { name: SUPPORT_EMAIL })).toHaveAttribute('href', `mailto:${SUPPORT_EMAIL}`);
+    expect(screen.getByRole('heading', { name: /delete my account/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /privacy policy/i })).toHaveAttribute('href', '/privacy');
+  });
+});
+
+describe('iOS App Store configuration', () => {
+  it('ships a privacy manifest in the app bundle resources', () => {
+    const manifest = readFileSync(path.join(iosRoot, 'PrivacyInfo.xcprivacy'), 'utf8');
+    expect(manifest).toContain('<key>NSPrivacyTracking</key>\n\t<false/>');
+    const fileRef = pbxproj.match(/(\w{24}) \/\* PrivacyInfo\.xcprivacy in Resources \*\//)?.[1];
+    expect(fileRef).toBeTruthy();
+    expect(pbxproj).toMatch(new RegExp(`isa = PBXResourcesBuildPhase; buildActionMask = \\d+; files = \\([^)]*${fileRef}`));
+  });
+
+  it('enables the Sign in with Apple entitlement for both app build configurations', () => {
+    const entitlements = readFileSync(path.join(iosRoot, 'MacroMesh.entitlements'), 'utf8');
+    expect(entitlements).toContain('com.apple.developer.applesignin');
+    expect(pbxproj.match(/CODE_SIGN_ENTITLEMENTS = MacroMesh\.entitlements;/g)).toHaveLength(2);
+  });
+});

@@ -8,6 +8,9 @@ import Foundation
 struct AppConfig {
     static let baseURLInfoKey = "CALORIE_COMPASS_BASE_URL"
     static let defaultBackendBaseURLString = "https://calorie-compass-chi.vercel.app"
+    /// Public policy pages. Always the production site so App Review and users see the same page.
+    static let privacyPolicyURL = URL(string: "\(defaultBackendBaseURLString)/privacy")!
+    static let supportURL = URL(string: "\(defaultBackendBaseURLString)/support")!
 
     let backendBaseURL: URL
 
