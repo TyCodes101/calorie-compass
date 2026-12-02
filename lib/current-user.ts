@@ -56,6 +56,25 @@ async function readNativeSessionToken() {
   }
 }
 
+/** True when Prisma rejected a write because a unique constraint already holds the row. */
+function isUniqueConstraintError(error: unknown) {
+  return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2002';
+}
+
+/**
+ * Pages and routes load several things in parallel, and each may be first to create the guest user or profile.
+ * Prisma's upsert is not always a single atomic statement, so the losers of that race can hit the unique
+ * constraint. Retrying once finds the winner's row and takes the update path.
+ */
+async function upsertWithConflictRetry<T>(upsert: () => Promise<T>): Promise<T> {
+  try {
+    return await upsert();
+  } catch (error) {
+    if (!isUniqueConstraintError(error)) throw error;
+    return upsert();
+  }
+}
+
 async function getOrCreateGuestUserWithProfile() {
   const sessionId = await readGuestSessionId();
   if (!sessionId) {
@@ -63,7 +82,7 @@ async function getOrCreateGuestUserWithProfile() {
   }
 
   const email = buildGuestUserEmail(sessionId);
-  const user = await prisma.user.upsert({
+  const user = await upsertWithConflictRetry(() => prisma.user.upsert({
     where: { email },
     update: {},
     create: {
@@ -71,7 +90,7 @@ async function getOrCreateGuestUserWithProfile() {
       email,
       demo: true,
     },
-  });
+  }));
 
   return ensureProfileForUser(user);
 }
@@ -80,7 +99,7 @@ async function ensureProfileForUser<T extends { id: string; profile?: UserProfil
   if (!user) return null;
   if (user.profile) return { ...user, profile: user.profile };
 
-  const profile = await prisma.userProfile.upsert({
+  const profile = await upsertWithConflictRetry(() => prisma.userProfile.upsert({
     where: { userId: user.id },
     create: {
       userId: user.id,
@@ -94,7 +113,7 @@ async function ensureProfileForUser<T extends { id: string; profile?: UserProfil
       aiPreferenceNotes: defaultProfileSettings.nutritionPreferences ?? null,
     },
     update: {},
-  });
+  }));
   return { ...user, profile };
 }
 
@@ -105,7 +124,7 @@ async function getOrCreateGuestUserId() {
   }
 
   const email = buildGuestUserEmail(sessionId);
-  return prisma.user.upsert({
+  return upsertWithConflictRetry(() => prisma.user.upsert({
     where: { email },
     update: {},
     create: {
@@ -114,7 +133,7 @@ async function getOrCreateGuestUserId() {
       demo: true,
     },
     select: { id: true },
-  });
+  }));
 }
 
 export async function getCurrentUserWithProfile() {

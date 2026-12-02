@@ -83,4 +83,25 @@ describe('current-user isolation', () => {
       where: { userId: guest.id }, update: {},
     }));
   });
+
+  it('retries a guest upsert that lost a unique-constraint race instead of failing the request', async () => {
+    const guest = { id: 'guest-user', name: 'Guest', email: 'guest-session@guest.caloriecompass.local', demo: true };
+    const profile = { id: 'guest-profile', userId: guest.id };
+    mocks.cookies.mockResolvedValue({ get: vi.fn(() => ({ value: 'guest-session' })) });
+    const conflict = Object.assign(new Error('Unique constraint failed on the fields: (`email`)'), { code: 'P2002' });
+    mocks.userUpsert.mockRejectedValueOnce(conflict).mockResolvedValue(guest);
+    mocks.profileUpsert.mockRejectedValueOnce(Object.assign(new Error('conflict'), { code: 'P2002' })).mockResolvedValue(profile);
+
+    await expect(getCurrentUserWithProfile()).resolves.toEqual({ ...guest, profile });
+    expect(mocks.userUpsert).toHaveBeenCalledTimes(2);
+    expect(mocks.profileUpsert).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry non-conflict database errors', async () => {
+    mocks.cookies.mockResolvedValue({ get: vi.fn(() => ({ value: 'guest-session' })) });
+    mocks.userUpsert.mockRejectedValue(Object.assign(new Error('db down'), { code: 'P1001' }));
+
+    await expect(getCurrentUserId()).rejects.toThrow('db down');
+    expect(mocks.userUpsert).toHaveBeenCalledTimes(1);
+  });
 });
