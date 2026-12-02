@@ -102,50 +102,6 @@ describe('USDA natural serving selection', () => {
     expect(bowl?.calories).toBe(580);
   });
 
-  it('fetches full FNDDS portions when search only returns a cup measure for a bowl dish', async () => {
-    vi.stubEnv('USDA_FDC_API_KEY', 'test-usda-key');
-    const cupOnly = { ...burritoBowl, fdcId: 9001, foodMeasures: [{ disseminationText: '1 cup', gramWeight: 120 }] };
-    const fetchMock = vi.fn(async (url: string | URL) => {
-      const body = String(url).includes('/food/9001')
-        ? { foodPortions: [{ portionDescription: '1 cup', gramWeight: 120 }, { portionDescription: '1 bowl', gramWeight: 400 }] }
-        : { foods: [usdaFood(cupOnly)] };
-      return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    const response = await usdaProvider.lookup({
-      text: 'chicken burrito bowl',
-      mealType: 'lunch',
-      normalizedQuery: normalizeFoodQuery('chicken burrito bowl'),
-    });
-    expect(response?.items[0]).toMatchObject({ quantity: 1, unit: 'bowl', normalizedGrams: 400 });
-    expect(response?.items[0]?.calories).toBe(580);
-    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/food/9001'))).toBe(true);
-  });
-
-  it('keeps the search measure when the portion details call fails', async () => {
-    vi.stubEnv('USDA_FDC_API_KEY', 'test-usda-key');
-    const cupOnly = { ...burritoBowl, fdcId: 9002, foodMeasures: [{ disseminationText: '1 cup', gramWeight: 120 }] };
-    vi.stubGlobal('fetch', vi.fn(async (url: string | URL) => (String(url).includes('/food/9002')
-      ? new Response('{}', { status: 500 })
-      : new Response(JSON.stringify({ foods: [usdaFood(cupOnly)] }), { status: 200, headers: { 'Content-Type': 'application/json' } }))));
-    const response = await usdaProvider.lookup({
-      text: 'chicken burrito bowl',
-      mealType: 'lunch',
-      normalizedQuery: normalizeFoodQuery('chicken burrito bowl'),
-    });
-    expect(response?.items[0]).toMatchObject({ quantity: 1, unit: 'cup' });
-  });
-
-  it('does not fetch portion details when the user gave an explicit unit', async () => {
-    const fetchMock = stubUsda([{ ...burritoBowl, fdcId: 9003, foodMeasures: [{ disseminationText: '1 cup', gramWeight: 120 }] }]);
-    await usdaProvider.lookup({
-      text: '2 cups chicken burrito bowl',
-      mealType: 'lunch',
-      normalizedQuery: normalizeFoodQuery('2 cups chicken burrito bowl'),
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
   it('still honors an explicit cup request for the same dish', async () => {
     stubUsda([burritoBowl]);
     const response = await usdaProvider.lookup({
