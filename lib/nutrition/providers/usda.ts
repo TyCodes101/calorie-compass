@@ -107,9 +107,36 @@ function scoreIdentityConstraints(queryTokens: string[], descriptionTokens: stri
   return score;
 }
 
-const naturalServingPattern = /(?:^|\b)(\d+(?:\.\d+)?)\s*(?:large\s+|medium\s+|small\s+)?(bar|bottle|can|slice|piece|cake|egg|sandwich|burger|bowl|cup|tbsp|tablespoon|tsp|teaspoon|package|pack|bag)s?\b/i;
+const naturalServingPattern = /(?:^|\b)(\d+(?:\.\d+)?)\s*(?:large\s+|medium\s+|small\s+)?(bar|bottle|can|slice|piece|cake|egg|sandwich|burger|burrito|taco|bowl|cup|tbsp|tablespoon|tsp|teaspoon|package|pack|bag)s?\b/i;
 
-function pickNaturalServing(food: UsdaFood) {
+type NaturalServing = { quantity: number; unit: string; weightGrams: number | null };
+
+// The dish noun in a USDA description implies its natural portion: a burrito
+// bowl is eaten by the bowl, not by the cup (1 cup = ~174 kcal vs a real bowl).
+// Pizza is the exception: a whole pizza is never the right default, a slice is.
+const dishNounServingUnits: Record<string, string> = {
+  bowl: 'bowl',
+  bowls: 'bowl',
+  sandwich: 'sandwich',
+  sandwiches: 'sandwich',
+  burger: 'burger',
+  burgers: 'burger',
+  cheeseburger: 'burger',
+  hamburger: 'burger',
+  burrito: 'burrito',
+  burritos: 'burrito',
+  taco: 'taco',
+  tacos: 'taco',
+  pizza: 'slice',
+};
+
+function inferDishServingUnit(food: UsdaFood) {
+  const head = normalizeText((food.description ?? '').split(',')[0] ?? '');
+  const lastWord = head.split(' ').filter(Boolean).at(-1) ?? '';
+  return dishNounServingUnits[lastWord] ?? null;
+}
+
+function listNaturalServings(food: UsdaFood) {
   const candidates = [
     ...(food.foodMeasures ?? []).map((measure) => ({
       text: [measure.disseminationText, measure.modifier, measure.measureUnitName].filter(Boolean).join(' '),
@@ -120,17 +147,35 @@ function pickNaturalServing(food: UsdaFood) {
       weightGrams: getDirectServingWeightGrams(food),
     },
   ];
+  const servings: NaturalServing[] = [];
   for (const candidate of candidates) {
     const match = candidate.text.match(naturalServingPattern);
     if (!match) continue;
     const weightGrams = Number(candidate.weightGrams);
-    return {
+    servings.push({
       quantity: Number(match[1]),
       unit: normalizeUnit(match[2]) ?? 'serving',
       weightGrams: Number.isFinite(weightGrams) && weightGrams > 0 ? weightGrams : null,
-    };
+    });
   }
-  return null;
+  return servings;
+}
+
+// preferredUnits is ordered: the unit the user said ("2 slices"), then the
+// query's natural unit hint ("bowl of oatmeal"). Without a preference match the
+// dish noun decides, and only then the first USDA measure (USDA's measure order
+// is arbitrary, which previously turned "grilled chicken" into "1 slice").
+function pickNaturalServing(food: UsdaFood, preferredUnits: ReadonlyArray<string | null | undefined> = []) {
+  const servings = listNaturalServings(food);
+  if (!servings.length) return null;
+  const withWeight = servings.filter((serving) => serving.weightGrams !== null);
+  const preferences = [...preferredUnits.map((unit) => normalizeUnit(unit)), inferDishServingUnit(food)]
+    .filter((unit): unit is string => Boolean(unit));
+  for (const unit of preferences) {
+    const preferred = withWeight.find((serving) => serving.unit === unit);
+    if (preferred) return preferred;
+  }
+  return servings[0];
 }
 
 function getDirectServingWeightGrams(food: UsdaFood) {
@@ -142,8 +187,10 @@ function getDirectServingWeightGrams(food: UsdaFood) {
   return null;
 }
 
-function getServingWeightGrams(food: UsdaFood) {
-  return getDirectServingWeightGrams(food) ?? pickNaturalServing(food)?.weightGrams ?? null;
+type PreferredUnits = ReadonlyArray<string | null | undefined>;
+
+function getServingWeightGrams(food: UsdaFood, preferredUnits: PreferredUnits = []) {
+  return getDirectServingWeightGrams(food) ?? pickNaturalServing(food, preferredUnits)?.weightGrams ?? null;
 }
 
 function findUsdaNutrient(food: UsdaFood, names: string[], nutrientNumbers: string[] = []) {
@@ -158,8 +205,8 @@ function findUsdaNutrient(food: UsdaFood, names: string[], nutrientNumbers: stri
   return nutrient?.value ?? 0;
 }
 
-function pickServingText(food: UsdaFood) {
-  const naturalServing = pickNaturalServing(food);
+function pickServingText(food: UsdaFood, preferredUnits: PreferredUnits = []) {
+  const naturalServing = pickNaturalServing(food, preferredUnits);
   if (naturalServing) return naturalServing.unit;
 
   if (!food.servingSize && !food.servingSizeUnit && /foundation|survey|sr legacy/i.test(food.dataType ?? '')) {
@@ -179,8 +226,8 @@ function pickServingText(food: UsdaFood) {
   return food.householdServingFullText?.trim() || food.servingSizeUnit?.trim() || 'serving';
 }
 
-function pickServingQuantity(food: UsdaFood) {
-  const naturalServing = pickNaturalServing(food);
+function pickServingQuantity(food: UsdaFood, preferredUnits: PreferredUnits = []) {
+  const naturalServing = pickNaturalServing(food, preferredUnits);
   if (naturalServing) return naturalServing.quantity;
 
   if (!food.servingSize && !food.servingSizeUnit && /foundation|survey|sr legacy/i.test(food.dataType ?? '')) {
@@ -190,12 +237,13 @@ function pickServingQuantity(food: UsdaFood) {
   return food.servingSize && Number.isFinite(food.servingSize) ? food.servingSize : 1;
 }
 
-function nutrientScaleForServing(food: UsdaFood) {
-  const servingWeight = getServingWeightGrams(food);
+function nutrientScaleForServing(food: UsdaFood, preferredUnits: PreferredUnits = []) {
+  const servingWeight = getServingWeightGrams(food, preferredUnits);
   if (/branded/i.test(food.dataType ?? '')) {
     return servingWeight ? servingWeight / 100 : 1;
   }
-  return pickNaturalServing(food)?.weightGrams ? (pickNaturalServing(food)?.weightGrams ?? 100) / 100 : 1;
+  const naturalWeight = pickNaturalServing(food, preferredUnits)?.weightGrams;
+  return naturalWeight ? naturalWeight / 100 : 1;
 }
 
 function scoreUsdaFood(food: UsdaFood, searchText: string, brandHint: string | null, unitHint: string | null) {
@@ -237,6 +285,18 @@ function scoreUsdaFood(food: UsdaFood, searchText: string, brandHint: string | n
 
   if (/\bnfs\b/.test(normalizedDescription)) {
     score += 12;
+  }
+
+  // FNDDS lists every preparation variant ("grilled with sauce, skin eaten").
+  // When the user didn't mention those additions, the plain variant is the
+  // honest default; otherwise "grilled chicken breast" picked up sauce + skin.
+  for (const addition of ['sauce', 'gravy', 'breaded', 'battered', 'coated', 'glazed', 'stuffed']) {
+    if (!normalizedDescription.includes(addition) || normalizedQuery.includes(addition)) continue;
+    if (new RegExp(`\\b(?:without|no)\\s+${addition}\\b`).test(normalizedDescription)) continue;
+    score -= 18;
+  }
+  if (/\bskin eaten\b/.test(normalizedDescription) && !/\bskin\b/.test(normalizedQuery) && !/\bskin not eaten\b/.test(normalizedDescription)) {
+    score -= 14;
   }
 
   if (calories > 0 && calories <= 1200) score += 10;
@@ -297,7 +357,8 @@ function buildUsdaResponse(
   mealType: Parameters<NutritionLookupProvider['lookup']>[0]['mealType'],
   trace?: Parameters<NutritionLookupProvider['lookup']>[0]['trace'],
 ) {
-  const nutrientScale = nutrientScaleForServing(bestMatch);
+  const preferredUnits = [normalizedQuery.quantityUnit, normalizedQuery.unitHint];
+  const nutrientScale = nutrientScaleForServing(bestMatch, preferredUnits);
   const nutrient = (names: string[], numbers: string[] = []) => (
     findUsdaNutrient(bestMatch, names, numbers) * nutrientScale
   );
@@ -305,8 +366,8 @@ function buildUsdaResponse(
     food_name: bestMatch.brandOwner
       ? `${bestMatch.brandOwner} ${bestMatch.description ?? ''}`.trim()
       : bestMatch.description?.trim() || normalizedQuery.matchedQuery,
-    quantity: pickServingQuantity(bestMatch),
-    unit: pickServingText(bestMatch),
+    quantity: pickServingQuantity(bestMatch, preferredUnits),
+    unit: pickServingText(bestMatch, preferredUnits),
     calories: nutrient(['Energy'], ['1008']),
     protein: nutrient(['Protein'], ['1003']),
     carbs: nutrient(['Carbohydrate, by difference'], ['1005']),
@@ -326,15 +387,15 @@ function buildUsdaResponse(
     catalog_food_id: null,
     providerCandidateId: bestMatch.fdcId ? `usda:${bestMatch.fdcId}` : `usda:${normalizedQuery.matchedQuery}`,
     sourceId: bestMatch.gtinUpc ?? (bestMatch.fdcId ? String(bestMatch.fdcId) : null),
-    normalizedGrams: getServingWeightGrams(bestMatch),
+    normalizedGrams: getServingWeightGrams(bestMatch, preferredUnits),
   };
 
   const scaleRequest = {
     requestedQuantity: normalizedQuery.quantity,
     requestedUnit: normalizedQuery.quantityUnit,
-    providerServingQuantity: pickServingQuantity(bestMatch),
-    providerServingUnit: pickServingText(bestMatch),
-    providerServingWeightGrams: getServingWeightGrams(bestMatch),
+    providerServingQuantity: pickServingQuantity(bestMatch, preferredUnits),
+    providerServingUnit: pickServingText(bestMatch, preferredUnits),
+    providerServingWeightGrams: getServingWeightGrams(bestMatch, preferredUnits),
   };
   const scale = computeServingScaleFactor(scaleRequest);
   if (!scale) return null;

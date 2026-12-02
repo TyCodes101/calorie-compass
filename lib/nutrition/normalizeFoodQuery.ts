@@ -426,11 +426,29 @@ function buildNormalizedSearchText(base: string, details: string[]) {
   return singularize(combined);
 }
 
+// Measure words that describe how much was eaten, not what was eaten. After
+// filler removal, "a cup of white rice" becomes "cup white rice" and
+// "2 slices of pizza" becomes "2 slices pizza"; leaving the measure word in the
+// search text made providers match on it (ex: "bowl of oatmeal" -> "Burrito
+// bowl"). Only stripped when a food name follows, so "a cup" alone is untouched.
+const leadingMeasurePattern = /^(cups?|slices?|pieces?|bowls?|glass(?:es)?|plates?|servings?|scoops?|handfuls?|tbsp|tablespoons?|tsp|teaspoons?)\s+(?=[a-z])/;
+
+function stripLeadingMeasure(remainder: string) {
+  const match = remainder.match(leadingMeasurePattern);
+  if (!match) return { remainder, measure: null };
+  const stripped = remainder.slice(match[0].length).trim();
+  if (!stripped) return { remainder, measure: null };
+  return { remainder: stripped, measure: match[1] };
+}
+
 export function normalizeFoodQuery(text: string): NormalizedFoodQuery {
   const { base, details } = extractConversationParts(text);
   const normalizedText = [base, ...details].filter(Boolean).join(' ').trim();
-  const { quantity, remainder } = extractQuantity(buildNormalizedSearchText(base, details));
+  const extracted = extractQuantity(buildNormalizedSearchText(base, details));
+  const { quantity } = extracted;
+  const { remainder, measure } = stripLeadingMeasure(extracted.remainder);
   const canonical = canonicalize(remainder);
+  const measureHint = measure && /^bowls?$/.test(measure) ? 'bowl' : null;
 
   return {
     rawText: text,
@@ -439,7 +457,7 @@ export function normalizeFoodQuery(text: string): NormalizedFoodQuery {
     matchedQuery: canonical.matchedQuery,
     quantity,
     quantityUnit: extractQuantityUnit(normalizedText),
-    unitHint: canonical.unitHint,
+    unitHint: canonical.unitHint ?? measureHint,
     brandHint: detectBrandHint(canonical.searchText) ?? detectBrandHint(normalizedText),
     requestedModifiers: extractRequestedModifiers(normalizedText),
   };
