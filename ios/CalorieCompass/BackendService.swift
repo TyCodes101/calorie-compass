@@ -1310,33 +1310,46 @@ class BackendService {
     }
 
     @discardableResult
-    private static func perform<T: Decodable>(_ urlRequest: URLRequest, completion: @escaping (Result<T, Error>) -> Void) -> URLSessionDataTask {
-        let task = URLSession.shared.dataTask(with: urlRequest) { data, response, error in
-            if let error = error {
-                completion(.failure(mapTransportError(error)))
-                return
-            }
-            guard let httpResponse = response as? HTTPURLResponse else {
-                completion(.failure(BackendError.malformedResponse))
-                return
-            }
-            guard let data = data, !data.isEmpty else {
-                completion(.failure(BackendError.noData))
-                return
-            }
-            if !(200...299).contains(httpResponse.statusCode) {
-                completion(.failure(mapHTTPError(statusCode: httpResponse.statusCode, data: data)))
-                return
-            }
-            do {
-                let decoded = try JSONDecoder().decode(T.self, from: data)
-                completion(.success(decoded))
-            } catch {
-                completion(.failure(BackendError.malformedResponse))
+    private static func perform<T: Decodable>(_ urlRequest: URLRequest, completion: @escaping (Result<T, Error>) -> Void) -> Task<Void, Never> {
+        Task {
+            let path = urlRequest.url?.path ?? ""
+            for attempt in 0...1 {
+                if Task.isCancelled { return }
+                do {
+                    let (data, response) = try await URLSession.shared.data(for: urlRequest)
+                    if Task.isCancelled { return }
+                    guard let http = response as? HTTPURLResponse else {
+                        completion(.failure(BackendError.malformedResponse))
+                        return
+                    }
+                    if !(200...299).contains(http.statusCode) {
+                        if attempt == 0, BackendRetryPolicy.shouldRetry(method: urlRequest.httpMethod, status: http.statusCode) {
+                            try await Task.sleep(for: .milliseconds(Int.random(in: 150...350)))
+                            continue
+                        }
+                        if http.statusCode >= 500 { AppErrorReporter.shared.backendFailure(path: path, status: http.statusCode) }
+                        completion(.failure(mapHTTPError(statusCode: http.statusCode, data: data)))
+                        return
+                    }
+                    guard !data.isEmpty else {
+                        completion(.failure(BackendError.noData))
+                        return
+                    }
+                    do { completion(.success(try JSONDecoder().decode(T.self, from: data))) }
+                    catch { completion(.failure(BackendError.malformedResponse)) }
+                    return
+                } catch {
+                    if Task.isCancelled { return }
+                    if attempt == 0, BackendRetryPolicy.shouldRetry(method: urlRequest.httpMethod, error: error) {
+                        try? await Task.sleep(for: .milliseconds(Int.random(in: 150...350)))
+                        continue
+                    }
+                    AppErrorReporter.shared.backendFailure(path: path, status: 0)
+                    completion(.failure(mapTransportError(error)))
+                    return
+                }
             }
         }
-        task.resume()
-        return task
     }
 
     static func mapHTTPError(statusCode: Int, data: Data?) -> BackendError {
@@ -1472,7 +1485,7 @@ class BackendService {
     }
 
     @discardableResult
-    static func searchFoods(query: String, completion: @escaping (Result<FoodSearchResponse, Error>) -> Void) -> URLSessionDataTask? {
+    static func searchFoods(query: String, completion: @escaping (Result<FoodSearchResponse, Error>) -> Void) -> Task<Void, Never>? {
         guard let urlRequest = request(path: "api/food-search", method: "GET", queryItems: [URLQueryItem(name: "q", value: query)]) else { completion(.failure(BackendError.badURL)); return nil }
         return perform(urlRequest, completion: completion)
     }

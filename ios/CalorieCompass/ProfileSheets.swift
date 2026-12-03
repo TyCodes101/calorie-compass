@@ -234,6 +234,7 @@ struct RemindersEntrySheet: View {
 }
 
 struct PrivacyAboutSheet: View {
+    @AppStorage(AppErrorReporter.preferenceKey) private var shareDiagnostics = false
     let isGuest: Bool
 
     @Environment(\.dismiss) private var dismiss
@@ -262,6 +263,10 @@ struct PrivacyAboutSheet: View {
                                 PrivacyBulletRow(systemImage: "trash.fill", text: "Account deletion is available from Profile.")
                                 PrivacyBulletRow(systemImage: "applelogo", text: "Sign in with Apple is supported (optional).")
                                 PrivacyBulletRow(systemImage: "lock.fill", text: "Data stays private — nothing logs until you review it.")
+                                Toggle("Share crash and connection diagnostics", isOn: $shareDiagnostics)
+                                Text("Includes app and OS versions, crash details, and connection error types.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                             }
                         }
 

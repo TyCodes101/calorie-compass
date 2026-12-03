@@ -67,6 +67,9 @@ struct DashboardV1Model: Equatable {
 struct DashboardView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @State private var dashboard: DashboardResponse? = nil
+    @State private var lastLoadedAt: Date?
+    @State private var loadedUserID: String?
+    private var sessionUserID: String? { sessionStore.state.sessionResponse?.user?.id }
     @State private var loading = false
     @State private var error: String? = nil
     @State private var refreshing = false
@@ -77,6 +80,7 @@ struct DashboardView: View {
             MacroMeshScreen {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
+                        OfflineStatusBanner()
                         heroV1
                         if loading && dashboard == nil {
                             DashboardSkeletonView()
@@ -114,7 +118,14 @@ struct DashboardView: View {
                     .accessibilityLabel("Refresh Today")
                 }
             }
-            .onAppear(perform: loadDashboard)
+            .onAppear {
+                if loadedUserID != sessionUserID || (lastLoadedAt.map({ Date().timeIntervalSince($0) >= 30 }) ?? true) { loadDashboard() }
+            }
+            .onChange(of: sessionUserID) { _, _ in
+                dashboard = nil
+                lastLoadedAt = nil
+                loadDashboard()
+            }
             .onReceive(NotificationCenter.default.publisher(for: .calorieCompassMealsDidChange)) { _ in
                 refreshDashboard()
             }
@@ -141,31 +152,47 @@ struct DashboardView: View {
         let remaining = max(goal - used, 0)
         return AppCard(padding: 20) {
             VStack(alignment: .leading, spacing: 18) {
-                HStack(alignment: .center, spacing: 18) {
-                    MacroMeshProgressRing(value: used, goal: goal, size: 132)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Remaining")
-                            .font(.caption.weight(.bold))
-                            .foregroundColor(MacroMeshTheme.muted)
-                            .textCase(.uppercase)
-                            .tracking(0.8)
-                        Text("\(remaining.displayWhole) cal")
-                            .font(.system(size: 34, weight: .bold, design: .rounded))
-                            .foregroundColor(MacroMeshTheme.text)
-                        Text(remaining > 0 ? "left for today" : "goal reached")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(MacroMeshTheme.primary)
-                        Text("\(v1Model.caloriesUsedText) of \(v1Model.calorieGoalText)")
-                            .font(.caption)
-                            .foregroundColor(MacroMeshTheme.muted)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: 18) {
+                        calorieRing(used: used, goal: goal)
+                        remainingCalories(remaining)
                     }
-                    Spacer()
+                    VStack(alignment: .leading, spacing: 12) {
+                        calorieRing(used: used, goal: goal)
+                        remainingCalories(remaining)
+                    }
                 }
                 HStack(spacing: 10) {
                     MacroMeshStatCard(title: "Protein", value: "\((dashboard?.displayedProtein ?? 0).displayWhole)g", icon: "bolt.heart.fill", tint: MacroMeshTheme.primary)
                     MacroMeshStatCard(title: "Meals", value: "\(dashboard?.mealCount ?? dashboard?.recentMeals?.count ?? 0)", icon: "fork.knife", tint: MacroMeshTheme.orange)
                 }
             }
+        }
+    }
+
+    private func calorieRing(used: Double, goal: Double) -> some View {
+        MacroMeshProgressRing(value: used, goal: goal, size: 132)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Calories")
+            .accessibilityValue("\(used.displayWhole) of \(goal.displayWhole) calories, \(goal > 0 ? (used / goal * 100).displayWhole : "0") percent")
+    }
+
+    private func remainingCalories(_ remaining: Double) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Remaining")
+                .font(.caption.weight(.bold))
+                .foregroundColor(DesignTokens.readableSecondary)
+                .textCase(.uppercase)
+                .tracking(0.8)
+            Text("\(remaining.displayWhole) cal")
+                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                .foregroundColor(MacroMeshTheme.text)
+            Text(remaining > 0 ? "left for today" : "goal reached")
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(MacroMeshTheme.primary)
+            Text("\(v1Model.caloriesUsedText) of \(v1Model.calorieGoalText)")
+                .font(.caption)
+                .foregroundColor(DesignTokens.readableSecondary)
         }
     }
 
@@ -287,14 +314,21 @@ struct DashboardView: View {
 
     func loadDashboard() {
         guard !loading else { return }
+        let requestedUserID = sessionUserID
         loading = true
         error = nil
         BackendService.fetchDashboard { result in
             DispatchQueue.main.async {
                 loading = false
+                if requestedUserID != sessionUserID {
+                    loadDashboard()
+                    return
+                }
                 switch result {
                 case .success(let resp):
                     dashboard = resp
+                    lastLoadedAt = Date()
+                    loadedUserID = requestedUserID
                 case .failure(let err):
                     sessionStore.apply(err)
                     stabilityReporter.record(.networkFailure(screen: "Today", message: err.localizedDescription))
@@ -310,12 +344,16 @@ struct DashboardView: View {
             return
         }
         refreshing = true
+        let requestedUserID = sessionUserID
         BackendService.fetchDashboard { result in
             DispatchQueue.main.async {
                 refreshing = false
+                guard requestedUserID == sessionUserID else { return }
                 switch result {
                 case .success(let resp):
                     dashboard = resp
+                    lastLoadedAt = Date()
+                    loadedUserID = requestedUserID
                     error = nil
                 case .failure(let err):
                     sessionStore.apply(err)

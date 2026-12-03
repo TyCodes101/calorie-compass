@@ -4,6 +4,15 @@ import AVFoundation
 import XCTest
 @testable import CalorieCompass
 
+final class BackendRetryPolicyTests: XCTestCase {
+    func testRetryOnlyAppliesToReadsAndTransientFailures() {
+        XCTAssertTrue(BackendRetryPolicy.shouldRetry(method: "GET", status: 503))
+        XCTAssertFalse(BackendRetryPolicy.shouldRetry(method: "GET", status: 429))
+        XCTAssertFalse(BackendRetryPolicy.shouldRetry(method: "POST", status: 503))
+        XCTAssertTrue(BackendRetryPolicy.shouldRetry(method: "GET", error: URLError(.networkConnectionLost)))
+        XCTAssertFalse(BackendRetryPolicy.shouldRetry(method: "POST", error: URLError(.notConnectedToInternet)))
+    }
+}
 final class MealManagementTests: XCTestCase {
     func testMealDraftBuildsBackendPatchPayload() {
         let meal = Self.sampleMeal()

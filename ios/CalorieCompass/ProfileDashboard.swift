@@ -241,7 +241,7 @@ private struct TargetTile: View {
                 Spacer()
             }
             Text(value)
-                .font(.system(size: 24, weight: .bold, design: .rounded))
+                .font(.system(.title2, design: .rounded, weight: .bold))
                 .foregroundColor(MacroMeshTheme.text)
                 .minimumScaleFactor(0.75)
             Text(title)

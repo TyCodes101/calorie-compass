@@ -11,7 +11,7 @@ struct HistoryEmptyStateCard: View {
         AppCard(padding: 20) {
             VStack(spacing: 14) {
                 Image(systemName: icon)
-                    .font(.system(size: 40, weight: .bold))
+                    .font(.system(.largeTitle, weight: .bold))
                     .foregroundColor(MacroMeshTheme.primary)
 
                 VStack(spacing: 6) {
