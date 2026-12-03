@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-// @ts-expect-error plain ESM fixture shared with the live simulation script
 import { gradeMeal, simulatedUsers } from './fixtures/simulated-users.mjs';
 
 const item = (food_name: string, calories: number, confidence_label = 'Matched', review_status: string | null = null) => ({
