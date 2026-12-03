@@ -102,7 +102,7 @@ export async function parseMealText(
     );
   }
 
-  const client = new OpenAI({ apiKey: getServerOpenAIApiKey() as string });
+  const client = new OpenAI({ apiKey: getServerOpenAIApiKey() as string, timeout: 10_000, maxRetries: 1 });
 
   const completion = await client.chat.completions.create({
     model: getOpenAIMealModel().name,

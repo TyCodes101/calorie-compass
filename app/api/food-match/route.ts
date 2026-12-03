@@ -7,7 +7,8 @@ const MAX_BATCH_SIZE = 15;
 const model = process.env.OPENAI_FOOD_MATCH_MODEL ?? 'gpt-4o-mini';
 
 function getOpenAIClient(apiKey: string) {
-  return new OpenAI({ apiKey });
+  // Bounded so a slow upstream can't hold the function until Vercel kills it.
+  return new OpenAI({ apiKey, timeout: 20_000, maxRetries: 1 });
 }
 
 function sanitizedErrorSummary(error: unknown) {

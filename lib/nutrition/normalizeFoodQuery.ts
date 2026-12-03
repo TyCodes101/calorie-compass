@@ -68,7 +68,7 @@ const brandHints: Array<{ pattern: RegExp; brand: string; naturalUnit?: string }
 // otherwise we can accidentally drop meaningful add-ons like "baked potato with butter".
 // Preparation words are identity constraints, not conversational filler. Losing
 // "cooked" here allowed raw rice to outrank cooked rice downstream.
-const fillerRegex = /\b(?:which|that|are|is|were|was|they|them|the|a|an|my|had|ate|drank|log|add|track|please|snack|breakfast|lunch|dinner|with|and|for|of|about|around|roughly|like|or|did|have|i|it|no|not|actually|sorry|correction|meant|just|each|cal|cals|calorie|calories)\b/g;
+const fillerRegex = /\b(?:which|that|are|is|were|was|they|them|the|a|an|my|had|ate|drank|log|add|track|please|snack|breakfast|lunch|dinner|with|and|for|about|around|roughly|like|or|did|have|i|it|no|not|actually|sorry|correction|meant|just|each|cal|cals|calorie|calories)\b/g;
 
 const compoundFoodDefinitions = [
   { pattern: /\bcottage cheese\b/, baseSearch: 'cottage cheese', matched: 'Cottage Cheese', unitHint: null },
@@ -153,19 +153,12 @@ function extractConversationParts(text: string) {
 }
 
 function extractQuantity(text: string) {
-  const articleMeasurementMatch = text.match(/^(?:a|an|one)\s+(\d+(?:\.\d+)?)\s*(g|grams?|oz|ounces?|ml|milliliters?|cups?|tbsp|tablespoons?|tsp|teaspoons?|scoops?)\s+(.+)$/);
-  if (articleMeasurementMatch) {
-    return {
-      quantity: Number(articleMeasurementMatch[1]),
-      remainder: articleMeasurementMatch[3].trim(),
-    };
-  }
-
-  const measurementMatch = text.match(/^(\d+(?:\.\d+)?)\s*(g|grams?|oz|ounces?|ml|milliliters?|cups?|tbsp|tablespoons?|tsp|teaspoons?|scoops?)\s+(.+)$/);
+  const measurementMatch = text.match(/^(?:(?:a|an|one)\s+)?(\d+(?:\.\d+)?)\s*(?:g|grams?|oz|ounces?|ml|milliliters?|cups|cup(?!\s+noodles?\b)|tbsp|tablespoons?|tsp|teaspoons?|scoops?)\s+(?!of$)(.+)$/);
   if (measurementMatch) {
     return {
       quantity: Number(measurementMatch[1]),
-      remainder: measurementMatch[3].trim(),
+      remainder: measurementMatch[2].trim(),
+      consumedMeasure: true,
     };
   }
 
@@ -216,7 +209,7 @@ function extractQuantityUnit(text: string) {
   if (/\b(?:(?:\d+(?:\.\d+)?|a|an|one|two|three|four|five|six)\s+)?(?:small|medium|large)\s+eggs?\b/.test(text)) {
     return 'egg';
   }
-  const match = text.match(/\b(?:\d+(?:\.\d+)?|half|a|an|one|two|three|four|five|six)\s*(g|grams?|oz|ounces?|ml|milliliters?|slices?|pieces?|cakes?|bars?|bottles?|eggs?|cups?|tbsp|tablespoons?|tsp|teaspoons?|scoops?|small|medium|large)\b/);
+  const match = text.match(/\b(?:\d+(?:\.\d+)?|half|a|an|one|two|three|four|five|six)\s*(g|grams?|oz|ounces?|ml|milliliters?|slices?|pieces?|cakes?|bars?|bottles?|eggs?|cups|cup(?!\s+noodles?\b)|tbsp|tablespoons?|tsp|teaspoons?|scoops?|small|medium|large)\b/);
   if (match) return normalizeQuantityUnit(match[1]);
   return normalizeQuantityUnit(text.match(/\b(small|medium|large)\b/)?.[1]);
 }
@@ -426,11 +419,24 @@ function buildNormalizedSearchText(base: string, details: string[]) {
   return singularize(combined);
 }
 
+// Keep "of" until serving detection so "bowl of oatmeal" has an explicit
+// portion cue while "glass noodles" keeps its food name.
+const leadingMeasurePattern = /^(?:cups?|slices?|pieces?|bowls?|glass(?:es)?|plates?|servings?|scoops?|handfuls?|tbsp|tablespoons?|tsp|teaspoons?)\s+(?:(of)\s+)?(?=(?!of\b)[a-z])/;
+const noodleNamePattern = /^(?:cup|glass)\s+noodles?\b/;
+
+function stripLeadingMeasure(remainder: string, hasQuantity: boolean) {
+  const match = remainder.match(leadingMeasurePattern);
+  if (!match || (!match[1] && (!hasQuantity || noodleNamePattern.test(remainder)))) return remainder;
+  return remainder.slice(match[0].length).trim();
+}
+
 export function normalizeFoodQuery(text: string): NormalizedFoodQuery {
   const { base, details } = extractConversationParts(text);
   const normalizedText = [base, ...details].filter(Boolean).join(' ').trim();
-  const { quantity, remainder } = extractQuantity(buildNormalizedSearchText(base, details));
-  const canonical = canonicalize(remainder);
+  const searchText = buildNormalizedSearchText(base, details);
+  const { quantity, remainder, consumedMeasure } = extractQuantity(searchText);
+  const food = consumedMeasure ? remainder : stripLeadingMeasure(remainder, remainder !== searchText);
+  const canonical = canonicalize(food.replace(/\bof\b/g, ' ').replace(/\s+/g, ' ').trim());
 
   return {
     rawText: text,

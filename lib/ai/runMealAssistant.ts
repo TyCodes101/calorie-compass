@@ -2,7 +2,7 @@ import OpenAI from 'openai';
 
 import { getMockParsedMeal } from '@/lib/ai/mock';
 import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/openaiConfig';
-import { isMockMealParserAllowed } from '@/lib/ai/runtimeConfig';
+import { getOpenAIReplyTimeoutMs, isMockMealParserAllowed } from '@/lib/ai/runtimeConfig';
 import { createFoodPipelineTrace, recordOpenAIIntent, type FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
 import { mapFoodIntelligenceToMealAssistantDecision, runOpenAIFoodIntelligence } from '@/lib/ai/openaiFoodIntelligence';
 import { getTrustedCatalogEstimate } from '@/lib/ai/trusted';
@@ -9338,7 +9338,7 @@ async function generateAssistantReplyWithModel(args: Parameters<AssistantReplyGe
     return null;
   }
 
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: getOpenAIReplyTimeoutMs(), maxRetries: 0 });
   const totals = sumTotals(args.mealItems);
 
   try {

@@ -30,6 +30,13 @@ export function getOpenAIFoodIntelligenceTimeoutMs(env: RuntimeEnv = process.env
   return Number.isFinite(raw) && raw > 0 ? raw : 4500;
 }
 
+// The reply rewrite only polishes a deterministic draft, so it must never hold
+// up a logged meal. On timeout the caller falls back to the draft reply.
+export function getOpenAIReplyTimeoutMs(env: RuntimeEnv = process.env) {
+  const raw = Number(readNonEmpty(env, 'OPENAI_REPLY_TIMEOUT_MS'));
+  return Number.isFinite(raw) && raw >= 500 && raw <= 10_000 ? Math.round(raw) : 3000;
+}
+
 export function isMockMealParserAllowed(env: RuntimeEnv = process.env) {
   return env.NODE_ENV !== 'production' && parseBoolean(env.ALLOW_MOCK_MEAL_PARSER);
 }
