@@ -370,12 +370,19 @@ struct AppCard<Content: View>: View {
 
 struct PrimaryCTAButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
+        let pressedOpacity = configuration.isPressed ? 0.82 : 1.0
         configuration.label
             .font(.headline)
             .foregroundColor(.white)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity)
-            .background(MacroMeshTheme.brandGradient.opacity(configuration.isPressed ? 0.82 : 1))
+            .background(
+                LinearGradient(
+                    colors: [MacroMeshTheme.primary.opacity(pressedOpacity), MacroMeshTheme.teal.opacity(pressedOpacity)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
             .clipShape(RoundedRectangle(cornerRadius: MacroMeshTheme.radiusMedium, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
     }
