@@ -7,6 +7,7 @@ import { buildFoodIntentSpec } from './intentSpec';
 import { checkIdentity } from './identityGate';
 import { foodTrustReason } from './reasons';
 import { checkPreparation } from './prepState';
+import { checkUnitAndBasis } from './unitGate';
 import type { FoodFailureCode, FoodTrustOptions, TrustDecision, TrustViolation } from './types';
 
 function uniqueViolations(violations: TrustViolation[]) {
@@ -61,6 +62,7 @@ export function enforceFoodTrust(response: ParsedMealResponse, options: FoodTrus
     const violations = uniqueViolations([
       ...identityViolations,
       ...(spec ? checkPreparation(spec, item, options.userText ?? item.original_user_text ?? '') : []),
+      ...(spec ? checkUnitAndBasis(spec, item, options.userText ?? item.original_user_text ?? '') : []),
       ...checkPlausibility(item, options.userText ?? item.original_user_text ?? item.matched_query ?? ''),
       ...(sourceDisagreement
         ? [{ code: 'SOURCE_DISAGREE' as const, reason: 'source_disagreement' }]

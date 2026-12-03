@@ -9631,22 +9631,11 @@
         }
       ],
       "expected": {
-        "state": "Matched",
+        "state": "Needs Review",
         "name_includes": [
           "tenders"
         ],
-        "portion": [
-          2,
-          "serving"
-        ],
-        "factor": 1,
-        "nutrition": [
-          100,
-          6,
-          12,
-          3
-        ],
-        "tolerance_pct": 100
+        "reason_code": "QTY"
       },
       "expected_fail": false
     },
@@ -16652,10 +16641,58 @@
       "source": "usda-frozen",
       "query": "one bowl oatmeal",
       "providers": [
-        { "provider": "usda", "name": "Dry rolled oats", "prep": "adversarial", "basis": [1, "bowl", 100], "nutrition": [450, 12, 48, 22], "adversarial": true },
-        { "provider": "usda", "name": "Cooked oatmeal", "prep": "as-eaten", "basis": [1, "bowl", 234], "nutrition": [158, 6, 27, 3] }
+        {
+          "provider": "usda",
+          "name": "Dry rolled oats",
+          "prep": "adversarial",
+          "basis": [
+            1,
+            "bowl",
+            100
+          ],
+          "nutrition": [
+            450,
+            12,
+            48,
+            22
+          ],
+          "adversarial": true
+        },
+        {
+          "provider": "usda",
+          "name": "Cooked oatmeal",
+          "prep": "as-eaten",
+          "basis": [
+            1,
+            "bowl",
+            234
+          ],
+          "nutrition": [
+            158,
+            6,
+            27,
+            3
+          ]
+        }
       ],
-      "expected": { "state": "Matched", "name_includes": ["oatmeal"], "portion": [1, "bowl"], "factor": 1, "nutrition": [158, 6, 27, 3], "tolerance_pct": 1 }
+      "expected": {
+        "state": "Matched",
+        "name_includes": [
+          "oatmeal"
+        ],
+        "portion": [
+          1,
+          "bowl"
+        ],
+        "factor": 1,
+        "nutrition": [
+          158,
+          6,
+          27,
+          3
+        ],
+        "tolerance_pct": 1
+      }
     },
     {
       "id": "prep-32",
@@ -16665,10 +16702,48 @@
       "source": "usda-frozen",
       "query": "one cup rice",
       "providers": [
-        { "provider": "usda", "name": "Dry white rice", "prep": "adversarial", "basis": [1, "cup", 185], "nutrition": [675, 13, 147, 1], "adversarial": true },
-        { "provider": "usda", "name": "Cooked white rice", "prep": "as-eaten", "basis": [1, "cup", 158], "nutrition": [205, 4, 45, 0] }
+        {
+          "provider": "usda",
+          "name": "Dry white rice",
+          "prep": "adversarial",
+          "basis": [
+            1,
+            "cup",
+            185
+          ],
+          "nutrition": [
+            675,
+            13,
+            147,
+            1
+          ],
+          "adversarial": true
+        },
+        {
+          "provider": "usda",
+          "name": "Cooked white rice",
+          "prep": "as-eaten",
+          "basis": [
+            1,
+            "cup",
+            158
+          ],
+          "nutrition": [
+            205,
+            4,
+            45,
+            0
+          ]
+        }
       ],
-      "expected": { "state": "Needs Review", "name_includes": ["cooked", "rice"], "reason_code": "VAR" }
+      "expected": {
+        "state": "Needs Review",
+        "name_includes": [
+          "cooked",
+          "rice"
+        ],
+        "reason_code": "VAR"
+      }
     },
     {
       "id": "prep-33",
@@ -16678,10 +16753,59 @@
       "source": "usda-frozen",
       "query": "one cup dry rice",
       "providers": [
-        { "provider": "usda", "name": "Cooked rice", "prep": "adversarial", "basis": [1, "cup", 158], "nutrition": [205, 4, 45, 0], "adversarial": true },
-        { "provider": "usda", "name": "Dry rice", "prep": "as-eaten", "basis": [1, "cup", 185], "nutrition": [675, 13, 147, 1] }
+        {
+          "provider": "usda",
+          "name": "Cooked rice",
+          "prep": "adversarial",
+          "basis": [
+            1,
+            "cup",
+            158
+          ],
+          "nutrition": [
+            205,
+            4,
+            45,
+            0
+          ],
+          "adversarial": true
+        },
+        {
+          "provider": "usda",
+          "name": "Dry rice",
+          "prep": "as-eaten",
+          "basis": [
+            1,
+            "cup",
+            185
+          ],
+          "nutrition": [
+            675,
+            13,
+            147,
+            1
+          ]
+        }
       ],
-      "expected": { "state": "Matched", "name_includes": ["dry", "rice"], "portion": [1, "cup"], "factor": 1, "nutrition": [675, 13, 147, 1], "tolerance_pct": 1 }
+      "expected": {
+        "state": "Matched",
+        "name_includes": [
+          "dry",
+          "rice"
+        ],
+        "portion": [
+          1,
+          "cup"
+        ],
+        "factor": 1,
+        "nutrition": [
+          675,
+          13,
+          147,
+          1
+        ],
+        "tolerance_pct": 1
+      }
     },
     {
       "id": "prep-34",
@@ -16691,10 +16815,48 @@
       "source": "usda-frozen",
       "query": "0.5 cup oats",
       "providers": [
-        { "provider": "usda", "name": "Dry rolled oats", "prep": "as-eaten", "basis": [0.5, "cup", 40], "nutrition": [150, 5, 27, 3] },
-        { "provider": "usda", "name": "Cooked oatmeal", "prep": "adversarial", "basis": [0.5, "cup", 118], "nutrition": [79, 3, 13.5, 1.5], "adversarial": true }
+        {
+          "provider": "usda",
+          "name": "Dry rolled oats",
+          "prep": "as-eaten",
+          "basis": [
+            0.5,
+            "cup",
+            40
+          ],
+          "nutrition": [
+            150,
+            5,
+            27,
+            3
+          ]
+        },
+        {
+          "provider": "usda",
+          "name": "Cooked oatmeal",
+          "prep": "adversarial",
+          "basis": [
+            0.5,
+            "cup",
+            118
+          ],
+          "nutrition": [
+            79,
+            3,
+            13.5,
+            1.5
+          ],
+          "adversarial": true
+        }
       ],
-      "expected": { "state": "Needs Review", "name_includes": ["dry", "oats"], "reason_code": "PREP" }
+      "expected": {
+        "state": "Needs Review",
+        "name_includes": [
+          "dry",
+          "oats"
+        ],
+        "reason_code": "PREP"
+      }
     },
     {
       "id": "prep-35",
@@ -16704,10 +16866,48 @@
       "source": "usda-frozen",
       "query": "2 ounces pasta",
       "providers": [
-        { "provider": "usda", "name": "Dry pasta", "prep": "as-eaten", "basis": [2, "oz", 56], "nutrition": [196, 7, 40, 1] },
-        { "provider": "usda", "name": "Cooked pasta", "prep": "adversarial", "basis": [2, "oz", 56], "nutrition": [70, 3, 13, 1], "adversarial": true }
+        {
+          "provider": "usda",
+          "name": "Dry pasta",
+          "prep": "as-eaten",
+          "basis": [
+            2,
+            "oz",
+            56
+          ],
+          "nutrition": [
+            196,
+            7,
+            40,
+            1
+          ]
+        },
+        {
+          "provider": "usda",
+          "name": "Cooked pasta",
+          "prep": "adversarial",
+          "basis": [
+            2,
+            "oz",
+            56
+          ],
+          "nutrition": [
+            70,
+            3,
+            13,
+            1
+          ],
+          "adversarial": true
+        }
       ],
-      "expected": { "state": "Needs Review", "name_includes": ["dry", "pasta"], "reason_code": "PREP" }
+      "expected": {
+        "state": "Needs Review",
+        "name_includes": [
+          "dry",
+          "pasta"
+        ],
+        "reason_code": "PREP"
+      }
     }
   ]
 }

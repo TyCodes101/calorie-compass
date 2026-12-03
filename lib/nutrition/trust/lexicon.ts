@@ -43,9 +43,28 @@ export const cookedDrySensitiveFoods = new Set([
 export const rawCookedSensitiveFoods = new Set(['chicken', 'beef', 'pork', 'turkey', 'fish', 'salmon', 'tuna', 'shrimp', 'bacon']);
 
 export const productNamesContainingUnits = [
-  'cup noodles', 'reese peanut butter cups', 'big mac', 'quarter pounder', 'whopper jr', 'footlong',
-  'half and half', 'fun size', 'snack pack', 'pop tarts',
+  'cup noodles', 'reese peanut butter cups', 'reeses peanut butter cups', 'cup of joe', 'big mac', 'quarter pounder', 'whopper jr', 'footlong',
+  'half and half', 'fun size', 'snack pack', 'pop tarts', 'power bowl', 'slice', 'muffin cups',
 ] as const;
+
+export const householdPortionDefaults: Array<{ pattern: RegExp; amount: number; unit: string; grams?: number; milliliters?: number; source: string }> = [
+  // Source: USDA FoodData Central SR Legacy, nuts and seeds, 1 oz (28.35 g).
+  { pattern: /\bhandful\b.{0,24}\b(?:almonds?|nuts?|seeds?|peanuts?|cashews?)\b/i, amount: 1, unit: 'handful', grams: 28, source: 'USDA FDC: 1 oz nuts = 28.35 g' },
+  // Source: USDA FoodData Central FNDDS, carbonated beverage, 1 can = 355 ml.
+  { pattern: /\bcan\b.{0,24}\b(?:soda|cola|soft drink|pop)\b/i, amount: 1, unit: 'can', milliliters: 355, source: 'USDA FNDDS: can beverage portion = 355 ml' },
+  // Source: USDA FoodData Central FNDDS, espresso, one shot = 30 ml.
+  { pattern: /\bshot\b.{0,24}\bespresso\b/i, amount: 1, unit: 'shot', milliliters: 30, source: 'USDA FNDDS: espresso shot = 30 ml' },
+  // Source: USDA FoodData Central FNDDS, bottled water portion = 500 ml.
+  { pattern: /\bbottle\b.{0,24}\bwater\b/i, amount: 1, unit: 'bottle', milliliters: 500, source: 'USDA FNDDS: water bottle portion = 500 ml' },
+  // Source: Starbucks published beverage sizes (US): Tall 12 fl oz.
+  { pattern: /\bstarbucks\b.{0,30}\btall\b/i, amount: 12, unit: 'fl oz', milliliters: 354.9, source: 'Starbucks US menu: Tall = 12 fl oz' },
+  // Source: Starbucks published beverage sizes (US): Grande 16 fl oz.
+  { pattern: /\bstarbucks\b.{0,30}\bgrande\b/i, amount: 16, unit: 'fl oz', milliliters: 473.2, source: 'Starbucks US menu: Grande = 16 fl oz' },
+  // Source: Starbucks published beverage sizes (US): Venti hot 20 fl oz.
+  { pattern: /\bstarbucks\b.{0,30}\bventi\b(?! iced)/i, amount: 20, unit: 'fl oz', milliliters: 591.5, source: 'Starbucks US menu: Venti hot = 20 fl oz' },
+  // Source: Starbucks published beverage sizes (US): Venti iced 24 fl oz.
+  { pattern: /\bstarbucks\b.{0,30}\bventi iced\b/i, amount: 24, unit: 'fl oz', milliliters: 710, source: 'Starbucks US menu: Venti iced = 24 fl oz' },
+];
 
 export const foodDensityBands = [
   { name: 'leafy vegetables', pattern: /\b(?:spinach|lettuce|kale|arugula|chard)\b/i, min: 5, max: 60 },
