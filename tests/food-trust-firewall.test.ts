@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import { enforceFoodTrust } from '@/lib/nutrition/trust/firewall';
+import { createFoodPipelineTrace, logFoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
+import { foodFailureCodes } from '@/lib/nutrition/trust/types';
+import { foodTrustReason } from '@/lib/nutrition/trust/reasons';
 
 function response(item: Partial<ParsedFoodItem> = {}): ParsedMealResponse {
   return normalizeParsedMealResponse({
@@ -47,7 +50,7 @@ describe('food trust firewall', () => {
     const guarded = enforceFoodTrust(response({ calories: 5_000, protein: 200, fat: 200 }), { userText: 'chicken breast' });
     expect(guarded.items[0]?.confidence_label).toBe('Needs Review');
     expect(guarded.items[0]?.review_status).toBe('required');
-    expect(guarded.items[0]?.review_reason).toMatch(/nutrition values do not look consistent/i);
+    expect(guarded.items[0]?.review_reason).toMatch(/nutrition values look inconsistent/i);
     expect(guarded.items[0]?.trust_violations).toContain('BASIS');
   });
 
@@ -79,6 +82,23 @@ describe('food trust firewall', () => {
     expect(enforceFoodTrust(withTrace).items[0]).not.toHaveProperty('trust_trace');
     vi.stubEnv('FOOD_PIPELINE_DEBUG', '1');
     expect(enforceFoodTrust(response()).items[0]?.trust_trace).toEqual({ action: 'passed', failure_codes: [], source: 'synthetic' });
+  });
+
+  it('records sanitized trust decisions only in debug logs and keeps reason copy short', () => {
+    const trace = createFoodPipelineTrace();
+    const rawUserText = 'private meal text should not be recorded';
+    const log = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    enforceFoodTrust(response({ calories: 5_000, fat: 200 }), { userText: rawUserText, trace });
+    expect(trace.trustDecisions).toEqual([{ failure_codes: ['BASIS'], action: 'demoted', source: 'synthetic' }]);
+    expect(JSON.stringify(trace)).not.toContain(rawUserText);
+    logFoodPipelineTrace(trace);
+    expect(log).not.toHaveBeenCalled();
+    vi.stubEnv('FOOD_PIPELINE_DEBUG', '1');
+    logFoodPipelineTrace(trace);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(String(log.mock.calls[0]?.[1])).not.toContain(rawUserText);
+    expect(foodFailureCodes.every((code) => foodTrustReason(code).length <= 80)).toBe(true);
+    log.mockRestore();
   });
 
   it('demotes a trusted candidate when a same-identity source disagrees', () => {

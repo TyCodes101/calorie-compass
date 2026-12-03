@@ -39,6 +39,11 @@ export type FoodPipelineTrace = {
   selectedCandidateIdentity: string | null;
   plausibilityOutcome: 'passed' | 'rejected' | 'not_checked' | null;
   plausibilityReasons: string[];
+  trustDecisions: Array<{
+    failure_codes: string[];
+    action: 'demoted' | 'rejected' | 'passed';
+    source: string | null;
+  }>;
   clarificationFieldsKnown: Record<string, string | number | boolean | null>;
   clarificationFieldsMissing: string[];
   conversationTransition: string | null;
@@ -76,6 +81,7 @@ export function createFoodPipelineTrace(args: { requestId?: string; endpoint?: s
     selectedCandidateIdentity: null,
     plausibilityOutcome: null,
     plausibilityReasons: [],
+    trustDecisions: [],
     clarificationFieldsKnown: {},
     clarificationFieldsMissing: [],
     conversationTransition: null,
@@ -106,6 +112,14 @@ export function recordCandidateSelection(trace: FoodPipelineTrace, args: { id?: 
 export function recordPlausibility(trace: FoodPipelineTrace, args: { outcome: 'passed' | 'rejected' | 'not_checked'; reasons?: string[] }) {
   trace.plausibilityOutcome = args.outcome;
   trace.plausibilityReasons = [...new Set(args.reasons ?? [])];
+}
+
+export function recordFoodTrustDecisions(trace: FoodPipelineTrace, decisions: FoodPipelineTrace['trustDecisions']) {
+  trace.trustDecisions.push(...decisions.map((decision) => ({
+    failure_codes: [...new Set(decision.failure_codes)],
+    action: decision.action,
+    source: decision.source,
+  })));
 }
 
 export function recordClarificationFields(trace: FoodPipelineTrace, args: {
@@ -176,9 +190,16 @@ export function sanitizedFoodPipelineTrace(trace: FoodPipelineTrace) {
     ...trace,
     failureReasons: [...trace.failureReasons],
     providers: trace.providers.map((provider) => ({ ...provider })),
+    trustDecisions: trace.trustDecisions.map((decision) => ({
+      failure_codes: [...decision.failure_codes],
+      action: decision.action,
+      source: decision.source,
+    })),
   } satisfies FoodPipelineTrace;
 }
 
 export function logFoodPipelineTrace(trace: FoodPipelineTrace) {
-  console.info('[food-pipeline]', JSON.stringify(sanitizedFoodPipelineTrace(trace)));
+  if (process.env.FOOD_PIPELINE_DEBUG === '1') {
+    console.info('[food-pipeline]', JSON.stringify(sanitizedFoodPipelineTrace(trace)));
+  }
 }

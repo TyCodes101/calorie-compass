@@ -2,6 +2,7 @@ import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import type { ParsedMealResponse } from '@/lib/ai/types';
 import { nutritionCandidatesConflict } from '@/lib/nutrition/accuracyEngine';
 import type { FoodSearchResponse, FoodSearchResult } from '@/lib/food-search';
+import { recordFoodTrustDecisions } from '@/lib/ai/foodPipelineTrace';
 import { checkPlausibility } from './plausibility';
 import { buildFoodIntentSpec } from './intentSpec';
 import { checkIdentity } from './identityGate';
@@ -100,6 +101,13 @@ export function enforceFoodTrust(response: ParsedMealResponse, options: FoodTrus
       },
     } satisfies TrustDecision;
   });
+  if (options.trace) {
+    recordFoodTrustDecisions(options.trace, decisions.map(({ action, item, violations }) => ({
+      failure_codes: violations.map(({ code }) => code),
+      action,
+      source: item.provider_used ?? item.source_type ?? null,
+    })));
+  }
   const rejectedCandidate = decisions.some(({ action }) => action === 'rejected');
   const safeItems = decisions.filter(({ action }) => action !== 'rejected').map(({ item }) => item);
   const normalized = normalizeParsedMealResponse({

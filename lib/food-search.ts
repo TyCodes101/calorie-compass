@@ -172,6 +172,7 @@ const rankingCache = new Map<string, FoodSearchRankingOutput | null>();
 function normalizeSearchText(text: string) {
   return text
     .toLowerCase()
+    .replace(/^\s*(?:i\s+(?:had|ate|drank)|for\s+(?:lunch|dinner|breakfast))\b[\s,:-]*/, '')
     .replace(/[^a-z0-9]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();

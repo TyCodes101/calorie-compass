@@ -46,6 +46,30 @@ function singularize(value: string) {
   return value;
 }
 
+function isSingleCharacterTypo(left: string, right: string) {
+  if (left.length < 4 || right.length < 4 || Math.abs(left.length - right.length) > 1) return false;
+  let leftIndex = 0;
+  let rightIndex = 0;
+  let edits = 0;
+  while (leftIndex < left.length && rightIndex < right.length) {
+    if (left[leftIndex] === right[rightIndex]) {
+      leftIndex += 1;
+      rightIndex += 1;
+      continue;
+    }
+    edits += 1;
+    if (edits > 1) return false;
+    if (left.length > right.length) leftIndex += 1;
+    else if (right.length > left.length) rightIndex += 1;
+    else {
+      leftIndex += 1;
+      rightIndex += 1;
+    }
+  }
+  if (leftIndex < left.length || rightIndex < right.length) edits += 1;
+  return edits === 1;
+}
+
 function containsComposite(text: string, phrase: string) {
   if (containsPhrase(text, phrase)) return true;
   if (phrase.includes(' ')) return false;
@@ -55,6 +79,7 @@ function containsComposite(text: string, phrase: string) {
 export function checkIdentity(spec: FoodIntentSpec, item: ParsedFoodItem, requestText?: string): TrustViolation[] {
   const candidate = candidateHaystack(item);
   const candidateName = item.food_name;
+  const candidateNameTokens = [...tokens(candidateName)];
   const queryText = spec.normalizedText;
   const violations: TrustViolation[] = [];
   const candidateTokens = tokens(candidate);
@@ -65,7 +90,8 @@ export function checkIdentity(spec: FoodIntentSpec, item: ParsedFoodItem, reques
     || [...candidateTokens].some((word) => headAlternatives.some((alternative) => {
     const wanted = normalize(alternative);
     return word === wanted || singularize(word) === singularize(wanted);
-    }));
+    }))
+    || candidateNameTokens.some((word) => isSingleCharacterTypo(head, word));
   const requestedBrandTokens = tokens(spec.restaurant ?? spec.brand ?? '');
   const hasAnyRequestedFoodAnchor = [...tokens(queryText)].some((word) => {
     if (word.length < 3 || nonFoodIntentWords.has(word) || requestedBrandTokens.has(word)) return false;
@@ -80,13 +106,15 @@ export function checkIdentity(spec: FoodIntentSpec, item: ParsedFoodItem, reques
   }
 
   for (const word of compositeDishWords) {
+    const requestedComposite = containsComposite(queryText, word)
+      || (!word.includes(' ') && [...tokens(queryText)].some((token) => isSingleCharacterTypo(token, normalize(word))));
     const impliedSubwayFormat = spec.restaurant === 'Subway' && ['sub', 'sandwich'].includes(word)
       && /\b(?:6\s*(?:inch|in)|footlong|subway)\b/i.test(queryText);
     const impliedArbysSandwich = normalize(spec.restaurant ?? '') === 'arbys'
       && word === 'sandwich'
       && /\broast beef\b/i.test(queryText);
     if (impliedSubwayFormat || impliedArbysSandwich) continue;
-    if (containsComposite(candidateName, word) && !containsComposite(queryText, word)) {
+    if (containsComposite(candidateName, word) && !requestedComposite) {
       violations.push({ code: 'ID', reason: `candidate_added_composite:${word}` });
       break;
     }

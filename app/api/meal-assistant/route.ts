@@ -33,7 +33,6 @@ export async function POST(request: Request) {
       usedMock: trace.usedMock,
       clarificationRequired: trace.clarificationRequired,
     });
-    logFoodPipelineTrace(trace);
     const value = body && typeof body === 'object' ? body as Record<string, unknown> : null;
     const meal = value?.meal && typeof value.meal === 'object' ? value.meal as Record<string, unknown> : null;
     const state = value?.next_state && typeof value.next_state === 'object' ? value.next_state as Record<string, unknown> : null;
@@ -46,10 +45,11 @@ export async function POST(request: Request) {
             confidence_score: meal.confidence_score,
             items: meal.items,
             totals: meal.totals,
-          }), { userText: String((meal.items[0] as { original_user_text?: unknown } | undefined)?.original_user_text ?? '') });
+          }), { userText: String((meal.items[0] as { original_user_text?: unknown } | undefined)?.original_user_text ?? ''), trace });
           return { ...value, meal: { ...meal, items: guarded.items, totals: guarded.totals } };
         })()
       : body;
+    logFoodPipelineTrace(trace);
     const response = NextResponse.json(guardedBody, { status });
     response.headers.set('x-macromesh-request-id', trace.requestId);
     return response;

@@ -70,13 +70,13 @@ describe('nutrition corpus v2 metamorphic stability', () => {
       for (const variant of variants(row.query)) {
         const actual = await resolve(variant, row);
         if (actual.identity !== baseline.identity) {
-          failures.push(variant);
+          failures.push(`${variant} [${baseline.state}/${baseline.identity} => ${actual.state}/${actual.identity}]`);
           continue;
         }
         const malformedTypo = /\b[a-z]{5,}x\b/i.test(variant);
         if (actual.state !== baseline.state) {
           if (malformedTypo && baseline.state === 'Matched' && actual.state === 'Needs Review') conservativeDowngrades += 1;
-          else failures.push(variant);
+          else failures.push(`${variant} [${baseline.state} => ${actual.state}]`);
         }
       }
       observed.push({ id: row.id, variants: variants(row.query).length, failures: failures.length, conservativeDowngrades, failuresByVariant: failures });

@@ -31,7 +31,7 @@ export const compositeDishWords = new Set([
   'salad', 'sandwich', 'sub', 'wrap', 'pie', 'soup', 'stew', 'bread', 'cake', 'muffin', 'cookie',
   'juice', 'sauce', 'dressing', 'bar', 'chips', 'crisps', 'nuggets', 'tenders', 'strips', 'dog',
   'cups', 'shake', 'smoothie', 'casserole', 'burrito', 'taco', 'pizza', 'roll', 'sushi', 'parfait',
-  'pudding', 'latte', 'mocha', 'frappuccino', 'shortcake', 'orange chicken', 'coconut oil',
+  'pudding', 'latte', 'mocha', 'frappuccino', 'shortcake', 'burger', 'bun', 'orange chicken', 'coconut oil',
   'oat milk', 'almond milk', 'coconut milk', 'chocolate milk', 'milkshake',
 ]);
 

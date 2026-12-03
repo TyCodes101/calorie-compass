@@ -187,6 +187,7 @@ struct MealRequestItem: Codable, Equatable, Identifiable {
     var source_type: String?
     var source_name: String?
     var confidence_label: String?
+    var review_reason: String?
     var is_trusted: Bool?
     var catalog_food_id: String?
     var match_type: String?
@@ -222,6 +223,7 @@ struct MealRequestItem: Codable, Equatable, Identifiable {
         source_type: String?,
         source_name: String?,
         confidence_label: String?,
+        review_reason: String? = nil,
         is_trusted: Bool? = nil,
         catalog_food_id: String? = nil,
         match_type: String? = nil,
@@ -256,6 +258,7 @@ struct MealRequestItem: Codable, Equatable, Identifiable {
         self.source_type = source_type
         self.source_name = source_name
         self.confidence_label = confidence_label
+        self.review_reason = review_reason
         self.is_trusted = is_trusted
         self.catalog_food_id = catalog_food_id
         self.match_type = match_type
@@ -292,6 +295,7 @@ struct MealRequestItem: Codable, Equatable, Identifiable {
         case source_type
         case source_name
         case confidence_label
+        case review_reason
         case is_trusted
         case catalog_food_id
         case match_type
@@ -329,6 +333,7 @@ struct MealRequestItem: Codable, Equatable, Identifiable {
         source_type = try container.decodeIfPresent(String.self, forKey: .source_type)
         source_name = try container.decodeIfPresent(String.self, forKey: .source_name)
         confidence_label = try container.decodeIfPresent(String.self, forKey: .confidence_label)
+        review_reason = try container.decodeIfPresent(String.self, forKey: .review_reason)
         is_trusted = try container.decodeIfPresent(Bool.self, forKey: .is_trusted)
         catalog_food_id = try container.decodeIfPresent(String.self, forKey: .catalog_food_id)
         match_type = try container.decodeIfPresent(String.self, forKey: .match_type)

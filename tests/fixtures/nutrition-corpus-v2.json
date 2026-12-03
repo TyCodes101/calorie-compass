@@ -173,9 +173,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "identity-04",
@@ -235,9 +233,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "identity-05",
@@ -297,9 +293,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "identity-06",
@@ -473,9 +467,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "identity-09",
@@ -535,9 +527,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "identity-10",
@@ -721,9 +711,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "identity-13",
@@ -1021,9 +1009,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Text-only phrasing changes the selected identity or result state."
+      }
     },
     {
       "id": "identity-18",
@@ -1083,9 +1069,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Text-only phrasing changes the selected identity or result state."
+      }
     },
     {
       "id": "identity-19",
@@ -1197,9 +1181,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "identity-21",
@@ -1559,9 +1541,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "identity-27",
@@ -1745,9 +1725,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "identity-30",
@@ -1807,9 +1785,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Text-only phrasing changes the selected identity or result state."
+      }
     },
     {
       "id": "identity-31",
@@ -1921,9 +1897,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Text-only phrasing changes the selected identity or result state."
+      }
     },
     {
       "id": "identity-33",
@@ -1983,9 +1957,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "identity-34",
@@ -2045,9 +2017,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "identity-35",
@@ -2107,9 +2077,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Text-only phrasing changes the selected identity or result state."
+      }
     },
     {
       "id": "identity-36",
@@ -2283,9 +2251,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Text-only phrasing changes the selected identity or result state."
+      }
     },
     {
       "id": "identity-39",
@@ -2345,9 +2311,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Text-only phrasing changes the selected identity or result state."
+      }
     },
     {
       "id": "identity-40",
@@ -2655,9 +2619,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Text-only phrasing changes the selected identity or result state."
+      }
     },
     {
       "id": "variant-05",
@@ -2902,9 +2864,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Text-only phrasing changes the selected identity or result state."
+      }
     },
     {
       "id": "variant-09",
@@ -3459,9 +3419,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Text-only phrasing changes the selected identity or result state."
+      }
     },
     {
       "id": "variant-18",
@@ -4888,9 +4846,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "prep-11",
@@ -7910,9 +7866,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
+      }
     },
     {
       "id": "brand-29",
@@ -9461,9 +9415,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "quantity-04",
@@ -9523,9 +9475,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "quantity-05",
@@ -9945,9 +9895,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "quantity-12",
@@ -10604,9 +10552,7 @@
           "Cups"
         ],
         "reason_code": "UNIT"
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "unit-03",
@@ -11165,9 +11111,7 @@
           "Bowl"
         ],
         "reason_code": "UNIT"
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "unit-14",
@@ -11267,9 +11211,7 @@
           "ounces"
         ],
         "reason_code": "UNIT"
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "unit-16",
@@ -11369,9 +11311,7 @@
           "bowl"
         ],
         "reason_code": "UNIT"
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "unit-18",
@@ -11471,9 +11411,7 @@
           "plate"
         ],
         "reason_code": "UNIT"
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "unit-20",
@@ -11522,9 +11460,7 @@
           "can"
         ],
         "reason_code": "UNIT"
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "basis-01",
@@ -11645,9 +11581,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "basis-03",
@@ -12326,9 +12260,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "basis-14",
@@ -12450,9 +12382,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "basis-16",
@@ -12698,9 +12628,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "basis-20",
@@ -12760,9 +12688,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "split-01",
@@ -14035,7 +13961,7 @@
         "reason_code": "MEM"
       },
       "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      "expected_fail_note": "A correction message is not yet resolved against prior meal or preference context."
     },
     {
       "id": "memory-02",
@@ -14137,7 +14063,7 @@
         "reason_code": "MEM"
       },
       "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      "expected_fail_note": "A correction message is not yet resolved against prior meal or preference context."
     },
     {
       "id": "memory-04",
@@ -14186,9 +14112,7 @@
           "today"
         ],
         "reason_code": "MEM"
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "memory-05",
@@ -14382,7 +14306,7 @@
         "reason_code": "MEM"
       },
       "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      "expected_fail_note": "A correction message is not yet resolved against prior meal or preference context."
     },
     {
       "id": "memory-09",
@@ -14686,9 +14610,7 @@
           "fallback"
         ],
         "reason_code": "BASIS"
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "outage-05",
@@ -15425,9 +15347,7 @@
           3
         ],
         "tolerance_pct": 100
-      },
-      "expected_fail": true,
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome."
+      }
     },
     {
       "id": "plausibility-08",
@@ -15755,10 +15675,8 @@
       "id": "split-23",
       "failure_code": "HALLUC",
       "category": "split",
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome.",
       "query": "toast with egg",
       "severity": "critical",
-      "expected_fail": true,
       "expected": {
         "name_includes": [
           "meal"
@@ -16163,10 +16081,8 @@
       "id": "memory-12",
       "failure_code": "ISO",
       "category": "memory",
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome.",
       "query": "my usual coffee uses oat milk",
       "severity": "major",
-      "expected_fail": true,
       "expected": {
         "name_includes": [
           "coffee"
@@ -16214,10 +16130,8 @@
       "id": "memory-13",
       "failure_code": "ISO",
       "category": "memory",
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome.",
       "query": "always use skim milk for my cereal",
       "severity": "major",
-      "expected_fail": true,
       "expected": {
         "name_includes": [
           "milk"
@@ -16418,10 +16332,8 @@
       "id": "memory-17",
       "failure_code": "ISO",
       "category": "memory",
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome.",
       "query": "guest B saved custom almond milk",
       "severity": "major",
-      "expected_fail": true,
       "expected": {
         "name_includes": [
           "milk"
@@ -16520,10 +16432,8 @@
       "id": "memory-19",
       "failure_code": "ISO",
       "category": "memory",
-      "expected_fail_note": "Baseline misses expected identity, portion, label, or clarification outcome.",
       "query": "remember my default is unsweetened tea",
       "severity": "major",
-      "expected_fail": true,
       "expected": {
         "name_includes": [
           "tea"

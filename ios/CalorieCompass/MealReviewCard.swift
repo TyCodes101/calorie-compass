@@ -18,6 +18,7 @@ struct MealItem: Identifiable, Codable, Equatable {
     var sugar: Double = 0
     var sodium: Double = 0
     var confidence: String?
+    var reviewReason: String?
     var source: String?
     var notes: String?
     var sourceType: String?
@@ -53,6 +54,7 @@ struct MealItem: Identifiable, Codable, Equatable {
         sugar = item.sugar
         sodium = item.sodium
         confidence = item.confidence_label
+        reviewReason = item.review_reason
         source = item.source_name
         notes = item.notes
         sourceType = item.source_type
@@ -136,6 +138,7 @@ struct MealItem: Identifiable, Codable, Equatable {
             source_type: sourceType,
             source_name: source,
             confidence_label: confidence,
+            review_reason: reviewReason,
             is_trusted: isTrusted,
             catalog_food_id: catalogFoodID,
             match_type: matchType,
@@ -474,6 +477,12 @@ struct MealReviewCard: View {
                                         .foregroundColor(MacroMeshTheme.muted)
                                         .fixedSize(horizontal: false, vertical: true)
                                         .accessibilityLabel("\(trust.badge). \(trust.explanation)")
+                                    if let reason = items[idx].reviewReason?.trimmingCharacters(in: .whitespacesAndNewlines), !reason.isEmpty {
+                                        Text(reason)
+                                            .font(.caption2)
+                                            .foregroundColor(MacroMeshTheme.muted)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
                                     if !items[idx].requestedModifiers.isEmpty {
                                         Text("Requested: \(items[idx].requestedModifiers.joined(separator: ", "))")
                                             .font(.caption2)

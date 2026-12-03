@@ -14,6 +14,7 @@ This directory documents the production food discovery and release QA system.
 - [Confidence](./CONFIDENCE.md)
 - [Servings](./SERVINGS.md)
 - [Corrections](./CORRECTIONS.md)
+- [Trust firewall](./TRUST_FIREWALL.md)
 
 ## Operations
 
@@ -24,5 +25,7 @@ This directory documents the production food discovery and release QA system.
 - [Security](./SECURITY.md)
 - [Operations](./OPERATIONS.md)
 - [Rollback](./ROLLBACK.md)
+
+The optional preview canary uses 50 frozen queries and only checks confident identity mismatches: `PREVIEW_BASE_URL=https://<approved-preview> node scripts/never-wrong-food-canary.mjs`. Do not point it at production from CI.
 
 The product promise is not perfect nutrition coverage. It is that MacroMesh uses the strongest available evidence, labels uncertainty honestly, requires review before save, and never silently promotes an estimate to verified data.

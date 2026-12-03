@@ -2718,6 +2718,7 @@ export function MealLoggerClient({
                               <div className="rounded-[18px] border border-slate-200 bg-white/80 p-3 text-xs leading-5 text-slate-500">
                                 <p className="font-medium text-slate-700">{trustPresentation.confidenceLabel}</p>
                                 <p className="mt-1">{trustPresentation.helperText}</p>
+                                {item.review_reason ? <p className="mt-1">{item.review_reason}</p> : null}
                                 {item.notes ? <p className="mt-2">{item.notes}</p> : null}
                               </div>
 
