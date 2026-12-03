@@ -47,6 +47,8 @@ final class AppStoreScreenshotUITests: XCTestCase {
         // Relaunch so every tab loads fresh totals from the backend.
         launchApp()
         app.tabBars.buttons["Today"].tap()
+        // The notice reappears whenever the session state changes, so let the session settle first.
+        sleep(4)
         let dismissNotice = app.buttons["Dismiss session notice"].firstMatch
         if dismissNotice.waitForExistence(timeout: 3) {
             dismissNotice.tap()
@@ -109,7 +111,7 @@ final class AppStoreScreenshotUITests: XCTestCase {
         resultText.tap()
 
         XCTAssertTrue(app.staticTexts["Review meal"].waitForExistence(timeout: 8))
-        let mealTypeChip = app.buttons[mealType].firstMatch
+        let mealTypeChip = app.buttons["Set meal type to \(mealType.lowercased())"].firstMatch
         if mealTypeChip.waitForExistence(timeout: 2) {
             mealTypeChip.tap()
         }
