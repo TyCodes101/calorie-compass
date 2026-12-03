@@ -160,6 +160,11 @@ workflows:
             --project "$XCODE_PROJECT" \
             --custom-export-options='{"testFlightInternalTestingOnly": true}'
 
+      - name: Verify provisioning profile matches app entitlements
+        script: |
+          set -euo pipefail
+          bash scripts/ios/verify-signing.sh "$XCODE_PROJECT" "$XCODE_SCHEME" "$BUNDLE_ID"
+
       - name: Set build number from Codemagic build number
         script: |
           set -euo pipefail
