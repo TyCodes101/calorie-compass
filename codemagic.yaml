@@ -135,6 +135,24 @@ workflows:
             -only-testing:CalorieCompassUITests/FoodIntelligenceUITests/testLiveSearchReviewSaveAndHistoryUseOneNormalizedFood \
             test
 
+      - name: Compile Release for device (unsigned)
+        script: |
+          set -euo pipefail
+          mkdir -p /tmp/xcodebuild_logs
+          log=/tmp/xcodebuild_logs/release-unsigned.log
+          if ! xcodebuild \
+              -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" \
+              -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+              -derivedDataPath /tmp/release-unsigned-dd \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+              build > "$log" 2>&1; then
+            echo "Release device compile failed before signing. See the compiler errors below." >&2
+            awk '/error:|fatal error|Command .* failed|Abort trap|ld: / && ++count <= 60 { print NR ": " $0 }' "$log" >&2
+            tail -n 40 "$log" >&2
+            exit 1
+          fi
+          echo "Release device compile OK."
+
       - name: Set up Xcode signing from Codemagic profiles
         script: |
           set -euo pipefail
