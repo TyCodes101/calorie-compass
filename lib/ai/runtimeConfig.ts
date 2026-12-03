@@ -25,9 +25,11 @@ export function getOpenAIMealModel(env: RuntimeEnv = process.env) {
   };
 }
 
+// The parser is what splits a meal into foods. When it times out the app falls back to a much weaker parse,
+// so give it room: a live run of 141 meals timed out a third of the time at 4.5s.
 export function getOpenAIFoodIntelligenceTimeoutMs(env: RuntimeEnv = process.env) {
   const raw = Number(readNonEmpty(env, 'OPENAI_FOOD_INTELLIGENCE_TIMEOUT_MS'));
-  return Number.isFinite(raw) && raw > 0 ? raw : 4500;
+  return Number.isFinite(raw) && raw > 0 ? raw : 12_000;
 }
 
 // The reply rewrite only polishes a deterministic draft, so it must never hold

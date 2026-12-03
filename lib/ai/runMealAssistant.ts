@@ -46,6 +46,7 @@ import type { FoodIntelligenceUserData } from '@/lib/food-intelligence/engine';
 import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
+import { foodIdentityViolations } from '@/lib/nutrition/trust/identityGate';
 import { normalizeServingUnit as normalizeNutritionServingUnit, scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
 
 const greetingRegex = /^(?:hi|hello|hey|yo|sup|good morning|good afternoon|good evening)\b/i;
@@ -5967,56 +5968,51 @@ function buildClarificationMetaReply(state: MealAssistantState) {
   return `I just need enough detail to estimate it fairly: amount, main ingredients, and any calorie-heavy add-ons. ${pending}`;
 }
 
+// Ask before the parser runs only when nothing about the food is known yet ("a sandwich", "some chips").
+// A named food ("pulled pork sandwich", "caesar salad", "small bag of popcorn") is logged as a reviewable estimate instead.
 function buildInitialClarificationQuestion(message: string) {
-  const normalized = normalizeFoodText(stripEmotionalPreface(message));
-  if (/\b(?:bottle|bottles)\b/.test(normalized) && /\b(?:kombucha|fermented tea)\b/.test(normalized)) {
+  const normalized = normalizeFoodText(stripEmotionalPreface(message)).trim();
+  const lead = '(?:i had |had |ate |i ate |drank |just had )?(?:a |an |one |some )?';
+  const bare = (pattern: string) => new RegExp(`^${lead}(?:${pattern})$`).test(normalized);
+  const statesSize = /\b(?:\d+(?:\.\d+)?\s*(?:oz|ounces?|g|grams?|ml)|small|mini|snack|single|individual|large|family|share|100 calorie)\b/.test(normalized);
+
+  // Bottles and bags vary several-fold in size, so the size materially changes the calories.
+  if (/\b(?:bottle|bottles)\b/.test(normalized) && /\b(?:kombucha|fermented tea)\b/.test(normalized) && !statesSize) {
     return 'What size is each bottle, such as 16 oz?';
   }
-
-  if (/\b(?:bag|bags)\b/.test(normalized) && /\bpopcorn\b/.test(normalized)) {
+  if (/\b(?:bag|bags)\b/.test(normalized) && /\bpopcorn\b/.test(normalized) && !statesSize && !/\bmovie\b/.test(normalized)) {
     return 'What weight is listed beside one serving on the bag, such as 28g?';
   }
-
-  const bareSandwich = /\bsandwich\b/.test(normalized)
-    && !/\b(?:turkey|ham|chicken|tuna|egg|pbj|peanut butter|grilled|fried|spicy|mcdouble|wendy|mcdonald|subway|panera|chick\s*fil\s*a|chickfila|popeyes|kfc|cheese|breakfast)\b/.test(normalized);
-
-  if (/\bomelettes?\b|\bomelets?\b/.test(normalized) && /\bhash\s*browns?|hashbrowns?\b/.test(normalized) && !/\b\d+\s*(?:eggs?)\b/.test(normalized)) {
+  // A plain omelette with "some" hash browns says nothing about eggs or fillings; a named one (western, denver, cheese) does.
+  if (/\bomelettes?\b|\bomelets?\b/.test(normalized)
+    && /\bhash\s*browns?|hashbrowns?\b/.test(normalized)
+    && !/\b\d+\s*(?:eggs?)\b/.test(normalized)
+    && !/\b(?:western|denver|cheese|veggie|vegetable|ham|spinach|mushroom|bacon|sausage|greek|egg white)\b/.test(normalized)) {
     return 'For the omelette, how many eggs, any cheese/meat/veggies, and roughly how much hashbrowns?';
   }
 
-  if (/\bcereal\b/.test(normalized) && !/\b(?:cinnamon toast crunch|cheerios|wheaties|frosted flakes|raisin bran|granola|milk|bowls?|cups?)\b/.test(normalized)) {
-    return 'For the cereal, what kind was it and about how much? Milk details help too if you had any.';
-  }
-
-  if (/^(?:i had |had |ate )?(?:a |one )?(?:whole |entire )?bag$/.test(normalized)) {
+  if (bare('(?:whole |entire )?bag')) {
     return 'What food was in the bag, and what size or ounces was the bag if you know it?';
   }
-
-  if (/^(?:i had |had |ate )?(?:some )?chips$/.test(normalized)) {
+  if (bare('chips')) {
     return 'Which chips did you mean, and about how much did you have?';
   }
-
-  if (/^(?:i had |had |drank )?(?:a |one )?protein shake$/.test(normalized)) {
+  if (bare('protein shake')) {
     return 'Which protein shake was it? Brand or bottle size is enough.';
   }
-
-  if (/^(?:i had |had |ate )?(?:some )?fries$/.test(normalized)) {
-    return 'Which restaurant or serving size were the fries?';
-  }
-
-  if (bareSandwich) {
+  if (bare('sandwich')) {
     return 'For the sandwich, what bread, meat or main filling, cheese/condiments, and rough size should I use?';
   }
-
-  if (/\bsmoothie\b/.test(normalized) && !/\b(?:protein|yogurt|milk|banana|berry|berries|strawberry|blueberry|peanut butter|almond|cup|oz|ounces?|small|medium|large)\b/.test(normalized)) {
+  if (bare('smoothie')) {
     return 'For the smoothie, what ingredients went in it and roughly what size was it?';
   }
-
-  if (/\bsalad\b/.test(normalized) && !/\b(?:chicken|turkey|salmon|tuna|egg|beans?|dressing|cheese|nuts?|croutons?|avocado|bowl)\b/.test(normalized)) {
+  if (bare('salad')) {
     return 'For the salad, what protein or toppings were in it, how much dressing, and about how big was it?';
   }
-
-  if (/^(?:i had |had |ate |a |one )?(?:a |one )?bowl$/.test(normalized)) {
+  if (bare('cereal')) {
+    return 'For the cereal, what kind was it and about how much? Milk details help too if you had any.';
+  }
+  if (bare('bowl')) {
     return 'What kind of bowl?';
   }
 
@@ -10034,7 +10030,108 @@ function applyUserModifiersToResolvedItems(message: string, items: ParsedFoodIte
   });
 }
 
+function buildModelEstimateItem(item: MealAssistantItem, reason: string): ParsedFoodItem | null {
+  const estimate = item.estimate;
+  if (!estimate) return null;
+  const cleanItem = removeInternalGuardrailModifiers(item);
+  const brand = cleanItem.brand?.trim();
+  const namedWithBrand = brand && !cleanItem.name.toLowerCase().includes(brand.toLowerCase())
+    ? `${brand} ${cleanItem.name}`
+    : cleanItem.name;
+  return {
+    food_name: titleCaseFoodLabel(namedWithBrand),
+    quantity: cleanItem.quantity,
+    unit: cleanItem.unit?.trim() || 'serving',
+    calories: roundNutrition(estimate.calories),
+    protein: roundNutrition(estimate.protein),
+    carbs: roundNutrition(estimate.carbs),
+    fat: roundNutrition(estimate.fat),
+    fiber: 0,
+    sugar: 0,
+    sodium: 0,
+    notes: reason,
+    is_trusted: false,
+    source_type: 'AI_ESTIMATE',
+    source_name: 'AI estimate',
+    confidence_label: 'Estimated',
+    match_type: 'ai_estimate',
+    matched_query: buildItemLookupText(item),
+    original_user_text: null,
+    provider_used: null,
+    used_ai_fallback: true,
+    catalog_food_id: null,
+    normalizedGrams: estimate.grams ?? null,
+    confidence: 0.6,
+  };
+}
+
+// Two calorie figures for the same portion "agree" when they are within 60 kcal or a 1.67x ratio.
+// Database records and a careful estimate land well inside that; a wrong food or a wrong serving basis does not.
+function caloriesAgree(a: number, b: number) {
+  if (Math.abs(a - b) <= 60) return true;
+  const low = Math.min(a, b);
+  return low > 0 && Math.max(a, b) / low <= 1.67;
+}
+
+function rescaleToEstimatedWeight(resolved: ParsedFoodItem, grams: number): ParsedFoodItem | null {
+  const basis = resolved.nutrition_basis;
+  const baseGrams = basis?.provider_weight_grams;
+  if (!basis || !baseGrams || grams <= 0) return null;
+  const factor = grams / baseGrams;
+  const base = basis.base_nutrition;
+  return {
+    ...resolved,
+    quantity: Math.round(grams),
+    unit: 'g',
+    calories: roundNutrition(base.calories * factor),
+    protein: roundNutrition(base.protein * factor),
+    carbs: roundNutrition(base.carbs * factor),
+    fat: roundNutrition(base.fat * factor),
+    fiber: roundNutrition((base.fiber ?? 0) * factor),
+    sugar: roundNutrition((base.sugar ?? 0) * factor),
+    sodium: roundNutrition((base.sodium ?? 0) * factor),
+    normalizedGrams: Math.round(grams),
+    nutrition_basis: { ...basis, scale_factor: factor },
+    notes: [resolved.notes, `Portion set to about ${Math.round(grams)} g from your description.`].filter(Boolean).join(' '),
+  };
+}
+
+/**
+ * The parser estimates every portion it reads. Check the database record against that estimate:
+ * a record that names a different food, or whose calories are far off for this portion, is not logged as a match.
+ * A weight-based record is rescaled to the estimated weight first; if it still disagrees, the estimate is used
+ * and labeled Estimated, so a wrong record never shows up as a confident match.
+ */
+function reconcileWithModelEstimate(item: MealAssistantItem, resolvedItems: ParsedFoodItem[]): ParsedFoodItem[] {
+  const estimate = item.estimate;
+  if (!estimate || resolvedItems.length !== 1) return resolvedItems;
+  const [resolved] = resolvedItems;
+
+  if (resolved.source_type === 'AI_ESTIMATE') {
+    return [buildModelEstimateItem(item, 'Estimated from your description because no database record matched.') ?? resolved];
+  }
+
+  const cleanItem = removeInternalGuardrailModifiers(item);
+  const query = [cleanItem.brand ?? '', cleanItem.name].filter(Boolean).join(' ');
+  const identityProblems = foodIdentityViolations(query, resolved.food_name);
+  if (identityProblems.length) {
+    return [buildModelEstimateItem(item, `The closest database record (${resolved.food_name}) was a different food, so this is an estimate.`) ?? resolved];
+  }
+
+  if (caloriesAgree(resolved.calories, estimate.calories)) return resolvedItems;
+
+  const rescaled = estimate.grams ? rescaleToEstimatedWeight(resolved, estimate.grams) : null;
+  if (rescaled && caloriesAgree(rescaled.calories, estimate.calories)) return [rescaled];
+
+  return [buildModelEstimateItem(
+    item,
+    `The database record (${resolved.food_name}, ${Math.round(resolved.calories)} kcal) did not fit this portion, so this is an estimate.`,
+  ) ?? resolved];
+}
+
 function buildGuardrailFallbackEstimate(item: MealAssistantItem) {
+  const modelEstimate = buildModelEstimateItem(item, 'Estimated from your description because no safe database match was available.');
+  if (modelEstimate) return modelEstimate;
   const cleanItem = removeInternalGuardrailModifiers(item);
   const cleanLabel = [cleanItem.brand ?? '', cleanItem.name].filter(Boolean).join(' ').trim() || cleanItem.name;
   const fallback = buildReviewableFallbackEstimate(cleanLabel, [cleanItem]);
@@ -10105,7 +10202,10 @@ async function resolveAssistantItemsWithClarification(
     }
 
     if (response?.items.length) {
-      const repairedItems = response.items.map((resolvedItem) => repairResolvedNutritionItem(item, resolvedItem));
+      const repairedItems = reconcileWithModelEstimate(
+        item,
+        response.items.map((resolvedItem) => repairResolvedNutritionItem(item, resolvedItem)),
+      );
       if (resolvedItemsViolateGuardrails(item, repairedItems)) {
         const fallback = buildGuardrailFallbackEstimate(item);
         if (fallback) {

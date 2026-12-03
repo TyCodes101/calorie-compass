@@ -392,28 +392,33 @@ export function gradeMeal(meal, response) {
     return { outcome: 'error', issues: [{ code: 'EMPTY', detail: 'no items logged' }], items };
   }
 
-  const used = new Set();
+  // Each expected food is matched to a logged item. Prefer an item not used yet; a combined item
+  // ("Chipotle bowl with chicken, rice, beans") may cover several expected foods, and is then checked
+  // against the sum of their calorie ranges.
+  const coveredBy = new Map();
   for (const exp of expected) {
-    const idx = items.findIndex((item, i) => !used.has(i) && exp.re.test(String(item.food_name ?? '')));
+    let idx = items.findIndex((item, i) => !coveredBy.has(i) && exp.re.test(String(item.food_name ?? '')));
+    if (idx < 0) idx = items.findIndex((item) => exp.re.test(String(item.food_name ?? '')));
     if (idx < 0) {
       issues.push({ code: 'MISSING', detail: `no item matched /${exp.pattern}/` });
       continue;
     }
-    used.add(idx);
+    coveredBy.set(idx, [...(coveredBy.get(idx) ?? []), exp]);
+  }
+  for (const [idx, exps] of coveredBy) {
     const item = items[idx];
     const kcal = Number(item.calories);
-    if (!(kcal >= exp.min && kcal <= exp.max)) {
+    const min = exps.reduce((sum, exp) => sum + exp.min, 0);
+    const max = exps.reduce((sum, exp) => sum + exp.max, 0);
+    if (!(kcal >= min && kcal <= max)) {
       issues.push({
         code: confidentLabel(item) ? 'PORTION_CONFIDENT' : 'PORTION_REVIEW',
-        detail: `${item.food_name}: ${Math.round(kcal)} kcal, expected ${exp.min}-${exp.max} (${item.confidence_label})`,
+        detail: `${item.food_name}: ${Math.round(kcal)} kcal, expected ${min}-${max} (${item.confidence_label})`,
       });
     }
   }
   items.forEach((item, i) => {
-    if (used.has(i)) return;
-    // A combined item (e.g. "Chipotle bowl") that covers several expected foods is not an extra.
-    const coversExpected = expected.some((exp) => exp.re.test(String(item.food_name ?? '')));
-    if (coversExpected) return;
+    if (coveredBy.has(i)) return;
     issues.push({
       code: confidentLabel(item) ? 'EXTRA_CONFIDENT' : 'EXTRA_REVIEW',
       detail: `unexpected item ${item.food_name} (${item.confidence_label})`,
