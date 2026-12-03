@@ -67,6 +67,18 @@ describe('measure words stay out of provider search text', () => {
     expect(normalizeFoodQuery('1.5 cups cooked quinoa')).toMatchObject({ searchText: 'cooked quinoa', quantity: 1.5, quantityUnit: 'cup' });
   });
 
+  it.each([
+    ['glass noodles', 'glass noodles', 1, null],
+    ['Cup Noodles', 'cup noodles', 1, null],
+    ['2 Cup Noodles', 'cup noodles', 2, null],
+    ['1 cup of noodles', 'noodles', 1, 'cup'],
+    ['1 cup glass noodles', 'glass noodles', 1, 'cup'],
+    ['a bowl of glass noodles', 'glass noodles', 1, null],
+    ['1 bowl cooked oatmeal', 'cooked oatmeal', 1, null],
+  ])('preserves the food name in %s', (text, searchText, quantity, quantityUnit) => {
+    expect(normalizeFoodQuery(text)).toMatchObject({ searchText, quantity, quantityUnit });
+  });
+
   it('searches USDA for oatmeal, not "bowl oatmeal"', async () => {
     const fetchMock = stubUsda([{
       fdcId: 1,
