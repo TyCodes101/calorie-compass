@@ -1,7 +1,8 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { getCurrentUserId, hasDatabaseConnectionString } from '@/lib/current-user';
 import { prisma } from '@/lib/prisma';
-import { isoDay } from '@/lib/date';
+import { addDaysUtc, isoDay } from '@/lib/date';
+import { getRequestToday } from '@/lib/request-day';
 import { summarizeStoredItems } from '@/lib/trust';
 import { formatMealTitleForDisplay, isFixtureMealRecord } from '@/lib/meal-display';
 
@@ -46,16 +47,16 @@ export async function getMealHistory(): Promise<MealHistoryGroup[]> {
     return [];
   }
 
+  const today = await getRequestToday();
   const meals = (await prisma.meal.findMany({
-    where: { userId },
+    where: { userId, date: { gte: addDaysUtc(today, -29), lt: addDaysUtc(today, 1) } },
     include: { items: true },
     orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
-    take: 60,
   })).filter((meal) => !isFixtureMealRecord({ rawText: meal.rawText, items: meal.items }));
 
   const grouped = new Map<string, MealHistoryEntry[]>();
 
-  for (const meal of meals.slice(0, 40)) {
+  for (const meal of meals) {
     const key = isoDay(meal.date);
     const summary = summarizeStoredItems(meal.items);
     const title = formatMealTitleForDisplay(meal.rawText, meal.items.map((item) => ({ food_name: item.foodName, quantity: item.quantity, unit: item.unit })));

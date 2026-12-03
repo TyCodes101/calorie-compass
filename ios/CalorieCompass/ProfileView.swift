@@ -38,6 +38,8 @@ struct ProfileView: View {
     @State private var showWeeklyReport = false
     @State private var showReminders = false
     @State private var showPrivacyAbout = false
+    @AppStorage(AIMealLoggingConsent.storageKey) private var aiConsent = AIMealLoggingConsent.undecided
+    @State private var showAIConsent = false
     @FocusState private var focusedProfileField: Bool
     private let stabilityReporter = ConsoleStabilityReporter()
 
@@ -101,6 +103,19 @@ struct ProfileView: View {
                                     onPrivacyAbout: { showPrivacyAbout = true }
                                 )
 
+                                AppCard(padding: 14) {
+                                    Toggle("AI meal logging", isOn: Binding(
+                                        get: { aiConsent.canSend },
+                                        set: { enabled in
+                                            if enabled {
+                                                showAIConsent = true
+                                            } else {
+                                                aiConsent = .denied
+                                            }
+                                        }
+                                    ))
+                                }
+
                                 if let profileActionMessage {
                                     AppCard(padding: 12) {
                                         Text(profileActionMessage)
@@ -114,12 +129,12 @@ struct ProfileView: View {
                                 }
                                 .buttonStyle(PrimaryCTAButtonStyle())
                                 .padding(.top, 2)
+                                AccountSignInEntryPoint(
+                                    authSession: sessionStore.state.authSession,
+                                    onSessionChanged: sessionStore.refresh
+                                )
                                 if sessionStore.state.authSession.isSignedIn {
                                     AccountStatusSection(response: sessionStore.state.sessionResponse)
-                                    AccountSignInEntryPoint(
-                                        authSession: sessionStore.state.authSession,
-                                        onSessionChanged: sessionStore.refresh
-                                    )
                                     SessionAndPrivacyNote()
                                 } else {
                                     GuestProfileNote()
@@ -137,7 +152,18 @@ struct ProfileView: View {
                 }
             }
             .navigationTitle("Profile")
+            .alert("Allow AI meal logging?", isPresented: $showAIConsent) {
+                Button("Allow AI logging") { aiConsent = .granted }
+                Button("Not now", role: .cancel) { aiConsent = .denied }
+            } message: {
+                Text(AIMealLoggingConsent.disclosure)
+            }
             .onAppear {
+                loadProfile()
+                loadGrowthData()
+            }
+            .onChange(of: sessionStore.state.authSession.userId) { _, userID in
+                guard userID != nil else { return }
                 loadProfile()
                 loadGrowthData()
             }
@@ -430,7 +456,11 @@ struct GoalSetupWizardSheet: View {
     }
 
     private var weight: Double {
-        Double(weightText.trimmingCharacters(in: .whitespacesAndNewlines)) ?? profile?.weightLbs ?? 180
+        let candidate = Double(weightText.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard let candidate, candidate.isFinite, candidate > 0, candidate <= 1000 else {
+            return profile?.weightLbs ?? 180
+        }
+        return candidate
     }
 
     private var goalWeight: Double? {
@@ -444,7 +474,9 @@ struct GoalSetupWizardSheet: View {
             goal: goal,
             activityLevel: activityLevel,
             ratePerWeekLbs: ratePerWeek,
-            proteinPreference: highProtein ? .high : .moderate
+            proteinPreference: highProtein ? .high : .moderate,
+            age: profile?.age,
+            heightCm: profile?.heightCm.map(Double.init)
         )
     }
 
@@ -471,6 +503,19 @@ struct GoalSetupWizardSheet: View {
                         rateCard
                         proteinForwardCard
                         targetsCard
+                        Text("Targets are estimates, not medical advice. Talk to a professional if you’re pregnant, have a medical condition, or a history of disordered eating.")
+                            .font(.footnote)
+                            .foregroundColor(MacroMeshTheme.muted)
+                        if profile?.age == nil || profile?.heightCm == nil {
+                            Text("Add height and age in Profile for a better estimate.")
+                                .font(.footnote)
+                                .foregroundColor(MacroMeshTheme.muted)
+                        }
+                        if let age = profile?.age, age < 18, goal == "LOSE_WEIGHT" {
+                            Text("MacroMesh uses maintenance targets for people under 18.")
+                                .font(.footnote)
+                                .foregroundColor(MacroMeshTheme.muted)
+                        }
 
                         Button {
                             onSave(GoalSetupResult(name: name, weightLbs: weight, goalWeightLbs: goalWeight, goal: goal, activityLevel: activityLevel, targets: targets))
@@ -1054,6 +1099,14 @@ struct ProfileEditorCard: View {
             ProfileNumberField(title: "Height", placeholder: "cm", value: intBinding(\.heightCm), keyboard: .numberPad)
             ProfileDecimalField(title: "Weight", placeholder: "lbs", value: doubleBinding(\.weightLbs))
             ProfileNumberField(title: "Daily calories", placeholder: "2000", value: intBinding(\.dailyCalorieGoal), keyboard: .numberPad)
+            if let calories = profile?.dailyCalorieGoal, calories < 1200 {
+                Text("MacroMesh uses a minimum goal of 1,200 calories.")
+                    .font(.footnote)
+                    .foregroundColor(MacroMeshTheme.muted)
+            }
+            Text("Targets are estimates, not medical advice. Talk to a professional if you’re pregnant, have a medical condition, or a history of disordered eating.")
+                .font(.footnote)
+                .foregroundColor(MacroMeshTheme.muted)
             ProfileNumberField(title: "Protein goal", placeholder: "120g", value: intBinding(\.proteinGoal), keyboard: .numberPad)
             ProfileTextField(title: "Preferences", placeholder: "High protein, vegetarian, etc.", text: textBinding(\.nutritionPreferences))
 
@@ -1282,16 +1335,6 @@ struct AccountSignInEntryPoint: View {
                 .accessibilityHint("Requests a server export for only this signed-in account.")
 
                 Button(role: .destructive) {
-                    showDeleteAccountConfirmation = true
-                } label: {
-                    Label("Delete account data", systemImage: "trash")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(SecondaryCTAButtonStyle())
-                .disabled(interactionState.isWorking)
-                .accessibilityHint("Requires confirmation and deletes only the signed-in account data handled by the backend endpoint.")
-
-                Button(role: .destructive) {
                     signOut()
                 } label: {
                     Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
@@ -1312,6 +1355,15 @@ struct AccountSignInEntryPoint: View {
                 .accessibilityLabel("Continue with Apple")
                 .accessibilityHint("Starts Apple's secure sign-in sheet. Guest mode remains available if sign-in fails or is cancelled.")
             }
+
+            Button(role: .destructive) {
+                showDeleteAccountConfirmation = true
+            } label: {
+                Label(authSession.isGuest ? "Delete my data" : "Delete account", systemImage: "trash")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(SecondaryCTAButtonStyle())
+            .disabled(interactionState.isWorking)
 
             switch interactionState {
             case .idle:
@@ -1344,9 +1396,9 @@ struct AccountSignInEntryPoint: View {
         .padding(.top, 12)
         .alert(isPresented: $showDeleteAccountConfirmation) {
             Alert(
-                title: Text(AccountManagementContent.deleteConfirmationTitle),
-                message: Text(AccountManagementContent.deleteConfirmationMessage),
-                primaryButton: .destructive(Text("Delete account data")) {
+                title: Text(authSession.isGuest ? "Delete my data?" : AccountManagementContent.deleteConfirmationTitle),
+                message: Text(authSession.isGuest ? AccountManagementContent.guestDeleteConfirmationMessage : AccountManagementContent.deleteConfirmationMessage),
+                primaryButton: .destructive(Text(authSession.isGuest ? "Delete my data" : "Delete account")) {
                     deleteAccount()
                 },
                 secondaryButton: .cancel()
@@ -1410,7 +1462,7 @@ struct AccountSignInEntryPoint: View {
             DispatchQueue.main.async {
                 switch result {
                 case .success(let response):
-                    interactionState = .success("\(response.successMessage) Download/share polish remains before App Store account tooling is final.")
+                    interactionState = .success(response.successMessage)
                 case .failure(let error):
                     interactionState = .error(AccountManagementContent.failureMessage(action: "export account data", error: error))
                 }
@@ -1420,12 +1472,14 @@ struct AccountSignInEntryPoint: View {
 
     private func deleteAccount() {
         interactionState = .deletingAccount
-        BackendService.deleteNativeAccount { result in
+        let isGuest = authSession.isGuest
+        let delete = isGuest ? BackendService.deleteGuestData : BackendService.deleteNativeAccount
+        delete { result in
             DispatchQueue.main.async {
                 switch result {
-                case .success(let response):
+                case .success:
                     authService.clearLocalSessionAfterAccountDeletion()
-                    interactionState = .success("\(response.successMessage) Guest mode is available.")
+                    interactionState = .success(isGuest ? "Your guest data was deleted." : "Your account was deleted. Guest mode is available.")
                     onSessionChanged()
                 case .failure(let error):
                     interactionState = .error(AccountManagementContent.failureMessage(action: "delete account data", error: error))
@@ -1471,8 +1525,9 @@ struct AccountManagementVisibility: Equatable {
 }
 
 enum AccountManagementContent {
-    static let deleteConfirmationTitle = "Delete account data?"
-    static let deleteConfirmationMessage = "This deletes your signed-in MacroMesh account data. Guest data that was not migrated will remain on this device."
+    static let deleteConfirmationTitle = "Delete account?"
+    static let deleteConfirmationMessage = "This permanently deletes your MacroMesh account, profile, meal history, saved foods and weight entries."
+    static let guestDeleteConfirmationMessage = "This permanently deletes the profile, meal history, saved foods and weight entries tied to this guest session."
 
     static func visibility(for session: AuthSession) -> AccountManagementVisibility {
         if session.isSignedIn {
@@ -1484,7 +1539,7 @@ enum AccountManagementContent {
 
         return AccountManagementVisibility(
             canUseAccountActions: false,
-            message: "You can keep logging meals as a guest. Sign in with Apple to enable account export and deletion (optional)."
+            message: "You can log meals and delete your data as a guest. Sign in with Apple if you want an account."
         )
     }
 

@@ -34,6 +34,7 @@ const requestSchema = z.object({
   meal_type: z.enum(['breakfast', 'lunch', 'dinner', 'snack']),
   confidence_score: z.number().min(0).max(1),
   raw_text: z.string().nullable().optional(),
+  servings: z.number().int().min(1).max(100).optional(),
   items: z.array(parsedItemSchema).min(1),
 });
 

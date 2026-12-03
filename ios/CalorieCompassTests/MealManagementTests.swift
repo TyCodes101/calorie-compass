@@ -758,7 +758,7 @@ final class MealAssistantParityTests: XCTestCase {
 
     func testLogToolCatalogShowsMFPAndCameraFoundationActionsTogether() {
         XCTAssertEqual(LogToolCatalog.foodToolTitles, ["Food Search", "Enter Barcode", "Quick Add", "Custom Food"])
-        XCTAssertEqual(LogToolCatalog.cameraToolTitles, ["Scan Barcode", "Scan Label", "Attach Photo"])
+        XCTAssertEqual(LogToolCatalog.cameraToolTitles, ["Scan Barcode", "Scan Label"])
         XCTAssertTrue(LogToolCatalog.allTitles.contains("Food Search"))
         XCTAssertTrue(LogToolCatalog.allTitles.contains("Scan Barcode"))
     }
@@ -787,20 +787,15 @@ final class MealAssistantParityTests: XCTestCase {
         XCTAssertEqual(item?.calories, 150)
         XCTAssertEqual(item?.source_type, "AI_ESTIMATE")
         XCTAssertEqual(item?.source_name, "Nutrition label manual entry")
-        XCTAssertTrue(item?.notes?.contains("OCR text captured") == true)
+        XCTAssertTrue(item?.notes == "Values verified manually against the label photo.")
     }
 
-    func testMealPhotoDraftTracksLocalOnlyAttachmentStatus() {
-        let draft = MealPhotoDraft(
-            itemIdentifier: "local-asset-1",
-            filename: "IMG_0001.jpg",
-            createdAt: Date(timeIntervalSince1970: 0),
-            hasLocalPreview: true
-        )
-
-        XCTAssertEqual(draft.storageStatus, "Local draft only")
-        XCTAssertEqual(draft.accessibilityLabel, "Meal photo IMG_0001.jpg attached locally. Upload storage is deferred.")
-        XCTAssertTrue(draft.hasLocalPreview)
+    func testAIMealLoggingRequiresAnExplicitGrant() {
+        XCTAssertTrue(AIMealLoggingConsent.undecided.shouldAsk)
+        XCTAssertFalse(AIMealLoggingConsent.undecided.canSend)
+        XCTAssertFalse(AIMealLoggingConsent.denied.shouldAsk)
+        XCTAssertFalse(AIMealLoggingConsent.denied.canSend)
+        XCTAssertTrue(AIMealLoggingConsent.granted.canSend)
     }
 
     func testQuickMealTypeSelectionUpdatesAssistantState() {
@@ -822,7 +817,7 @@ final class MealAssistantParityTests: XCTestCase {
         )
 
         XCTAssertGreaterThanOrEqual(result.dailyCalorieGoal, 1500)
-        XCTAssertGreaterThanOrEqual(result.proteinGoal, 160)
+        XCTAssertEqual(result.proteinGoal, 153)
         XCTAssertGreaterThan(result.carbsGoal, 0)
         XCTAssertGreaterThan(result.fatGoal, 40)
     }

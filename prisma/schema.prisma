@@ -60,6 +60,7 @@ model UserAuthProvider {
   userId          String
   provider        String
   providerSubject String
+  appleRefreshToken String?
   email           String?
   emailVerified   Boolean?
   createdAt       DateTime @default(now())

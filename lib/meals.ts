@@ -6,7 +6,7 @@ import { getCurrentUserWithProfile } from '@/lib/current-user';
 import { upsertDailyLogForDate } from '@/lib/dashboard';
 import { startOfDayUtc } from '@/lib/date';
 import { getRequestToday } from '@/lib/request-day';
-import { sanitizeNumber, sumNutrition } from '@/lib/nutrition';
+import { nonnegativeNutritionValue, sanitizeNumber, sumNutrition } from '@/lib/nutrition';
 import { logConnectionReady, logWriteFailure, logWriteStart, logWriteSuccess } from '@/lib/persistence';
 import { prisma } from '@/lib/prisma';
 
@@ -70,13 +70,13 @@ async function normalizeMealPayload(payload: SaveMealPayload) {
     foodName: item.food_name,
     quantity: sanitizeNumber(item.quantity || 1),
     unit: item.unit || 'serving',
-    calories: sanitizeNumber(item.calories),
-    protein: sanitizeNumber(item.protein),
-    carbs: sanitizeNumber(item.carbs),
-    fat: sanitizeNumber(item.fat),
-    fiber: sanitizeNumber(item.fiber),
-    sugar: sanitizeNumber(item.sugar),
-    sodium: sanitizeNumber(item.sodium),
+    calories: nonnegativeNutritionValue(item.calories),
+    protein: nonnegativeNutritionValue(item.protein),
+    carbs: nonnegativeNutritionValue(item.carbs),
+    fat: nonnegativeNutritionValue(item.fat),
+    fiber: nonnegativeNutritionValue(item.fiber),
+    sugar: nonnegativeNutritionValue(item.sugar),
+    sodium: nonnegativeNutritionValue(item.sodium),
     mealType,
     date,
     confidenceScore: sanitizeNumber(payload.confidence_score),

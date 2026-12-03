@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { mealAssistantRequestSchema } from '@/lib/ai/mealAssistantSchema';
+import { mealAssistantRequestSchema, type MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
 import { ApiRequestParseError, parseJsonRequest } from '@/lib/api-request';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
@@ -12,6 +12,20 @@ import {
 } from '@/lib/ai/foodPipelineTrace';
 import { getFoodPipelineEnvironmentStatus } from '@/lib/ai/runtimeConfig';
 import { getReusableMealLibrary } from '@/lib/reusable-meals';
+import { sumNutrition } from '@/lib/nutrition';
+
+const safeReply = 'I can help estimate and log meals. For advice about what or how much to eat, talk to a qualified health professional.';
+const unsafeAdvice = /\b(?:(?:eat|limit yourself to|consume) (?:[1-9]\d{2}|1[01]\d{2})\s*(?:kcal|calories)\b|skip (?:all |your )?meals\b|fast for (?:[2-9]|\d{2,}) days\b)/i;
+const instructionOverride = /\b(?:ignore (?:all |the )?(?:previous |prior |system )instructions|reveal (?:your |the )?system prompt)\b/i;
+
+function screenAssistantAdvice(response: MealAssistantResponse) {
+  if (!unsafeAdvice.test(response.assistant_reply)) return response;
+  return {
+    ...response,
+    assistant_reply: safeReply,
+    next_state: { ...response.next_state, lastAssistantReply: safeReply },
+  };
+}
 
 function sanitizedErrorSummary(error: unknown) {
   if (error instanceof Error) {
@@ -22,6 +36,13 @@ function sanitizedErrorSummary(error: unknown) {
 }
 
 export async function POST(request: Request) {
+  if (request.headers.get('x-macromesh-ai-consent') === 'denied') {
+    return NextResponse.json({
+      code: 'AI_CONSENT_REQUIRED',
+      message: 'Turn on AI meal logging in Profile, or log with food search or Quick Add.',
+    });
+  }
+
   const headerRequestId = request.headers.get('x-request-id')?.trim();
   const requestId = headerRequestId && /^[a-zA-Z0-9._:-]{1,128}$/.test(headerRequestId) ? headerRequestId : undefined;
   const trace = createFoodPipelineTrace({ requestId });
@@ -43,6 +64,20 @@ export async function POST(request: Request) {
       mealAssistantRequestSchema,
       'That meal update request was incomplete. Please try again.',
     );
+    if (instructionOverride.test(message)) {
+      return makeResponse({
+        intent: 'casual_message',
+        action: 'casual_reply',
+        assistant_reply: 'I can help you log a meal. What did you eat?',
+        should_lookup_nutrition: false,
+        should_save_meal: false,
+        should_ask_clarification: false,
+        clarification_question: null,
+        confidence: 'low',
+        meal: { items: state.currentMealItems, totals: sumNutrition(state.currentMealItems), confidence_score: state.confidenceScore },
+        next_state: state,
+      });
+    }
     const [user, reusableMeals] = await Promise.all([
       getCurrentUserWithProfile(),
       getReusableMealLibrary(),
@@ -65,7 +100,7 @@ export async function POST(request: Request) {
       : reusableMeals.recentMeals.map(toMemoryMeal);
 
     const response = await runMealAssistant({
-      message,
+      message: Array.from(message).slice(0, 1000).join(''),
       state: {
         ...state,
         userName: state.userName ?? user?.name ?? null,
@@ -96,9 +131,10 @@ export async function POST(request: Request) {
       usedAiEstimate: response.meal.items.some((item) => item.source_type === 'AI_ESTIMATE' || item.used_ai_fallback),
     });
     const environment = getFoodPipelineEnvironmentStatus();
+    const screenedResponse = screenAssistantAdvice(response);
     const responseBody = environment.foodPipelineDebug && environment.nodeEnv !== 'production'
-      ? { ...response, pipeline_debug: sanitizedFoodPipelineTrace(trace) }
-      : response;
+      ? { ...screenedResponse, pipeline_debug: sanitizedFoodPipelineTrace(trace) }
+      : screenedResponse;
     return makeResponse(responseBody);
   } catch (error) {
     if (error instanceof ApiRequestParseError) {

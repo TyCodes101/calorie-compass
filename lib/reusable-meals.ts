@@ -13,6 +13,7 @@ type TemplateInput = {
   meal_type: MealTypeValue;
   confidence_score: number;
   raw_text?: string | null;
+  servings?: number;
   items: ParsedFoodItem[];
 };
 
@@ -133,6 +134,7 @@ function toParsedFoodItem(item: StoredMealItemLike | StoredReusableMealItemLike)
 }
 
 export function buildReusableMealTemplateInput(payload: TemplateInput) {
+  const servings = payload.servings ?? 1;
   return {
     title: titleFromMeal(payload.raw_text, payload.meal_type),
     mealType: toStoredMealType(payload.meal_type),
@@ -140,15 +142,15 @@ export function buildReusableMealTemplateInput(payload: TemplateInput) {
     confidenceScore: payload.confidence_score,
     items: payload.items.map((item) => ({
       foodName: item.food_name,
-      quantity: item.quantity,
+      quantity: item.quantity / servings,
       unit: item.unit,
-      calories: item.calories,
-      protein: item.protein,
-      carbs: item.carbs,
-      fat: item.fat,
-      fiber: item.fiber,
-      sugar: item.sugar,
-      sodium: item.sodium,
+      calories: item.calories / servings,
+      protein: item.protein / servings,
+      carbs: item.carbs / servings,
+      fat: item.fat / servings,
+      fiber: item.fiber / servings,
+      sugar: item.sugar / servings,
+      sodium: item.sodium / servings,
       notes: item.notes ?? null,
       isTrusted: Boolean(item.is_trusted),
       sourceType: item.source_type ?? null,

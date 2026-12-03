@@ -107,7 +107,6 @@ struct ProgressScreenView: View {
                         .font(.headline)
                         .foregroundColor(MacroMeshTheme.muted)
                     Spacer()
-                    MacroMeshBadge(text: "TestFlight Beta", tone: .warning)
                         .accessibilityHidden(true)
                 }
 

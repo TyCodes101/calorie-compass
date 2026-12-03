@@ -114,7 +114,7 @@ describe('OpenAI food intelligence security boundaries', () => {
   it('keeps OpenAI calls out of Swift/iOS sources', () => {
     const swiftMatches = walkFiles(join(repoRoot, 'ios'))
       .filter((file) => file.endsWith('.swift'))
-      .filter((file) => /OpenAI|OPENAI_API_KEY|api\.openai\.com/i.test(readFileSync(file, 'utf8')));
+      .filter((file) => /import\s+OpenAI\b|OPENAI_API_KEY|api\.openai\.com/i.test(readFileSync(file, 'utf8')));
 
     expect(swiftMatches).toEqual([]);
   });

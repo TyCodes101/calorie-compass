@@ -987,6 +987,7 @@ struct FavoriteMealRequest: Codable {
     let confidence_score: Double
     let raw_text: String?
     let items: [MealRequestItem]
+    var servings: Int? = nil
 }
 
 struct FavoriteMealMutationResponse: Codable, Equatable {
@@ -1087,7 +1088,10 @@ enum GoalSetupCalculator {
         goal: String,
         activityLevel: String,
         ratePerWeekLbs: Double,
-        proteinPreference: ProteinPreference
+        proteinPreference: ProteinPreference,
+        age: Int? = nil,
+        heightCm: Double? = nil,
+        sex: String? = nil
     ) -> GoalTargets {
         let activityMultiplier: Double
         switch activityLevel {
@@ -1097,23 +1101,33 @@ enum GoalSetupCalculator {
         default: activityMultiplier = 15
         }
 
-        let boundedRate = min(max(ratePerWeekLbs, 0), 2)
-        let maintenance = weightLbs * activityMultiplier
+        let weightKg = weightLbs * 0.45359237
+        let boundedRate = min(max(ratePerWeekLbs, 0), weightLbs * 0.01)
+        let activityFactor = ["LOW": 1.375, "MODERATE": 1.55, "HIGH": 1.725, "VERY_HIGH": 1.9][activityLevel] ?? 1.55
+        let sexOffset: Double = sex == "MALE" ? 5 : (sex == "FEMALE" ? -161 : -78)
+        let maintenance: Double
+        if let age, age >= 18, let heightCm, heightCm > 0 {
+            maintenance = (10 * weightKg + 6.25 * heightCm - 5 * Double(age) + sexOffset) * activityFactor
+        } else {
+            maintenance = weightLbs * activityMultiplier
+        }
+        let deficitCap: Double = (age ?? 18) < 18 ? 0 : 500
         let targetDelta = goalWeightLbs.map { $0 - weightLbs }
         let shouldAdjustForGoal = targetDelta == nil ||
             (goal == "LOSE_WEIGHT" && (targetDelta ?? 0) < -0.5) ||
             (goal == "GAIN_MUSCLE" && (targetDelta ?? 0) > 0.5)
         let adjustment: Double
         switch goal {
-        case "LOSE_WEIGHT": adjustment = shouldAdjustForGoal ? -boundedRate * 500 : 0
-        case "GAIN_MUSCLE": adjustment = shouldAdjustForGoal ? boundedRate * 325 : 0
+        case "LOSE_WEIGHT": adjustment = shouldAdjustForGoal ? -min(boundedRate * 500, deficitCap) : 0
+        case "GAIN_MUSCLE": adjustment = shouldAdjustForGoal ? min(boundedRate * 325, 300) : 0
         default: adjustment = 0
         }
 
-        let dailyCalories = max(1500, Int((maintenance + adjustment).rounded()))
+        let dailyCalories = max(1200, Int((maintenance + adjustment).rounded()))
         let proteinPerPound = proteinPreference == .high || goal != "MAINTAIN" ? 0.9 : 0.75
-        let protein = Int((weightLbs * proteinPerPound).rounded())
-        let fat = max(45, Int(((Double(dailyCalories) * 0.25) / 9).rounded()))
+        let referenceWeight = min(weightLbs, max(0, goalWeightLbs ?? 0) > 0 ? (goalWeightLbs ?? weightLbs) : weightLbs)
+        let fat = Int(((Double(dailyCalories) * 0.25) / 9).rounded())
+        let protein = min(Int((referenceWeight * proteinPerPound).rounded()), Int(weightKg * 2.2), (dailyCalories - fat * 9) / 4)
         let carbs = max(0, Int(((Double(dailyCalories) - Double(protein * 4) - Double(fat * 9)) / 4).rounded()))
 
         return GoalTargets(dailyCalorieGoal: dailyCalories, proteinGoal: protein, carbsGoal: carbs, fatGoal: fat)
@@ -1382,6 +1396,7 @@ class BackendService {
         guard let url = components.url else { return nil }
         var request = URLRequest(url: url)
         request.httpMethod = method
+        request.timeoutInterval = 20
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("ios", forHTTPHeaderField: "X-Calorie-Compass-Client")
         // Lets the server file meals under the user's own calendar day instead of the UTC day.
@@ -1441,6 +1456,14 @@ class BackendService {
         perform(urlRequest, completion: completion)
     }
 
+    static func deleteGuestData(completion: @escaping (Result<NativeAccountDeleteResponse, Error>) -> Void) {
+        guard let urlRequest = makeNativeAccountLifecycleRequest(path: "api/account/guest", method: "DELETE", token: nativeSessionTokenProvider()) else {
+            completion(.failure(BackendError.unauthorized))
+            return
+        }
+        perform(urlRequest, completion: completion)
+    }
+
     static func deleteNativeAccount(completion: @escaping (Result<NativeAccountDeleteResponse, Error>) -> Void) {
         guard let urlRequest = makeNativeAccountLifecycleRequest(path: "api/account/native/delete", method: "DELETE", token: nativeSessionTokenProvider()) else {
             completion(.failure(BackendError.unauthorized))
@@ -1451,11 +1474,13 @@ class BackendService {
 
     static func sendMealAssistant(
         request body: MealAssistantRequest,
+        consent: AIMealLoggingConsent,
         requestID: UUID = UUID(),
         completion: @escaping (Result<MealAssistantResponse, Error>) -> Void
     ) {
         guard var urlRequest = request(path: "api/meal-assistant", method: "POST") else { completion(.failure(BackendError.badURL)); return }
         urlRequest.setValue(requestID.uuidString, forHTTPHeaderField: "X-Request-ID")
+        urlRequest.setValue(consent.canSend ? "granted" : "denied", forHTTPHeaderField: "X-MacroMesh-AI-Consent")
         do { urlRequest.httpBody = try JSONEncoder().encode(body) } catch { completion(.failure(error)); return }
         perform(urlRequest, completion: completion)
     }

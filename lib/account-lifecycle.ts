@@ -1,4 +1,5 @@
 import { buildGuestUserEmail, guestSessionCookieName, isGuestUser } from '@/lib/auth-session';
+import { revokeAppleRefreshToken } from '@/lib/auth/apple-account-tokens';
 import { prisma } from '@/lib/prisma';
 
 type CountResult = { count: number };
@@ -530,13 +531,37 @@ export async function exportNativeAccountData({
 export async function deleteNativeAccount({
   accountUserId,
   now = new Date(),
+  guestOnly = false,
   client = lifecyclePrisma,
 }: {
   accountUserId: string;
   now?: Date;
+  guestOnly?: boolean;
   client?: Pick<LifecyclePrisma, '$transaction'>;
 }) {
+  if (!guestOnly && client === lifecyclePrisma) {
+    try {
+      const links = await prisma.userAuthProvider.findMany({
+        where: { userId: accountUserId, provider: 'apple', appleRefreshToken: { not: null } },
+        select: { appleRefreshToken: true },
+      });
+      for (const link of links) {
+        if (link.appleRefreshToken) await revokeAppleRefreshToken(link.appleRefreshToken);
+      }
+    } catch {
+      console.warn('Apple tokens could not be loaded for account deletion.');
+    }
+  }
+
   return client.$transaction(async (tx) => {
+    const guest = guestOnly
+      ? await tx.user.findUnique({
+          where: { id: accountUserId },
+          select: { id: true, email: true, demo: true },
+        })
+      : null;
+    if (guestOnly && !isGuestUser(guest)) return null;
+
     const reusableMeals = await tx.reusableMeal.deleteMany({ where: { userId: accountUserId } });
     const meals = await tx.meal.deleteMany({ where: { userId: accountUserId } });
     const dailyLogs = await tx.dailyLog.deleteMany({ where: { userId: accountUserId } });
@@ -549,7 +574,7 @@ export async function deleteNativeAccount({
     });
 
     await tx.user.delete({
-      where: { id: accountUserId },
+      where: { id: accountUserId, ...(guest ? { demo: guest.demo, email: guest.email } : {}) },
     });
 
     return {
