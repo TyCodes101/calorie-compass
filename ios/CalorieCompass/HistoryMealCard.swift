@@ -24,12 +24,12 @@ struct HistoryMealCardModel: Equatable {
 
     static func build(meal: MealResponse) -> HistoryMealCardModel {
         let title = meal.displayTitle
-        let caloriesValue = Int(meal.safeTotalCalories)
+        let caloriesValue = meal.safeTotalCalories.displayWhole
         let caloriesText = "\(caloriesValue)"
 
         let subtitleText = "\(meal.displayMealType) • \(meal.displayDate)"
 
-        let macros = (Int(meal.safeTotalProtein), Int(meal.safeTotalCarbs), Int(meal.safeTotalFat))
+        let macros = (meal.safeTotalProtein.displayWhole, meal.safeTotalCarbs.displayWhole, meal.safeTotalFat.displayWhole)
         let macroLineText: String? = {
             guard caloriesValue > 0 || macros.0 > 0 || macros.1 > 0 || macros.2 > 0 else { return nil }
             return "P \(macros.0)g  •  C \(macros.1)g  •  F \(macros.2)g"

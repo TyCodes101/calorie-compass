@@ -288,13 +288,13 @@ export function HistoryClient({
                       </div>
                       <p className="mt-1 truncate text-sm text-slate-600">{meal.title}</p>
                       <div className="mt-3 flex flex-wrap gap-2 text-xs text-slate-500">
-                        <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1">Protein {meal.totalProtein}g</span>
+                        <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1">Protein {Math.round(meal.totalProtein)}g</span>
                         <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1">Carbs {meal.totalCarbs}g</span>
                         <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1">Fat {meal.totalFat}g</span>
                       </div>
                     </div>
                     <div className="text-left sm:text-right">
-                      <p className="text-lg font-semibold text-slate-950">{meal.totalCalories} cal</p>
+                      <p className="text-lg font-semibold text-slate-950">{Math.round(meal.totalCalories)} cal</p>
                       <p className="mt-1 text-xs text-slate-400">{new Date(meal.time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p>
                     </div>
                   </div>

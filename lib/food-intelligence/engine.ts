@@ -9,6 +9,7 @@ import {
 import type { CustomFoodSummary } from '@/lib/custom-foods';
 import {
   buildFoodSearchResponse,
+  enforceFoodIdentity,
   type BuildFoodSearchResponseOptions,
   type FoodSearchResponse,
   type FoodSearchResult,
@@ -99,7 +100,8 @@ export async function resolveFoodIntelligenceItem(
   dependencies: FoodIntelligenceDependencies = {},
 ) {
   const response = await searchFoodIntelligence(input, dependencies);
-  const result = response.results[0] ?? null;
+  // Nobody picks from a list here, so the top record is logged as-is: it must be the named food.
+  const result = enforceFoodIdentity(input.query, response.results)[0] ?? null;
   if (response.clarificationQuestion) {
     return normalizeParsedMealResponse({
       needs_clarification: true,
@@ -181,7 +183,7 @@ export async function revalidateFoodIntelligenceItems(
       favoriteMeals: [],
       recentMeals: [],
     }, dependencies);
-    const best = response.results[0];
+    const best = enforceFoodIdentity(revalidationQuery(storedItem), response.results)[0];
     if (response.clarificationQuestion || best?.items.length !== 1) return { item: unresolvedReviewItem(storedItem), unresolved: true };
     const item = foodIntelligenceResultToMealResponse(best, input.mealType).items[0];
     return {

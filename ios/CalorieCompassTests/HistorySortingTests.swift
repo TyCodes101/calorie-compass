@@ -46,5 +46,14 @@ final class HistorySortingTests: XCTestCase {
         XCTAssertEqual(HistorySorting.filteredMeals(meals, query: "", filter: .lunch, now: now).map(\.id), ["1"])
         XCTAssertEqual(HistorySorting.filteredMeals(meals, query: "", filter: .recent, now: now).map(\.id), ["1"])
     }
-}
 
+    func testDisplayedNutritionRoundsLikeTheWebApp() {
+        // The web app shows Math.round(value); iOS used to truncate with Int(value).
+        XCTAssertEqual(249.7.displayWhole, 250)
+        XCTAssertEqual(249.4.displayWhole, 249)
+        XCTAssertEqual(102.5.displayWhole, 103)
+        XCTAssertEqual(0.0.displayWhole, 0)
+        XCTAssertEqual((-2.5).displayWhole, -2)
+        XCTAssertEqual(Double.nan.displayWhole, 0)
+    }
+}

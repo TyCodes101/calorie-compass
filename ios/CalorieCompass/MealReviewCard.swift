@@ -427,7 +427,7 @@ struct MealReviewCard: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer()
-                        Text("\(Int(totalCalories)) cal")
+                        Text("\(totalCalories.displayWhole) cal")
                             .font(.title3.weight(.semibold))
                             .foregroundColor(MacroMeshTheme.primary)
                             .lineLimit(1)
@@ -742,7 +742,7 @@ struct ReviewMacroPill: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            Text("\(Int(value))g")
+            Text("\(value.displayWhole)g")
                 .font(.subheadline.weight(.bold))
             Text(label)
                 .font(.caption2)

@@ -1195,7 +1195,7 @@ struct QuickRepeatMealButton: View {
                     .font(.caption.weight(.semibold))
                     .foregroundColor(MacroMeshTheme.text)
                     .lineLimit(2)
-                Text("\(Int(meal.totalCalories)) cal")
+                Text("\(meal.totalCalories.displayWhole) cal")
                     .font(.caption2)
                     .foregroundColor(MacroMeshTheme.muted)
             }
@@ -2151,7 +2151,7 @@ struct FoodSearchResultRow: View {
                             .foregroundColor(MacroMeshTheme.muted)
                             .lineLimit(1)
                     }
-                    Text("\(result.servingQuantity.cleanServingQuantity) \(result.servingUnit) | \(Int(result.calories)) cal")
+                    Text("\(result.servingQuantity.cleanServingQuantity) \(result.servingUnit) | \(result.calories.displayWhole) cal")
                         .font(.caption)
                         .foregroundColor(MacroMeshTheme.muted)
                     HStack(spacing: 6) {
@@ -2161,7 +2161,7 @@ struct FoodSearchResultRow: View {
                         .font(.caption2)
                         .foregroundColor(MacroMeshTheme.muted)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("\(Int(result.protein))g protein | \(Int(result.carbs))g carbs | \(Int(result.fat))g fat")
+                    Text("\(result.protein.displayWhole)g protein | \(result.carbs.displayWhole)g carbs | \(result.fat.displayWhole)g fat")
                         .font(.caption2)
                         .foregroundColor(MacroMeshTheme.muted)
                     if let reason = result.reason, !reason.isEmpty {
@@ -2208,7 +2208,7 @@ struct FoodSearchResultRow: View {
         var parts = [
             "Review \(result.name)",
             "\(result.servingQuantity.cleanServingQuantity) \(result.servingUnit)",
-            "\(Int(result.calories)) calories",
+            "\(result.calories.displayWhole) calories",
             trustPresentation.badge,
             trustPresentation.explanation
         ]

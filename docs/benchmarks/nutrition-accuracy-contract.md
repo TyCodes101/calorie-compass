@@ -53,3 +53,16 @@ The golden food scenarios explicitly cover four serving cues with different mean
 - Run `npm run accuracy:nutrition` for the pilot or `npm run accuracy:nutrition -- -t mass-sticks` for one case. Set `NUTRITION_CORPUS_REPORT` to an explicit JSON file path to write the full scored report. Focused runs leave reports alone.
 - Run `npm run test:release-food` for the integrated CI gate. Run `npm run benchmark:nutrition` for the legacy expansion. Set `NUTRITION_LEGACY_REPORT_DIR` to opt in to legacy JSON and Markdown regeneration.
 - For live environment health, run `npm run check:food-pipeline -- --live` with authorized configuration. For read-only HTTP checks, set `PREVIEW_BASE_URL` to the approved environment and run `npm run smoke:preview`. Supply protection bypass through the existing environment configuration only. Live results and latency belong in a dated canary record, outside the deterministic score.
+
+## Corpus v2: never the wrong food (December 2026)
+
+`tests/nutrition-corpus-v2.test.ts` scores 326 phrases (`tests/fixtures/nutrition-corpus-v2.ts`), each run twice: once with the AI ranker off and once with an adversarial ranker that puts the wrong records first. Distractor records are also given higher provider confidence than the right one. A case passes when the top item is the right food, or when the app says it is unsure (Needs Review, Estimated, a question, or nothing). A **critical silent error** is a wrong food, or the right food with calories more than 2% off, labeled Matched or Verified. The gate requires zero.
+
+| Run | Critical silent errors | Confidently correct |
+| --- | ---: | ---: |
+| Before (main at `ba44945`) | 354 of 652 | 58.4% |
+| After the identity check | 0 of 652 | 97.7% |
+
+Failure codes are the ones above: ID, VAR, PREP, BRAND, MOD, DROP and BASIS. `NUTRITION_CORPUS_REPORT=/path/report.json npm run accuracy:nutrition` writes the per-code breakdown, every critical failure and every case that fell back to review.
+
+The check lives in `lib/nutrition/trust/identityGate.ts` and runs wherever the app picks a record without the user choosing from a list (`resolveFoodIntelligenceItem`, which chat logging uses, and saved-meal revalidation). Food search lists are left in their ranked order because the user picks the row. The check can only demote a record to Needs Review or move a clean record ahead of it; it never promotes. Catalog records are checked too: an alias can vouch for wording, but not for a different form, variant, preparation or brand shown in the record's own name. `tests/catalog-identity.test.ts` pins the catalog cases that were live before (for example "raisins" logging a Raising Cane's combo and "tea" logging Chipotle steak).

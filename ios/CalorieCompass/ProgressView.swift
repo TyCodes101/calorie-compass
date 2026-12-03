@@ -745,7 +745,7 @@ private struct GoalProgressCard: View {
 
                     if let progress {
                         ProgressBar(progress: progress, color: MacroMeshTheme.primary)
-                            .accessibilityLabel("Goal progress \(Int(progress * 100)) percent")
+                            .accessibilityLabel("Goal progress \((progress * 100).displayWhole) percent")
                     }
                 }
             }
@@ -831,12 +831,12 @@ private struct WeeklySummaryCard: View {
 
     private var avgCaloriesText: String {
         guard let value = analytics?.analytics.sevenDayAverageCalories, value > 0 else { return "Not enough data" }
-        return "\(Int(value))"
+        return "\(value.displayWhole)"
     }
 
     private var avgProteinText: String {
         guard let value = analytics?.analytics.sevenDayAverageProtein, value > 0 else { return "Not enough data" }
-        return "\(Int(value))g"
+        return "\(value.displayWhole)g"
     }
 
     private var weightChangeText: String {

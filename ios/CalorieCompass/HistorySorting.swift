@@ -83,8 +83,8 @@ enum HistorySorting {
                 meal.displayTitle,
                 meal.displayMealType,
                 meal.displayDate,
-                "\(Int(meal.safeTotalCalories)) calories",
-                "\(Int(meal.safeTotalProtein)) protein",
+                "\(meal.safeTotalCalories.displayWhole) calories",
+                "\(meal.safeTotalProtein.displayWhole) protein",
                 itemText,
             ].joined(separator: " "))
             return queryTokens.allSatisfy(searchable.contains)

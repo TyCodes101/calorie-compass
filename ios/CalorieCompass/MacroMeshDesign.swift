@@ -287,16 +287,16 @@ struct CalorieRing: View {
                 .rotationEffect(.degrees(-90))
                 .animation(.spring(response: 0.55, dampingFraction: 0.82), value: progress)
             VStack(spacing: 2) {
-                Text("\(Int(value))")
+                Text("\(value.displayWhole)")
                     .font(.system(size: size * 0.24, weight: .bold, design: .rounded))
                     .foregroundColor(MacroMeshTheme.text)
-                Text("of \(Int(goal))")
+                Text("of \(goal.displayWhole)")
                     .font(.caption.weight(.semibold))
                     .foregroundColor(MacroMeshTheme.muted)
             }
         }
         .frame(width: size, height: size)
-        .accessibilityLabel("\(Int(value)) of \(Int(goal)) calories")
+        .accessibilityLabel("\(value.displayWhole) of \(goal.displayWhole) calories")
     }
 }
 
@@ -464,7 +464,7 @@ struct MacroProgressRow: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(MacroMeshTheme.text)
                 Spacer()
-                Text("\(Int(value))/\(Int(goal)) \(unit)")
+                Text("\(value.displayWhole)/\(goal.displayWhole) \(unit)")
                     .font(.caption.weight(.semibold))
                     .foregroundColor(MacroMeshTheme.muted)
             }
@@ -485,5 +485,14 @@ struct MacroMeshTextFieldStyle: TextFieldStyle {
                 RoundedRectangle(cornerRadius: MacroMeshTheme.radiusMedium, style: .continuous)
                     .stroke(MacroMeshTheme.border, lineWidth: 1)
             )
+    }
+}
+
+extension Double {
+    /// Whole-number display that matches the web app's Math.round (half rounds up), so the same
+    /// meal shows the same calories and grams on both platforms. Int(x) truncated 249.7 to 249.
+    var displayWhole: Int {
+        guard isFinite else { return 0 }
+        return Int((self + 0.5).rounded(.down))
     }
 }

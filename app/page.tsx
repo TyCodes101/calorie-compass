@@ -80,7 +80,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
             <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {[
-                { label: 'Calories', value: `${dashboard.totals.calories}`, detail: `Goal ${dashboard.macroGoals.calories}` },
+                { label: 'Calories', value: `${Math.round(dashboard.totals.calories)}`, detail: `Goal ${dashboard.macroGoals.calories}` },
                 {
                   label: dashboard.remainingCalories >= 0 ? 'Remaining' : 'Over target',
                   value: dashboard.remainingCalories >= 0 ? `${dashboard.remainingCalories}` : `+${Math.abs(dashboard.remainingCalories)}`,
@@ -245,13 +245,13 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                         <p className="mt-1 text-sm leading-6 text-slate-600">{meal.rawText || `${meal.itemCount} item meal`}</p>
                       </div>
                       <div className="text-right">
-                        <p className="text-sm font-semibold text-slate-950">{meal.totalCalories} cal</p>
+                        <p className="text-sm font-semibold text-slate-950">{Math.round(meal.totalCalories)} cal</p>
                         <p className="mt-1 text-[11px] text-slate-400">{new Date(meal.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p>
                       </div>
                     </div>
 
                     <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-slate-500">
-                      <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1">P {meal.totalProtein}g</span>
+                      <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1">P {Math.round(meal.totalProtein)}g</span>
                       <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1">C {meal.totalCarbs}g</span>
                       <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1">F {meal.totalFat}g</span>
                       <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1">{meal.coverageSummary}</span>

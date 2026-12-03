@@ -60,7 +60,7 @@ struct DashboardV1Model: Equatable {
     }
 
     private static func format(_ value: Double) -> String {
-        value == floor(value) ? String(Int(value)) : String(format: "%.1f", value)
+        value == floor(value) ? String(value.displayWhole) : String(format: "%.1f", value)
     }
 }
 
@@ -149,7 +149,7 @@ struct DashboardView: View {
                             .foregroundColor(MacroMeshTheme.muted)
                             .textCase(.uppercase)
                             .tracking(0.8)
-                        Text("\(Int(remaining)) cal")
+                        Text("\(remaining.displayWhole) cal")
                             .font(.system(size: 34, weight: .bold, design: .rounded))
                             .foregroundColor(MacroMeshTheme.text)
                         Text(remaining > 0 ? "left for today" : "goal reached")
@@ -162,7 +162,7 @@ struct DashboardView: View {
                     Spacer()
                 }
                 HStack(spacing: 10) {
-                    MacroMeshStatCard(title: "Protein", value: "\(Int(dashboard?.displayedProtein ?? 0))g", icon: "bolt.heart.fill", tint: MacroMeshTheme.primary)
+                    MacroMeshStatCard(title: "Protein", value: "\((dashboard?.displayedProtein ?? 0).displayWhole)g", icon: "bolt.heart.fill", tint: MacroMeshTheme.primary)
                     MacroMeshStatCard(title: "Meals", value: "\(dashboard?.mealCount ?? dashboard?.recentMeals?.count ?? 0)", icon: "fork.knife", tint: MacroMeshTheme.orange)
                 }
             }
@@ -375,7 +375,7 @@ struct MealPreviewCard: View {
                         .font(.headline)
                         .foregroundColor(MacroMeshTheme.text)
                         .lineLimit(1)
-                    Text("\(Int(meal.safeTotalCalories)) cal · \(Int(meal.safeTotalProtein))g protein")
+                    Text("\(meal.safeTotalCalories.displayWhole) cal · \(meal.safeTotalProtein.displayWhole)g protein")
                         .font(.caption)
                         .foregroundColor(MacroMeshTheme.muted)
                 }

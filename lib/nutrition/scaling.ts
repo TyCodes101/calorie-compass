@@ -77,6 +77,9 @@ const countableUnits = new Set([
   'large',
 ]);
 
+const itemCountUnits = new Set(['egg', 'piece', 'each', 'whole', 'item']);
+const itemSizeUnits = new Set(['egg', 'piece', 'each', 'whole', 'item', 'small', 'medium', 'large', 'extra large', 'jumbo']);
+
 export function isCountableServingUnit(unit: string | null | undefined) {
   return countableUnits.has(normalizeServingUnit(unit) ?? '');
 }
@@ -99,6 +102,18 @@ export function computeServingScaleFactor(request: ServingScaleRequest): Serving
       scaleFactor: requestedQuantity,
       requestedQuantity,
       requestedUnit: null,
+      providerServingQuantity,
+      providerServingUnit,
+    };
+  }
+
+  // "2 eggs" against a "1 large" record is a count of the same item, not a unit conversion.
+  if (providerServingUnit && itemCountUnits.has(requestedUnit) && itemSizeUnits.has(providerServingUnit)) {
+    const scaleFactor = requestedQuantity / providerServingQuantity;
+    return {
+      scaleFactor,
+      requestedQuantity,
+      requestedUnit,
       providerServingQuantity,
       providerServingUnit,
     };

@@ -48,7 +48,7 @@ public struct ProgressBar: View {
             }
         }
         .frame(height: 10)
-        .accessibilityLabel("Progress: \(Int(progress * 100)) percent")
+        .accessibilityLabel("Progress: \((progress * 100).displayWhole) percent")
     }
 }
 
