@@ -35,6 +35,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Validate iOS signing fixtures
+        run: bash scripts/ios/test-verify-signing.sh
+
       - name: Run full Vitest suite
         run: env -u OPENAI_API_KEY npm test
 

@@ -57,6 +57,10 @@ workflows:
       - name: Verify required App Store Connect environment
         script: |
           set -euo pipefail
+          if [[ "${CM_BRANCH:-}" != main ]]; then
+            echo "TestFlight uploads are permitted only for main." >&2
+            exit 1
+          fi
           missing=""
           for key in APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_IDENTIFIER APP_STORE_CONNECT_PRIVATE_KEY APP_STORE_APP_ID; do
             if [ -z "${!key:-}" ]; then
