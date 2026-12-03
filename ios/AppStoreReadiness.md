@@ -2,6 +2,8 @@
 
 Calorie Compass is not App Store-ready as a native iOS app yet. This checklist documents what remains.
 
+See the [TestFlight signing guide](../docs/ios/TESTFLIGHT_SIGNING.md) for Codemagic setup and build troubleshooting.
+
 ## Account and privacy
 
 - Add Sign in with Apple.
