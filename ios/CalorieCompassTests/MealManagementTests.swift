@@ -84,6 +84,17 @@ final class MealManagementTests: XCTestCase {
         XCTAssertEqual(DateParser.calendarDayString(from: date, calendar: newYork), "2026-12-02")
     }
 
+    func testCalendarDayStringIsGregorianOnNonGregorianDevices() throws {
+        let date = try XCTUnwrap(DateParser.parseMealDate("2026-12-02T17:00:00Z"))
+        var buddhist = Calendar(identifier: .buddhist)
+        buddhist.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        XCTAssertEqual(buddhist.component(.year, from: date), 2569)
+        var gregorianUTC = Calendar(identifier: .gregorian)
+        gregorianUTC.timeZone = buddhist.timeZone
+        XCTAssertEqual(DateParser.calendarDayString(from: date, calendar: gregorianUTC), "2026-12-02")
+        XCTAssertEqual(DateParser.userGregorianCalendar.identifier, .gregorian)
+    }
+
     func testMealDateKeepsRealInstantsAndFallsBackToCreatedAt() throws {
         let instant = try XCTUnwrap(DateParser.parseMealDate("2026-06-03T12:00:00Z"))
         XCTAssertEqual(DateParser.mealLocalDate(date: "2026-06-03T12:00:00Z", createdAt: nil), instant)

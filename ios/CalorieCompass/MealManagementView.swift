@@ -509,14 +509,22 @@ struct DateParser {
     /// The server stores a meal's `date` as the user's calendar day at midnight UTC, and `createdAt` as the instant
     /// it was saved. Reading `date` as an instant puts US meals on the previous day at 7 or 8 PM, so rebuild the
     /// moment in the user's own calendar: the day from `date`, the time of day from `createdAt`.
+    /// The server speaks Gregorian dates, so day math uses a Gregorian calendar in the user's time zone even when
+    /// the device calendar is Buddhist, Japanese, and so on.
+    static var userGregorianCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        return calendar
+    }
+
     /// The user's calendar day as `yyyy-MM-dd`, which the server stores as that day. An ISO instant would be read
     /// as the UTC day and move evening meals in the Americas to the next day.
-    static func calendarDayString(from date: Date, calendar: Calendar = .current) -> String {
+    static func calendarDayString(from date: Date, calendar: Calendar = userGregorianCalendar) -> String {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year ?? 1970, parts.month ?? 1, parts.day ?? 1)
     }
 
-    static func mealLocalDate(date rawDate: String?, createdAt rawCreatedAt: String?, calendar: Calendar = .current) -> Date? {
+    static func mealLocalDate(date rawDate: String?, createdAt rawCreatedAt: String?, calendar: Calendar = userGregorianCalendar) -> Date? {
         let createdAt = parseMealDate(rawCreatedAt)
         guard let day = parseMealDate(rawDate) else { return createdAt }
 
