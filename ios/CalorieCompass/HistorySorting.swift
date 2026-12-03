@@ -35,7 +35,7 @@ enum HistorySorting {
         let calendar = Calendar.current
 
         let mealsWithDates: [(MealResponse, Date)] = meals.compactMap { meal in
-            guard let date = DateParser.parseMealDate(meal.date ?? meal.createdAt) else { return nil }
+            guard let date = meal.localMealDate else { return nil }
             guard date <= now.addingTimeInterval(futureToleranceSeconds) else { return nil }
             return (meal, date)
         }
@@ -68,7 +68,7 @@ enum HistorySorting {
             case .all:
                 break
             case .recent:
-                guard let date = DateParser.parseMealDate(meal.date ?? meal.createdAt), date >= recentCutoff else { return false }
+                guard let date = meal.localMealDate, date >= recentCutoff else { return false }
             case .highProtein:
                 guard meal.safeTotalProtein >= 30 else { return false }
             case .breakfast, .lunch, .dinner, .snack:

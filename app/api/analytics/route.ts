@@ -5,6 +5,7 @@ import { addDaysUtc, startOfDayUtc } from '@/lib/date';
 import { buildNutritionAnalytics, summarizeWeightTrend } from '@/lib/growth-metrics';
 import { logWriteFailure } from '@/lib/persistence';
 import { prisma } from '@/lib/prisma';
+import { getRequestToday } from '@/lib/request-day';
 
 export async function GET() {
   try {
@@ -17,7 +18,7 @@ export async function GET() {
       });
     }
 
-    const today = startOfDayUtc(new Date());
+    const today = startOfDayUtc(await getRequestToday());
     const [meals, weightEntries] = await Promise.all([
       prisma.meal.findMany({
         where: {

@@ -6,6 +6,7 @@ import { getCurrentUserWithProfile, hasDatabaseConnectionString } from '@/lib/cu
 import { prisma } from '@/lib/prisma';
 import { isFixtureMealRecord } from '@/lib/meal-display';
 import { logWriteFailure } from '@/lib/persistence';
+import { getRequestToday } from '@/lib/request-day';
 
 export async function POST() {
   try {
@@ -19,7 +20,7 @@ export async function POST() {
       return NextResponse.json({ copied: false, reason: 'localOnly' }, { status: 400 });
     }
 
-    const today = startOfDayUtc(new Date());
+    const today = startOfDayUtc(await getRequestToday());
     const tomorrow = addDaysUtc(today, 1);
     const yesterday = addDaysUtc(today, -1);
 
