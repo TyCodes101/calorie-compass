@@ -90,7 +90,7 @@
 		100000000000000000000021 /* MealManagementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealManagementTests.swift; sourceTree = "<group>"; };
 		100000000000000000000022 /* ProfileViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileViewTests.swift; sourceTree = "<group>"; };
 		100000000000000000000023 /* ProfileHistoryDashboardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileHistoryDashboardTests.swift; sourceTree = "<group>"; };
-		100000000000000000000601 /* CalorieCompass.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Calorie Compass.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		100000000000000000000601 /* CalorieCompass.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "MacroMesh.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		100000000000000000000602 /* CalorieCompassTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CalorieCompassTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		100000000000000000000012 /* ProfileV4CHeroCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileV4CHeroCard.swift; sourceTree = "<group>"; };
 		100000000000000000000013 /* ProfileV4CMetricGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileV4CMetricGrid.swift; sourceTree = "<group>"; };
