@@ -31,7 +31,7 @@ describe('public policy pages', () => {
 describe('iOS App Store configuration', () => {
   it('ships a privacy manifest in the app bundle resources', () => {
     const manifest = readFileSync(path.join(iosRoot, 'PrivacyInfo.xcprivacy'), 'utf8');
-    expect(manifest).toContain('<key>NSPrivacyTracking</key>\n\t<false/>');
+    expect(manifest).toMatch(/<key>NSPrivacyTracking<\/key>\r?\n\t<false\/>/);
     const fileRef = pbxproj.match(/(\w{24}) \/\* PrivacyInfo\.xcprivacy in Resources \*\//)?.[1];
     expect(fileRef).toBeTruthy();
     expect(pbxproj).toMatch(new RegExp(`isa = PBXResourcesBuildPhase; buildActionMask = \\d+; files = \\([^)]*${fileRef}`));
