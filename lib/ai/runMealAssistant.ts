@@ -44,6 +44,7 @@ import {
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import { enforceFoodTrust } from '@/lib/nutrition/trust/firewall';
+import { auditMealCoverage } from '@/lib/nutrition/trust/mealCoverage';
 import type { FoodIntelligenceUserData } from '@/lib/food-intelligence/engine';
 import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
@@ -6482,7 +6483,7 @@ function finalizeResponse(response: MealAssistantResponse, input: MealAssistantR
     const key = normalizeText(item.food_name);
     guardedCandidatesByName.set(key, [...(guardedCandidatesByName.get(key) ?? []), item]);
   }
-  const guardedMeal = shouldRevalidateMeal
+  const guardedMealBeforeCoverage = shouldRevalidateMeal
     ? normalizeParsedMealResponse({
         ...mealForTrust,
         needs_clarification: guardedCandidates.needs_clarification,
@@ -6497,11 +6498,44 @@ function finalizeResponse(response: MealAssistantResponse, input: MealAssistantR
         totals: undefined,
       })
     : mealForTrust;
+  const newItemNameKeys = new Set(trustCheckedItems.flatMap((item, index) => newItemIndexes.includes(index) ? [normalizeText(item.food_name)] : []));
+  const newItemsAfterFirewall = guardedMealBeforeCoverage.items.filter((item) => newItemNameKeys.has(normalizeText(item.food_name)));
+  const complexFoodRequest = /\b(?:and|with|no|without|hold|extra|double|light|salad|on the side|pb&j|blt)\b|used half/i.test(input.message);
+  const hasOfficialRestaurantMatch = newItemsAfterFirewall.some((item) => item.source_type === 'OFFICIAL_RESTAURANT');
+  const coverage = shouldRevalidateMeal
+    && response.intent !== 'clarification_answer'
+    && complexFoodRequest
+    && !hasOfficialRestaurantMatch
+    && newItemsAfterFirewall.length > 0
+    ? auditMealCoverage(input.message, newItemsAfterFirewall)
+    : { items: newItemsAfterFirewall, clarification: null };
+  const coverageQueues = new Map<string, ParsedFoodItem[]>();
+  for (const item of coverage.items) {
+    const key = normalizeText(item.food_name);
+    coverageQueues.set(key, [...(coverageQueues.get(key) ?? []), item]);
+  }
+  const guardedMeal = shouldRevalidateMeal
+    ? normalizeParsedMealResponse({
+        ...guardedMealBeforeCoverage,
+        needs_clarification: guardedMealBeforeCoverage.needs_clarification || Boolean(coverage.clarification),
+        clarifying_question: guardedMealBeforeCoverage.clarifying_question ?? coverage.clarification,
+        items: guardedMealBeforeCoverage.items.flatMap((item) => {
+          const key = normalizeText(item.food_name);
+          if (!newItemNameKeys.has(key)) return [item];
+          const matched = coverageQueues.get(key)?.shift();
+          return matched ? [matched] : [];
+        }),
+        totals: undefined,
+      })
+    : guardedMealBeforeCoverage;
   const trustReviewRequired = guardedMeal.items.some((item) => item.review_status === 'required');
   const trustReviewReply = trustReviewRequired
     ? response.assistant_reply.replace(/Restaurant verified\.?/i, 'Check details.')
     : response.assistant_reply;
-  const trustRejectedItem = guardedMeal.items.length < response.meal.items.length;
+  const trustRejectedItem = guardedMeal.items.length !== response.meal.items.length
+    || guardedMeal.items.some((item, index) => item.food_name !== response.meal.items[index]?.food_name
+      || item.confidence_label !== response.meal.items[index]?.confidence_label
+      || item.review_reason !== response.meal.items[index]?.review_reason);
   const guardedMealText = guardedMeal.items
     .map((item) => `${item.quantity} ${item.unit} ${item.food_name}`.trim())
     .join(' and ') || null;
