@@ -3,6 +3,7 @@ import http from 'node:http';
 const port = Number(process.env.MACROMESH_UI_TEST_PORT || 8765);
 let savedItems = [];
 let savedAt = null;
+let saveKey = null;
 
 function food(name, calories, unit = 'bar') {
   const item = {
@@ -92,27 +93,26 @@ const server = http.createServer((request, response) => {
         send(request, response, 400, { error: 'Invalid JSON in deterministic UI test request.' });
         return;
       }
+      const key = parsed.idempotency_key;
+      if (typeof key !== 'string' || !key.trim()) {
+        return send(request, response, 400, { error: 'Expected a save idempotency key.' });
+      }
+      if (saveKey !== null) {
+        if (saveKey !== key) {
+          return send(request, response, 400, { error: 'The retry changed the original save key.' });
+        }
+        return send(request, response, 409, {
+          error: 'That meal was already saved.',
+          duplicate: true,
+          mealId: 'ui-saved-meal',
+        });
+      }
+      saveKey = key;
       savedItems = parsed.items ?? [];
       savedAt = new Date().toISOString();
-      send(request, response, 200, {
-        meal: {
-          id: 'ui-saved-meal',
-          mealType: 'SNACK',
-          rawText: 'KitKat Milk Chocolate',
-          date: savedAt,
-          createdAt: savedAt,
-          totalCalories: 210,
-          totalProtein: 3,
-          totalCarbs: 27,
-          totalFat: 11,
-          itemCount: 1,
-          trustedCount: 1,
-          estimatedCount: 0,
-          items: savedItems,
-        },
-        dashboard: null,
-        localOnly: false,
-      });
+      // Commit the meal, then let the client's request time out before responding.
+      const cleanup = setTimeout(() => response.destroy(), 30_000);
+      response.once('close', () => clearTimeout(cleanup));
     });
     return;
   }

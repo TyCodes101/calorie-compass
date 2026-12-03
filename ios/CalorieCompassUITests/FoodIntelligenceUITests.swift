@@ -54,6 +54,12 @@ final class FoodIntelligenceUITests: XCTestCase {
         let saveButton = app.buttons["Save meal"]
         XCTAssertTrue(saveButton.waitForExistence(timeout: 3))
         saveButton.tap()
+        let saveError = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Your meal is still in review.")).firstMatch
+        XCTAssertTrue(saveError.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["Review meal"].exists)
+        let retry = app.buttons["Retry"].firstMatch
+        XCTAssertTrue(retry.waitForExistence(timeout: 3))
+        retry.tap()
         XCTAssertTrue(app.staticTexts["MacroMesh: Saved. Ready for the next one?"].waitForExistence(timeout: 5))
 
         app.tabBars.buttons["History"].tap()

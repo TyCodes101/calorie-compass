@@ -38,7 +38,7 @@ export async function limitRequest(
     diagnostics: [['diagnostics:ip:' + ip, minute, limits.diagnosticsIpMinute]],
   }[policy] as Array<[string, number, number, boolean?]>;
   const store = options.store ?? (process.env.VERCEL_ENV === 'preview' ? previews
-    : process.env.NODE_ENV === 'test' || (!process.env.DATABASE_URL && process.env.NODE_ENV !== 'production') ? development
+    : process.env.NODE_ENV === 'test' || (!process.env.DATABASE_URL && process.env.VERCEL_ENV !== 'production') ? development
     : (await import('./store')).sharedCounterStore());
   const burstWindow = fixedWindow('burst:' + policy + ':' + ip, minute, policy === 'guest' ? limits.guestHour : 2 * limits.lookupIpMinute, now);
   if (!options.store && !(await burst.consume(burstWindow))) {

@@ -22,6 +22,14 @@ describe('launch route boundaries', () => {
     expect(redisSettings()).toBeNull();
   });
 
+  it('uses in-memory limits when starting a local production build without a database', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('VERCEL_ENV', undefined);
+    vi.stubEnv('DATABASE_URL', undefined);
+    const local = headers('192.0.2.80');
+    expect(await limitRequest(local, 'ai', 'local-production-test')).toBeNull();
+  });
+
   it('limits native guest creation per IP and sends Retry-After', async () => {
     const run = (ip: string) => guest(new Request('https://example.test/api/session/guest', { method: 'POST', headers: headers(ip) }));
     const responses = await Promise.all(Array.from({ length: 11 }, () => run('192.0.2.10')));
