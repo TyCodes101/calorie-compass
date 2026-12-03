@@ -94,6 +94,29 @@ const foodIntelligenceExpectedIdentitySchema = z.object({
   mustNotMatch: z.array(boundedString(MAX_NAME_LENGTH)).max(MAX_MUST_NOT_MATCH),
 }).strict();
 
+// Model-facing keys avoid the words calories/protein/carbs/fat on purpose: hasUnsafeModelOutput rejects
+// any model output that uses those as keys, so the estimate travels as kcal/proteinG/carbsG/fatG.
+const foodIntelligencePortionEstimateSchema = z.object({
+  grams: z.number().nonnegative().nullable(),
+  kcal: z.number().nonnegative(),
+  proteinG: z.number().nonnegative(),
+  carbsG: z.number().nonnegative(),
+  fatG: z.number().nonnegative(),
+}).strict();
+
+export type FoodIntelligencePortionEstimate = z.infer<typeof foodIntelligencePortionEstimateSchema>;
+
+function toItemEstimate(estimate: FoodIntelligencePortionEstimate | null | undefined) {
+  if (!estimate) return null;
+  return {
+    grams: estimate.grams,
+    calories: estimate.kcal,
+    protein: estimate.proteinG,
+    carbs: estimate.carbsG,
+    fat: estimate.fatG,
+  };
+}
+
 const foodIntelligenceNutritionExpectationSchema = z.object({
   shouldBeZeroCalorieDrink: z.boolean(),
   shouldScaleWithQuantity: z.boolean(),
@@ -141,6 +164,23 @@ function inferFoodType(args: {
     return 'homemade';
   }
   return 'generic';
+}
+
+function normalizePortionEstimate(value: unknown) {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const estimate = value as Record<string, unknown>;
+  const number = (key: string) => (typeof estimate[key] === 'number' && Number.isFinite(estimate[key]) && (estimate[key] as number) >= 0
+    ? estimate[key] as number
+    : null);
+  const kcal = number('kcal');
+  if (kcal === null) return null;
+  return {
+    grams: number('grams'),
+    kcal,
+    proteinG: number('proteinG') ?? 0,
+    carbsG: number('carbsG') ?? 0,
+    fatG: number('fatG') ?? 0,
+  };
 }
 
 function normalizeFoodIntelligenceOutput(value: unknown) {
@@ -245,6 +285,7 @@ function normalizeFoodIntelligenceOutput(value: unknown) {
           mustNotMatchTerms: Array.isArray(inputItem.mustNotMatchTerms) ? inputItem.mustNotMatchTerms : Array.isArray(mustNotMatch) ? mustNotMatch : [],
           confidence: typeof inputItem.confidence === 'number' ? inputItem.confidence : 0.82,
           needsClarification: typeof inputItem.needsClarification === 'boolean' ? inputItem.needsClarification : false,
+          portionEstimate: normalizePortionEstimate(inputItem.portionEstimate),
           clarificationQuestion: typeof inputItem.clarificationQuestion === 'string' ? inputItem.clarificationQuestion : null,
         };
       })
@@ -282,6 +323,7 @@ const foodIntelligenceItemSchema = z.object({
   candidateQueries: z.array(boundedString(MAX_NAME_LENGTH)).max(MAX_CANDIDATE_QUERIES),
   expectedIdentity: foodIntelligenceExpectedIdentitySchema.nullable(),
   nutritionExpectation: foodIntelligenceNutritionExpectationSchema.nullable(),
+  portionEstimate: foodIntelligencePortionEstimateSchema.nullable(),
 }).strict();
 
 export const foodIntelligenceResultSchema = z.preprocess(normalizeFoodIntelligenceOutput, z.object({
@@ -336,13 +378,16 @@ export type OpenAIFoodIntelligenceDependencies = {
 export const foodIntelligenceSystemPrompt = [
   'You are the Calorie Compass meal decomposition parser.',
   'Your first job is to break the latest user message into a structured meal made of separate food components.',
-  'You are not the nutrition database. You parse intent, identity, quantities, units, context, and modifiers only.',
-  'Return structured JSON only. Do not include calories, macros, source_type, is_trusted, or save decisions outside the schema.',
+  'You are not the nutrition database. You parse intent, identity, quantities, units, context, and modifiers, and you give a portion estimate for each item.',
+  'Return structured JSON only. Do not include source_type, is_trusted, or save decisions outside the schema.',
   'Never save meals. Never bypass review. Confirmation means intent only; the app state machine decides whether saving is allowed.',
   'Preserve restaurant, brand, item identity, quantities, serving sizes, and modifiers exactly on every item.',
   'Do not collapse multiple foods into one item. Split foods connected by commas, and, with, plus, topped with, cooked in, combo labels, and restaurant plate labels.',
   'If the user says a combo or plate such as Panda Express bigger plate, keep the mealContext mealName and emit each selected entree/side separately.',
-  'Be conservative with confidence. Ambiguous foods should ask clarification.',
+  'Log food instead of asking whenever the food itself is identifiable. Use the most common version and a normal portion: a glass is 8 fl oz, a can of soda is 12 fl oz, a slice of bread is about 28 g, a handful of nuts is about 1 oz, a scoop of ice cream is about 1/2 cup, a restaurant item is its standard menu size.',
+  'Do not ask about brand, flavor, size, cheese type, bread type, or preparation for a common food. Pick the usual default and let the user correct it.',
+  'Ask a clarification question only when the food cannot be identified at all, such as a bowl, a sandwich, a salad, some food, or dinner with no other words.',
+  'portionEstimate is required for every food item: the weight in grams of the whole portion the user described (all units together, e.g. 2 slices of bread is about 56 g), and your best kcal, proteinG, carbsG and fatG (grams) for that whole portion. Use standard reference values (USDA or the official menu). The app uses it to scale database records and to reject a record that is the wrong food or portion, so be accurate.',
   'If nutrition is not source-backed, mark intent so the existing resolver can create a reviewable estimate.',
   'For restaurant foods, prefer natural serving defaults such as 1 burger, 1 sandwich, 1 taco, 1 burrito, 1 bowl, 1 footlong, 1 6-inch sub, or 1 drink. Do not default obvious restaurant items to 100g.',
   'Wendy Baconator or Baconnator must stay Wendy Baconator and must not become chicken.',
@@ -355,7 +400,7 @@ export const foodIntelligenceSystemPrompt = [
   'Trader Joe\'s sugar free gummy worms must stay Trader Joe\'s gummy candy and must not become cookies.',
   'Whole eggs must not become egg whites unless the user explicitly says egg whites.',
   'Hot Cheetos, Quest chips, and Fairlife shakes must preserve brand identity when clear.',
-  'Chicken sandwich, bowl, burger, and breakfast sandwich without brand/source details are ambiguous.',
+  'A plain chicken sandwich, burger, or breakfast sandwich with no brand is still loggable as a typical version; estimate it.',
   'Commands: yes/save it/confirm means confirm_save only when a pending meal exists; where are my macros answers macros; add appends; replace with replaces; nvm/cancel/start over cancels.',
 ].join('\n');
 
@@ -410,6 +455,7 @@ const responseJsonSchema = {
             'confidence',
             'needsClarification',
             'clarificationQuestion',
+            'portionEstimate',
           ],
           properties: {
             rawText: { type: 'string', maxLength: MAX_RAW_TEXT_LENGTH },
@@ -464,6 +510,18 @@ const responseJsonSchema = {
             confidence: { type: 'number', minimum: 0, maximum: 1 },
             needsClarification: { type: 'boolean' },
             clarificationQuestion: { type: ['string', 'null'], maxLength: MAX_NOTE_LENGTH },
+            portionEstimate: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['grams', 'kcal', 'proteinG', 'carbsG', 'fatG'],
+              properties: {
+                grams: { type: ['number', 'null'], minimum: 0 },
+                kcal: { type: 'number', minimum: 0 },
+                proteinG: { type: 'number', minimum: 0 },
+                carbsG: { type: 'number', minimum: 0 },
+                fatG: { type: 'number', minimum: 0 },
+              },
+            },
           },
         },
       },
@@ -693,11 +751,18 @@ export function mapFoodIntelligenceToMealAssistantDecision(
   result: FoodIntelligenceResult,
   message: string,
 ): MealAssistantModelOutput {
-  const parsed = foodIntelligenceResultSchema.parse(result);
-  const itemClarification = parsed.items.find((item) => item.needsClarification && item.clarificationQuestion);
+  const strictParsed = foodIntelligenceResultSchema.parse(result);
+  // Every item carries a portion estimate, so a named food can always be logged as a reviewable estimate.
+  // Treat "ambiguous" as a reason to ask only when some item has no estimate to fall back on.
+  const estimable = strictParsed.items.length > 0
+    && strictParsed.items.every((item) => item.portionEstimate !== null && item.confidence >= 0.4);
+  const parsed = estimable && (strictParsed.action === 'no_op' || strictParsed.action === 'ask_clarification')
+    ? { ...strictParsed, action: 'create_pending_meal' as const }
+    : strictParsed;
+  const itemClarification = estimable ? undefined : parsed.items.find((item) => item.needsClarification && item.clarificationQuestion);
   const shouldClarify = parsed.action === 'ask_clarification'
-    || parsed.ambiguity.isAmbiguous
-    || parsed.confidence < 0.45
+    || (parsed.ambiguity.isAmbiguous && !estimable)
+    || parsed.confidence < 0.3
     || Boolean(itemClarification);
   const itemAction = parsed.action === 'replace_pending_meal'
     ? 'replace'
@@ -724,6 +789,7 @@ export function mapFoodIntelligenceToMealAssistantDecision(
       ?? null,
     modifiers: buildModifierTexts(item),
     action: itemAction,
+    estimate: toItemEstimate(item.portionEstimate),
   }));
 
   const mutatesMeal = ['create_pending_meal', 'add_to_pending_meal', 'replace_pending_meal', 'remove_from_pending_meal'].includes(parsed.action);

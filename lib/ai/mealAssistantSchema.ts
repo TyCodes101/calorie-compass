@@ -52,6 +52,15 @@ export const mealAssistantItemSchema = z.object({
   unit: z.string().nullable(),
   modifiers: z.array(z.string()).default([]),
   action: mealAssistantItemActionSchema,
+  // The parser's own estimate for the portion the person described. Used to scale weight-based records and to
+  // catch database records that are the wrong food or portion; never shown as source-backed nutrition.
+  estimate: z.object({
+    grams: z.number().nonnegative().nullable(),
+    calories: z.number().nonnegative(),
+    protein: z.number().nonnegative(),
+    carbs: z.number().nonnegative(),
+    fat: z.number().nonnegative(),
+  }).nullable().optional(),
 });
 
 export const mealAssistantCorrectionSchema = z.object({
