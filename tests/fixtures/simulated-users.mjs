@@ -95,7 +95,7 @@ export const simulatedUsers = [
     { text: 'baked salmon fillet with a sweet potato', items: [f('salmon', 230, 470), f('sweet potato', 90, 200)] },
   ] },
   { id: 'u023', who: 'italian family dinner', meals: [
-    { text: 'spaghetti with meat sauce', items: [f('spaghetti|pasta', 250, 700)] },
+    { text: 'spaghetti with meat sauce', items: [f('spaghetti|pasta', 150, 700), f('sauce|spaghetti|pasta', 0, 350)], total: [300, 800] },
     { text: 'glass of red wine', items: [f('wine', 110, 140)] },
   ] },
   { id: 'u024', who: 'steak night', meals: [
