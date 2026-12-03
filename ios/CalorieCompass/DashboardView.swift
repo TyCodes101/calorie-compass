@@ -171,10 +171,11 @@ struct DashboardView: View {
     }
 
     private func calorieRing(used: Double, goal: Double) -> some View {
-        MacroMeshProgressRing(value: used, goal: goal, size: 132)
+        let percent: Double = goal > 0 ? used / goal * 100.0 : 0
+        return MacroMeshProgressRing(value: used, goal: goal, size: 132)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Calories")
-            .accessibilityValue("\(used.displayWhole) of \(goal.displayWhole) calories, \(goal > 0 ? (used / goal * 100).displayWhole : "0") percent")
+            .accessibilityValue("\(used.displayWhole) of \(goal.displayWhole) calories, \(percent.displayWhole) percent")
     }
 
     private func remainingCalories(_ remaining: Double) -> some View {
