@@ -45,6 +45,34 @@ try {
   await dialog.waitFor({ state: 'hidden' });
   assert(await opener.evaluate((button) => button === document.activeElement));
   console.log('Keyboard dialog: Enter opens, Tab stays inside, Escape restores focus.');
+
+  const item = { food_name: 'Cooked eggs', quantity: 2, unit: 'eggs', calories: 144, protein: 12, carbs: 1,
+    fat: 10, fiber: 0, sugar: 0, sodium: 130, is_trusted: true, source_type: 'GENERIC_REFERENCE', confidence_label: 'Matched' };
+  await page.route('**/api/meal-assistant', (route) => route.fulfill({ json: {
+    intent: 'new_food_item', assistant_reply: 'Review these eggs before saving.', clarification_question: null,
+    meal: { items: [item], confidence_score: 0.9 },
+    next_state: { currentMealItems: [item], mealType: 'breakfast', currentMealText: 'two eggs', saved: false },
+  } }));
+  const keys = [];
+  await page.route('**/api/meals', async (route) => {
+    if (route.request().method() !== 'POST') { await route.continue(); return; }
+    keys.push(route.request().postDataJSON().idempotency_key);
+    if (keys.length === 1) await route.abort('connectionreset');
+    else await route.fulfill({ json: { ok: true } });
+  });
+  await page.goto(new URL('/logger', baseUrl).href, { waitUntil: 'networkidle' });
+  const composer = page.getByPlaceholder('Tell me what you ate');
+  await composer.pressSequentially('two eggs');
+  await composer.press('Enter');
+  const save = page.getByRole('button', { name: 'Save it', exact: true });
+  await save.press('Enter');
+  await page.getByText('The connection dropped. Try again in a moment.').waitFor();
+  assert(await page.getByText('Cooked eggs', { exact: true }).isVisible());
+  await page.getByRole('button', { name: 'Retry', exact: true }).press('Enter');
+  await page.getByRole('button', { name: 'Saved', exact: true }).waitFor();
+  assert.equal(keys.length, 2);
+  assert(keys[0] && keys[0] === keys[1]);
+  console.log('Keyboard logger: sent a meal, retained its review after a failed save, and retried with the original save ID.');
 } finally {
   await browser.close();
 }

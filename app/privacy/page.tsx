@@ -30,6 +30,10 @@ const sections: { heading: string; body: React.ReactNode }[] = [
           <strong>Barcodes and photos:</strong> barcode numbers you scan are looked up to find the product. Photos you
           pick for label review stay on your device and are not uploaded.
         </li>
+        <li>
+          <strong>Diagnostics:</strong> we use limited error and connection reports to keep MacroMesh working.
+          iPhone reports are optional under Profile → Privacy &amp; About. Reports omit meal text and account details.
+        </li>
       </ul>
     ),
   },
@@ -68,6 +72,9 @@ const sections: { heading: string; body: React.ReactNode }[] = [
         </li>
         <li>
           <strong>Apple</strong> handles Sign in with Apple if you use it.
+        </li>
+        <li>
+          <strong>Sentry</strong> processes error reports when monitoring is enabled.
         </li>
       </ul>
     ),

@@ -2908,6 +2908,7 @@ export function MealLoggerClient({
                   onChange={(event) => setComposerText(event.target.value)}
                   rows={1}
                   className="chat-composer-textarea"
+                  aria-label="Meal description"
                   placeholder={clarifyingQuestion ? 'Add the one detail that matters here' : items.length ? 'Add, remove, or correct anything' : 'Tell me what you ate'}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' && !event.shiftKey) {
