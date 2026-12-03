@@ -199,3 +199,25 @@ describe('findings from the live 100-user run', () => {
     expect(items[0]!.food_name).not.toMatch(/pickled/i);
   });
 });
+
+describe('second live run findings', () => {
+  it('logs plain food phrases that look like dialogue to the regex detectors', async () => {
+    const tuna = await logWith('can of tuna in water', [
+      item('tuna in water', 1, 'can', { grams: 142, calories: 120, protein: 26, carbs: 0, fat: 1 }),
+    ], {});
+    expect(tuna.map((logged) => logged.food_name)).toEqual(['Tuna In Water']);
+
+    const popcorn = await logWith('medium movie theater popcorn', [
+      item('movie theater popcorn', 1, 'medium', { grams: 120, calories: 600, protein: 8, carbs: 60, fat: 35 }),
+    ], {});
+    expect(popcorn).toHaveLength(1);
+  });
+
+  it('logs "ate half" of a pizza instead of asking how many slices', async () => {
+    const items = await logWith('large pepperoni pizza, ate half', [
+      item('pepperoni pizza', 0.5, 'large pizza', { grams: 400, calories: 1150, protein: 48, carbs: 120, fat: 50 }),
+    ], {});
+    expect(items).toHaveLength(1);
+    expect(Math.round(items[0]!.calories)).toBe(1150);
+  });
+});
