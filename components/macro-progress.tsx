@@ -8,8 +8,9 @@ type MacroProgressProps = {
   pillClass: string;
 };
 
+// Whole grams, rounded the same way the iOS app shows them.
 function formatMacroValue(value: number) {
-  return Number.isInteger(value) ? `${value}` : value.toFixed(1);
+  return `${Math.round(value)}`;
 }
 
 export function MacroProgress({ label, current, goal, percent, colorClass, trackClass, pillClass }: MacroProgressProps) {

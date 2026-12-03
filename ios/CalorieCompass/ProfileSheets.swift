@@ -107,11 +107,11 @@ private struct WeeklyAtAGlanceCard: View {
         }
 
         if let avgCals = analytics?.analytics.sevenDayAverageCalories, avgCals > 0 {
-            out.append(WeeklyHighlightTileModel(id: "avg-cals", title: "Avg calories", value: "\(Int(avgCals))", icon: "flame.fill", tint: MacroMeshTheme.orange))
+            out.append(WeeklyHighlightTileModel(id: "avg-cals", title: "Avg calories", value: "\(avgCals.displayWhole)", icon: "flame.fill", tint: MacroMeshTheme.orange))
         }
 
         if let avgProtein = analytics?.analytics.sevenDayAverageProtein, avgProtein > 0 {
-            out.append(WeeklyHighlightTileModel(id: "avg-protein", title: "Avg protein", value: "\(Int(avgProtein))g", icon: "bolt.heart.fill", tint: MacroMeshTheme.primary))
+            out.append(WeeklyHighlightTileModel(id: "avg-protein", title: "Avg protein", value: "\(avgProtein.displayWhole)g", icon: "bolt.heart.fill", tint: MacroMeshTheme.primary))
         }
 
         if let delta = weightDeltaLast7Days {
@@ -119,7 +119,7 @@ private struct WeeklyAtAGlanceCard: View {
         }
 
         if let best = analytics?.analytics.highestProteinDay {
-            out.append(WeeklyHighlightTileModel(id: "best-protein", title: "Best protein day", value: "\(Int(best.protein))g", icon: "star.fill", tint: MacroMeshTheme.purple))
+            out.append(WeeklyHighlightTileModel(id: "best-protein", title: "Best protein day", value: "\(best.protein.displayWhole)g", icon: "star.fill", tint: MacroMeshTheme.purple))
         }
 
         // Prefer showing 4 tiles max for hierarchy.

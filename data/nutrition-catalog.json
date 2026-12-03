@@ -937,7 +937,30 @@
       "active": true,
       "aliases": [
         "oats",
-        "oatmeal"
+        "dry oats",
+        "rolled oats"
+      ]
+    },
+    {
+      "id": "generic_oatmeal_cooked",
+      "canonicalName": "Oatmeal, cooked with water",
+      "brand": null,
+      "servingQuantity": 1,
+      "servingUnit": "cup",
+      "calories": 166,
+      "protein": 5.9,
+      "carbs": 28,
+      "fat": 3.6,
+      "fiber": 4,
+      "sugar": 0.6,
+      "sodium": 9,
+      "sourceId": "generic_reference",
+      "active": true,
+      "aliases": [
+        "oatmeal",
+        "cooked oatmeal",
+        "bowl of oatmeal",
+        "porridge"
       ]
     },
     {

@@ -53,7 +53,7 @@ struct ProfileDashboardModel: Equatable {
         let goalCalories = max(Int(dashboard?.displayedGoalCalories ?? 0), 1)
         let todayCaloriesText = "\(todayCalories) / \(goalCalories)"
 
-        let p = Int(dashboard?.displayedProtein ?? 0)
+        let p = (dashboard?.displayedProtein ?? 0).displayWhole
         let c = Int(dashboard?.displayedCarbs ?? 0)
         let f = Int(dashboard?.displayedFat ?? 0)
         let todayMacrosText = "P \(p)g  •  C \(c)g  •  F \(f)g"

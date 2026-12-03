@@ -17,6 +17,7 @@ import { defaultNutritionProviders } from '@/lib/nutrition/providerRegistry';
 import { NutritionProviderError } from '@/lib/nutrition/providers/providerHttp';
 import { isCountableServingUnit, normalizeServingUnit } from '@/lib/nutrition/scaling';
 import type { NormalizedFoodQuery, NutritionLookupProvider } from '@/lib/nutrition/types';
+import { foodIdentityViolations, identityReviewReason, type IdentityViolation } from '@/lib/nutrition/trust/identityGate';
 
 export type FoodSearchSourceLabel =
   | 'Brand verified'
@@ -384,13 +385,21 @@ function materiallyDisagrees(left: FoodSearchResult, right: FoodSearchResult) {
     || relativeDifference(left.fat, right.fat) > 0.35;
 }
 
+// Product names that carry the brand without spelling it ("Diet Coke" is a Coca-Cola product).
+const brandAliases: Record<string, string[]> = {
+  cocacola: ['cocacola', 'coke'],
+  mcdonalds: ['mcdonalds', 'mcdonald'],
+  chickfila: ['chickfila'],
+  dunkin: ['dunkin'],
+};
+
 function conflictsWithExplicitBrand(query: string, result: FoodSearchResult, resolvedBrand?: string | null) {
   const requestedBrand = normalizeFoodQuery(query).brandHint ?? resolvedBrand;
   if (!requestedBrand) return false;
 
   const requested = compactSearchText(requestedBrand);
   const candidate = compactSearchText(`${result.restaurant ?? ''} ${result.brand ?? ''} ${result.name}`);
-  return !candidate.includes(requested);
+  return !(brandAliases[requested] ?? [requested]).some((alias) => candidate.includes(alias));
 }
 
 /**
@@ -591,7 +600,11 @@ function servingCompatibilityScore(query: string, result: FoodSearchResult) {
   return -80;
 }
 
+// Catalog aliases stay server-side; the identity check accepts a record when any alias names the food.
+const catalogAliasesById = new Map<string, string[]>();
+
 export function catalogFoodToSearchResult(food: SearchCatalogFood, query?: ReturnType<typeof normalizeFoodQuery>): FoodSearchResult {
+  catalogAliasesById.set(`catalog:${food.id}`, food.aliases ?? []);
   const hasRequestedAmount = Boolean(query?.quantityUnit) || (query?.quantity ?? 1) !== 1;
   const quantity = hasRequestedAmount ? query?.quantity ?? food.servingQuantity : food.servingQuantity;
   const unit = hasRequestedAmount ? query?.quantityUnit ?? query?.unitHint ?? food.servingUnit : food.servingUnit;
@@ -599,7 +612,7 @@ export function catalogFoodToSearchResult(food: SearchCatalogFood, query?: Retur
   const estimated = isEstimatedItem(item);
   const source = getNutritionSourceById(food.sourceId);
   const sourceLabel = labelForTrustedItem(item, food.brand ?? source?.brand ?? null);
-  return {
+  const result: FoodSearchResult = {
     id: `catalog:${food.id}`,
     name: food.canonicalName,
     brand: food.brand ?? source?.brand ?? null,
@@ -623,6 +636,28 @@ export function catalogFoodToSearchResult(food: SearchCatalogFood, query?: Retur
     sourceReusableMealId: null,
     items: [item],
   };
+  // "chicken breast" means a whole breast; a per-ounce record would log about a sixth of it.
+  const namesWholeItem = (query?.unitHint && !isWeightUnit(query.unitHint))
+    || /\b(?:breasts?|thighs?|drumsticks?|fillets?|filets?|steaks?|chops?|patty|patties|burgers?|wings?)\b/.test(query?.searchText ?? '');
+  if (!hasRequestedAmount && isWeightUnit(food.servingUnit) && namesWholeItem) {
+    const portionReason = `This record is per ${food.servingQuantity} ${food.servingUnit}. Set how much you had before saving.`;
+    return {
+      ...result,
+      needsReview: true,
+      reason: portionReason,
+      items: result.items.map((entry) => ({
+        ...entry,
+        confidence_label: entry.confidence_label === 'Estimated' ? 'Estimated' as const : 'Needs Review' as const,
+        review_status: 'required' as const,
+        notes: [entry.notes, portionReason].filter(Boolean).join(' '),
+      })),
+    };
+  }
+  return result;
+}
+
+function isWeightUnit(unit: string | null | undefined) {
+  return /^(?:g|grams?|oz|ounces?|lb|lbs|pounds?|kg)$/i.test(unit?.trim() ?? '');
 }
 
 export function customFoodToSearchResult(food: CustomFoodSummary): FoodSearchResult {
@@ -748,6 +783,22 @@ export function verifiedCatalogFoodsForLookup() {
   return getCatalogFoods() as SearchCatalogFood[];
 }
 
+/**
+ * True when the database record itself is the modified product, e.g. "Mayonnaise, light" for
+ * "light mayo" or "Garden salad, without dressing" for "salad no dressing".
+ */
+function recordNameCoversModifier(recordName: string, modifier: string) {
+  const name = normalizeSearchText(recordName).replace(/\bsugar free\b/g, 'sugarfree');
+  const [prefix, ...rest] = normalizeSearchText(modifier).split(' ');
+  const target = rest.join(' ').replace(/\bmayo\b/g, 'mayonnaise');
+  if (modifier === 'sugar free') return /\b(?:sugarfree|zero sugar|diet)\b/.test(name);
+  if (prefix === 'light') return /\b(?:light|lite)\b/.test(name) && (!target || name.includes(target));
+  if (prefix === 'no' && target) {
+    return new RegExp(`\\b(?:without|no)\\s+${target}\\b|\\b${target}\\s*free\\b`).test(name);
+  }
+  return false;
+}
+
 function applyRequestedModifiers(result: FoodSearchResult, modifiers: string[]) {
   if (!modifiers.length) return result;
   const reason = 'Nutrition for the requested changes was not verified. Review the base food and modifiers before saving.';
@@ -756,6 +807,9 @@ function applyRequestedModifiers(result: FoodSearchResult, modifiers: string[]) 
       && modifiers.every((modifier) => item.requested_modifiers?.includes(modifier));
     const requested_modifiers = [...new Set([...(item.requested_modifiers ?? []), ...modifiers])];
     if (covered) return { ...item, requested_modifiers };
+    if (modifiers.every((modifier) => recordNameCoversModifier(`${result.name} ${item.food_name}`, modifier))) {
+      return { ...item, requested_modifiers, modifier_resolution: 'deterministic_database' as const };
+    }
     return {
       ...item,
       requested_modifiers,
@@ -1183,6 +1237,53 @@ function applyRanking(candidates: FoodSearchResult[], ranking: FoodSearchRanking
     }));
   const rankedIds = new Set(ranked.map((candidate) => candidate.id));
   return [...ranked, ...candidates.filter((candidate) => !rankedIds.has(candidate.id))];
+}
+
+function identityExempt(result: FoodSearchResult) {
+  // The user's own foods and meals and labeled estimates are not database guesses.
+  return result.estimated
+    || result.sourceLabel === 'Custom'
+    || result.sourceLabel === 'Favorite'
+    || result.sourceLabel === 'Recent';
+}
+
+/**
+ * Last check before results leave search: a record that is not the food the user named is never
+ * shown first as a confident match. Clean records move ahead of ones that fail identity, and the
+ * failing ones are marked for review with a plain reason.
+ */
+export function enforceFoodIdentity(query: string, results: FoodSearchResult[]) {
+  if (!results.length || /^\d{8,14}$/.test(query.trim())) return results;
+  const checked = results.map((result) => {
+    if (identityExempt(result)) return { result, violations: [] as IdentityViolation[] };
+    const brand = result.brand ?? result.restaurant;
+    const violations = foodIdentityViolations(query, result.name, brand);
+    if (!violations.length) return { result, violations };
+    // A curated catalog alias can vouch for wording ("coke" for "Coca-Cola"), but never for a
+    // different form, variant, preparation or brand that the record's own name reveals.
+    const aliases = catalogAliasesById.get(result.id) ?? [];
+    const aliasCovers = aliases.some((alias) => !foodIdentityViolations(query, alias).length);
+    const remaining = aliasCovers
+      ? violations.filter((violation) => !violation.detail.startsWith('record does not mention'))
+      : violations;
+    return { result, violations: remaining };
+  });
+  const clean = checked.filter((entry) => !entry.violations.length).map((entry) => entry.result);
+  const flagged = checked.filter((entry) => entry.violations.length).map(({ result, violations }) => {
+    const reason = identityReviewReason(violations);
+    return {
+      ...result,
+      needsReview: true,
+      reason: reason ?? result.reason,
+      items: result.items.map((item) => ({
+        ...item,
+        confidence_label: item.confidence_label === 'Estimated' ? 'Estimated' as const : 'Needs Review' as const,
+        review_status: 'required' as const,
+        notes: [item.notes, reason].filter(Boolean).join(' '),
+      })),
+    };
+  });
+  return [...clean, ...flagged];
 }
 
 function buildEstimatedFallback(query: string, resolver: FoodSearchResolverOutput | null): FoodSearchResult | null {

@@ -224,7 +224,7 @@ struct MealHistoryCard: View {
                             .foregroundColor(MacroMeshTheme.text)
                             .lineLimit(1)
                         Spacer()
-                        Text("\(Int(meal.safeTotalCalories)) cal")
+                        Text("\(meal.safeTotalCalories.displayWhole) cal")
                             .font(.subheadline.weight(.bold))
                             .foregroundColor(MacroMeshTheme.primary)
                     }
@@ -232,9 +232,9 @@ struct MealHistoryCard: View {
                         .font(.caption)
                         .foregroundColor(MacroMeshTheme.muted)
                     HStack(spacing: 8) {
-                        Text("P \(Int(meal.safeTotalProtein))g")
-                        Text("C \(Int(meal.safeTotalCarbs))g")
-                        Text("F \(Int(meal.safeTotalFat))g")
+                        Text("P \(meal.safeTotalProtein.displayWhole)g")
+                        Text("C \(meal.safeTotalCarbs.displayWhole)g")
+                        Text("F \(meal.safeTotalFat.displayWhole)g")
                     }
                     .font(.caption.weight(.semibold))
                     .foregroundColor(MacroMeshTheme.primaryDark)
@@ -254,7 +254,7 @@ struct MealRow: View {
                     .font(.headline)
                     .lineLimit(1)
                 Spacer()
-                Text("\(Int(meal.safeTotalCalories)) cal")
+                Text("\(meal.safeTotalCalories.displayWhole) cal")
                     .font(.subheadline)
                     .foregroundColor(.secondary)
             }
@@ -311,10 +311,10 @@ struct MealDetailView: View {
                     LabeledContent("Type", value: meal.displayMealType)
                     LabeledContent("Date", value: meal.displayDate)
                 }
-                LabeledContent("Calories", value: "\(Int(editing ? draft.totalCalories : meal.safeTotalCalories))")
-                LabeledContent("Protein", value: "\(Int(editing ? draft.totalProtein : meal.safeTotalProtein))g")
-                LabeledContent("Carbs", value: "\(Int(editing ? draft.totalCarbs : meal.safeTotalCarbs))g")
-                LabeledContent("Fat", value: "\(Int(editing ? draft.totalFat : meal.safeTotalFat))g")
+                LabeledContent("Calories", value: "\((editing ? draft.totalCalories : meal.safeTotalCalories).displayWhole)")
+                LabeledContent("Protein", value: "\((editing ? draft.totalProtein : meal.safeTotalProtein).displayWhole)g")
+                LabeledContent("Carbs", value: "\((editing ? draft.totalCarbs : meal.safeTotalCarbs).displayWhole)g")
+                LabeledContent("Fat", value: "\((editing ? draft.totalFat : meal.safeTotalFat).displayWhole)g")
             }
 
             Section("Food items") {
@@ -349,7 +349,7 @@ struct MealDetailView: View {
                                 Text("\(item.quantity.formatted()) \(item.unit)")
                                     .foregroundColor(.secondary)
                             }
-                            Text("\(Int(item.calories)) cal · P \(Int(item.protein))g · C \(Int(item.carbs))g · F \(Int(item.fat))g")
+                            Text("\(item.calories.displayWhole) cal · P \(item.protein.displayWhole)g · C \(item.carbs.displayWhole)g · F \(item.fat.displayWhole)g")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }

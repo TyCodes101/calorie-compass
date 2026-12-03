@@ -1,3 +1,4 @@
+import { normalizeQuantityNotation } from '@/lib/nutrition/quantityText';
 import type { NormalizedFoodQuery } from '@/lib/nutrition/types';
 
 const quantityWords: Record<string, number> = {
@@ -88,7 +89,7 @@ const compoundFoodDefinitions = [
 ];
 
 function cleanupFreeText(text: string) {
-  return text
+  return normalizeQuantityNotation(text)
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/(\d)\.(?=\d)/g, '$1~')
     .toLowerCase()
@@ -162,7 +163,7 @@ function extractQuantity(text: string) {
     };
   }
 
-  const numericMatch = text.match(/^(\d+(?:\.\d+)?)\s+(.+)$/);
+  const numericMatch = text.match(/^(\d+(?:\.\d+)?)\s+(?!percent\b)(.+)$/);
   if (numericMatch) {
     return {
       quantity: Number(numericMatch[1]),
