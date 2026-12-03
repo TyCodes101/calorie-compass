@@ -18,9 +18,6 @@ function resolvePrismaCommand(cwd = process.cwd()) {
 }
 
 export function getPrismaMigrationPlan(env = process.env, cwd = process.cwd()) {
-  if (env.VERCEL_ENV === 'preview') {
-    return { shouldRun: false, reason: 'Preview builds must not migrate the shared database.', command: null, args: [] };
-  }
   if (truthy(env.SKIP_PRISMA_MIGRATE_DEPLOY)) {
     return {
       shouldRun: false,
@@ -44,6 +41,15 @@ export function getPrismaMigrationPlan(env = process.env, cwd = process.cwd()) {
     return {
       shouldRun: false,
       reason: 'DATABASE_URL points to a local file database.',
+      command: null,
+      args: [],
+    };
+  }
+
+  if (env.VERCEL_ENV !== 'production') {
+    return {
+      shouldRun: false,
+      reason: 'Only a confirmed Vercel production build can deploy migrations.',
       command: null,
       args: [],
     };

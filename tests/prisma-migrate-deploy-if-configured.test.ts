@@ -17,6 +17,11 @@ describe('Prisma migration deploy build guard', () => {
     expect(plan.reason).toMatch(/DATABASE_URL/i);
   });
 
+  it('skips migrations when a build has a database but no verified environment', () => {
+    const plan = getPrismaMigrationPlan({ DATABASE_URL: 'postgresql://example.invalid/macromesh' });
+    expect(plan.shouldRun).toBe(false);
+  });
+
   it('honors the explicit skip override', () => {
     const plan = getPrismaMigrationPlan(
       {
@@ -34,6 +39,7 @@ describe('Prisma migration deploy build guard', () => {
     const plan = getPrismaMigrationPlan(
       {
         DATABASE_URL: 'postgresql://example.invalid/macromesh',
+        VERCEL_ENV: 'production',
       },
       process.cwd()
     );
