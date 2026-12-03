@@ -2,6 +2,7 @@ import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import type { NormalizedFoodQuery, NutritionLookupInput } from '@/lib/nutrition/types';
 import { normalizeNutritionVerificationLabel } from '@/lib/nutrition/verification';
+import { enforceFoodTrust } from '@/lib/nutrition/trust/firewall';
 
 export type NutritionIntent = {
   brandIntent: string | null;
@@ -345,12 +346,15 @@ function validateCandidate(candidate: CandidateResult, intent: NutritionIntent):
 }
 
 export function withVerificationLabels(response: ParsedMealResponse): ParsedMealResponse {
-  return normalizeParsedMealResponse({
+  const labeled = normalizeParsedMealResponse({
     ...response,
     items: response.items.map((item) => ({
       ...item,
       confidence_label: normalizeNutritionVerificationLabel(item.confidence_label, item),
     })),
+  });
+  return enforceFoodTrust(labeled, {
+    userText: labeled.items[0]?.original_user_text ?? labeled.items[0]?.matched_query ?? undefined,
   });
 }
 

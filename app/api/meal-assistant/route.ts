@@ -12,6 +12,8 @@ import {
 } from '@/lib/ai/foodPipelineTrace';
 import { getFoodPipelineEnvironmentStatus } from '@/lib/ai/runtimeConfig';
 import { getReusableMealLibrary } from '@/lib/reusable-meals';
+import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
+import { enforceFoodTrust } from '@/lib/nutrition/trust/firewall';
 
 function sanitizedErrorSummary(error: unknown) {
   if (error instanceof Error) {
@@ -32,7 +34,23 @@ export async function POST(request: Request) {
       clarificationRequired: trace.clarificationRequired,
     });
     logFoodPipelineTrace(trace);
-    const response = NextResponse.json(body, { status });
+    const value = body && typeof body === 'object' ? body as Record<string, unknown> : null;
+    const meal = value?.meal && typeof value.meal === 'object' ? value.meal as Record<string, unknown> : null;
+    const state = value?.next_state && typeof value.next_state === 'object' ? value.next_state as Record<string, unknown> : null;
+    const guardedBody = meal && Array.isArray(meal.items)
+      ? (() => {
+          const guarded = enforceFoodTrust(normalizeParsedMealResponse({
+            needs_clarification: Boolean(value?.should_ask_clarification),
+            clarifying_question: value?.clarification_question,
+            meal_type: state?.mealType,
+            confidence_score: meal.confidence_score,
+            items: meal.items,
+            totals: meal.totals,
+          }), { userText: String((meal.items[0] as { original_user_text?: unknown } | undefined)?.original_user_text ?? '') });
+          return { ...value, meal: { ...meal, items: guarded.items, totals: guarded.totals } };
+        })()
+      : body;
+    const response = NextResponse.json(guardedBody, { status });
     response.headers.set('x-macromesh-request-id', trace.requestId);
     return response;
   };

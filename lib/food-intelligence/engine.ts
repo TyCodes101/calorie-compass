@@ -17,6 +17,7 @@ import {
 import { cachedFoodToSearchResult, getCachedFoodByBarcode } from '@/lib/nutrition/source-cache';
 import { resolveBarcodeNutrition } from '@/lib/nutrition/barcodeResolver';
 import type { FavoriteMealSummary } from '@/lib/reusable-meals';
+import { enforceFoodTrust } from '@/lib/nutrition/trust/firewall';
 
 export type FoodIntelligenceOrigin =
   | 'chat'
@@ -77,8 +78,9 @@ export async function searchFoodIntelligence(
 export function foodIntelligenceResultToMealResponse(
   result: FoodSearchResult,
   mealType: MealTypeValue = result.mealType,
+  userText?: string,
 ): ParsedMealResponse {
-  return normalizeParsedMealResponse({
+  const response = normalizeParsedMealResponse({
     needs_clarification: false,
     clarifying_question: null,
     meal_type: mealType,
@@ -91,6 +93,9 @@ export function foodIntelligenceResultToMealResponse(
           notes: [item.notes, result.reason].filter(Boolean).join(' '),
         }
       : item),
+  });
+  return enforceFoodTrust(response, {
+    userText: userText ?? response.items[0]?.original_user_text ?? response.items[0]?.matched_query ?? undefined,
   });
 }
 
@@ -110,7 +115,8 @@ export async function resolveFoodIntelligenceItem(
     });
   }
   if (result) {
-    return foodIntelligenceResultToMealResponse(result, input.mealType ?? result.mealType);
+    const response = foodIntelligenceResultToMealResponse(result, input.mealType ?? result.mealType, input.query);
+    return enforceFoodTrust(response, { userText: input.query });
   }
   return null;
 }
@@ -183,7 +189,7 @@ export async function revalidateFoodIntelligenceItems(
     }, dependencies);
     const best = response.results[0];
     if (response.clarificationQuestion || best?.items.length !== 1) return { item: unresolvedReviewItem(storedItem), unresolved: true };
-    const item = foodIntelligenceResultToMealResponse(best, input.mealType).items[0];
+    const item = foodIntelligenceResultToMealResponse(best, input.mealType, revalidationQuery(storedItem)).items[0];
     return {
       item: {
         ...item,

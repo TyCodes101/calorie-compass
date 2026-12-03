@@ -54,6 +54,13 @@ export const parsedFoodItemSchema = z.object({
   requested_modifiers: z.array(z.string()).optional(),
   modifier_resolution: z.enum(['official_component', 'deterministic_database', 'estimated', 'unresolved']).nullable().optional(),
   review_status: z.enum(['none', 'recommended', 'required']).nullable().optional(),
+  review_reason: z.string().nullable().optional(),
+  trust_violations: z.array(z.string()).optional(),
+  trust_trace: z.object({
+    action: z.enum(['passed', 'demoted', 'rejected']),
+    failure_codes: z.array(z.string()),
+    source: z.string().nullable(),
+  }).nullable().optional(),
   nutrition_basis: nutritionBasisSchema.nullable().optional(),
 });
 

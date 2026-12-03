@@ -42,6 +42,7 @@ import {
   updatePendingMealType,
 } from '@/lib/ai/mealPendingState';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
+import { enforceFoodTrust } from '@/lib/nutrition/trust/firewall';
 import type { FoodIntelligenceUserData } from '@/lib/food-intelligence/engine';
 import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
@@ -6430,23 +6431,45 @@ function buildCompanionInsight(args: { response: MealAssistantResponse; input: M
 }
 
 function finalizeResponse(response: MealAssistantResponse, input: MealAssistantRunInput, context: MealAssistantContext) {
-  const insight = buildCompanionInsight({ response, input, context });
+  const guardedMeal = enforceFoodTrust({
+    needs_clarification: response.should_ask_clarification,
+    clarifying_question: response.clarification_question,
+    meal_type: response.next_state.mealType,
+    confidence_score: response.meal.confidence_score,
+    items: response.meal.items,
+    totals: response.meal.totals,
+  } satisfies ParsedMealResponse, { userText: input.message });
+  const guardedNextState = {
+    ...response.next_state,
+    ...(response.next_state.currentMealItems.length === guardedMeal.items.length
+      ? { currentMealItems: guardedMeal.items }
+      : {}),
+    ...(response.next_state.pendingMeal && response.next_state.pendingMeal.items.length === guardedMeal.items.length
+      ? { pendingMeal: { ...response.next_state.pendingMeal, items: guardedMeal.items } }
+      : {}),
+  };
+  const guardedResponse = {
+    ...response,
+    meal: { ...response.meal, items: guardedMeal.items, totals: guardedMeal.totals },
+    next_state: guardedNextState,
+  };
+  const insight = buildCompanionInsight({ response: guardedResponse, input, context });
 
-  if (!insight || normalizeText(response.assistant_reply).includes(normalizeText(insight))) {
-    return response;
+  if (!insight || normalizeText(guardedResponse.assistant_reply).includes(normalizeText(insight))) {
+    return guardedResponse;
   }
 
   const combinedReply = postProcessAssistantReply(
-    `${response.assistant_reply.replace(/[.!?]+$/, '')}. ${insight}`,
-    response.next_state,
+    `${guardedResponse.assistant_reply.replace(/[.!?]+$/, '')}. ${insight}`,
+    guardedResponse.next_state,
     input.message,
   );
 
   return {
-    ...response,
+    ...guardedResponse,
     assistant_reply: combinedReply,
     next_state: {
-      ...response.next_state,
+      ...guardedResponse.next_state,
       lastAssistantReply: combinedReply,
     },
   };

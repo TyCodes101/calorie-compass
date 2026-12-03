@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { parseMealText } from '@/lib/ai/openai';
 import { parsedFoodItemSchema } from '@/lib/ai/types';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
+import { enforceFoodTrust } from '@/lib/nutrition/trust/firewall';
 
 const requestSchema = z.object({
   text: z.string().min(3),
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
       userPreferences: user?.profile?.aiPreferenceNotes ?? null,
       conversation,
     });
-    return NextResponse.json(parsed);
+    return NextResponse.json(enforceFoodTrust(parsed, { userText: text }));
   } catch (error) {
     console.error('[parse-meal] request_failed', {
       errorName: error instanceof Error ? error.name : 'UnknownError',

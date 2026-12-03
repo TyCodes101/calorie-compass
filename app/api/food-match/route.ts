@@ -1,6 +1,8 @@
 import OpenAI from 'openai';
 
 import { MACROMESH_SYSTEM_PROMPT } from './prompt';
+import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
+import { enforceFoodTrust } from '@/lib/nutrition/trust/firewall';
 
 const MAX_BATCH_SIZE = 15;
 
@@ -110,6 +112,52 @@ function buildSafeNoMatch(reason: string): MatchResult {
   };
 }
 
+function enforceMatchResultTrust<T extends MatchResult>(result: T, userText: string): T {
+  if (!result.match_name) return result;
+  const servingMatch = (result.serving_used ?? '1 serving').match(/^\s*(\d+(?:\.\d+)?)\s*(.*)$/);
+  const guarded = enforceFoodTrust(normalizeParsedMealResponse({
+    needs_clarification: false,
+    clarifying_question: null,
+    meal_type: 'lunch',
+    confidence_score: result.confidence,
+    items: [{
+      food_name: result.match_name,
+      quantity: servingMatch ? Number(servingMatch[1]) : 1,
+      unit: servingMatch?.[2]?.trim() || 'serving',
+      calories: result.macro_snapshot.calories,
+      protein: result.macro_snapshot.protein_g,
+      carbs: result.macro_snapshot.carbs_g,
+      fat: result.macro_snapshot.fat_g,
+      confidence_label: result.confidence_label,
+      source_type: result.source_type === 'llm_confirmed' ? 'AI_ESTIMATE' : 'GENERIC_REFERENCE',
+      source_name: result.source_type,
+      sourceId: result.match_id,
+      normalizedGrams: result.serving_grams,
+      is_trusted: result.confidence_label === 'Verified' || result.confidence_label === 'Matched',
+      notes: result.flag_reason,
+    }],
+  }), { userText });
+  const item = guarded.items[0];
+  return {
+    ...result,
+    confidence_label: item?.confidence_label ?? result.confidence_label,
+    flag_reason: item?.review_reason ?? result.flag_reason,
+    ...(item?.review_reason ? { review_reason: item.review_reason } : {}),
+    ...(item?.trust_violations ? { trust_violations: item.trust_violations } : {}),
+  } as T;
+}
+
+function enforceMatchPayloadTrust(payload: unknown, userText: string): unknown {
+  if (payload && typeof payload === 'object' && 'results' in payload && Array.isArray(payload.results)) {
+    const envelope = payload as { results: unknown[] };
+    return { ...envelope, results: envelope.results.map((result) => enforceMatchPayloadTrust(result, userText)) };
+  }
+  if (payload && typeof payload === 'object' && 'match_name' in payload && 'macro_snapshot' in payload) {
+    return enforceMatchResultTrust(payload as MatchResult, userText);
+  }
+  return payload;
+}
+
 // ─── Core match call ──────────────────────────────────────────────────────────
 
 async function runMatch(payload: unknown): Promise<MatchResult | BatchResponse> {
@@ -157,6 +205,13 @@ async function runMatch(payload: unknown): Promise<MatchResult | BatchResponse> 
 export async function POST(req: Request): Promise<Response> {
   try {
     const payload = await req.json();
+    const userText = typeof payload?.query === 'string'
+      ? payload.query
+      : typeof payload?.food === 'string'
+        ? payload.food
+        : Array.isArray(payload?.batch)
+          ? payload.batch.map((entry: { query?: string; food?: string; name?: string }) => entry.query ?? entry.food ?? entry.name ?? '').join(', ')
+          : '';
 
     const isBatch = Array.isArray(payload?.batch) && payload.batch.length > 0;
 
@@ -193,11 +248,11 @@ export async function POST(req: Request): Promise<Response> {
         allResults.push(...chunkResults);
       }
 
-      return Response.json({ results: allResults });
+      return Response.json(enforceMatchPayloadTrust({ results: allResults }, userText));
     }
 
     const result = await runMatch(payload);
-    return Response.json(result);
+    return Response.json(enforceMatchPayloadTrust(result, userText));
   } catch (err) {
     console.error("[food-match] route handler error:", sanitizedErrorSummary(err));
     return Response.json(buildSafeNoMatch("Route handler error"), {

@@ -4,6 +4,7 @@ import { getCustomFoods } from '@/lib/custom-foods';
 import { searchFoodIntelligence } from '@/lib/food-intelligence/engine';
 import { createFoodSearchDiagnostics } from '@/lib/food-search';
 import { logWriteFailure } from '@/lib/persistence';
+import { enforceFoodSearchResponseTrust } from '@/lib/nutrition/trust/firewall';
 import { getReusableMealLibrary } from '@/lib/reusable-meals';
 
 export async function GET(request: Request) {
@@ -40,7 +41,8 @@ export async function GET(request: Request) {
       favoriteMeals: reusableMeals.favoriteMeals,
       recentMeals: reusableMeals.recentMeals,
     }, diagnostics ? { search: { diagnostics } } : undefined);
-    return NextResponse.json(diagnostics ? { ...response, pipeline_debug: diagnostics } : response);
+    const guarded = enforceFoodSearchResponseTrust(response, query);
+    return NextResponse.json(diagnostics ? { ...guarded, pipeline_debug: diagnostics } : guarded);
   } catch (error) {
     logWriteFailure('food-search.route.get', error);
     return NextResponse.json({

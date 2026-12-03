@@ -1,4 +1,4 @@
-import { parsedMealResponseSchema, type ParsedMealResponse } from '@/lib/ai/types';
+import { parsedMealResponseSchema, type ParsedFoodItem, type ParsedMealResponse } from '@/lib/ai/types';
 import { sanitizeNumber, sumNutrition } from '@/lib/nutrition';
 import { normalizeNutritionVerificationLabel } from '@/lib/nutrition/verification';
 
@@ -119,6 +119,11 @@ function normalizeItem(item: Record<string, unknown>) {
     requested_modifiers: requestedModifiers,
     modifier_resolution: modifierResolution,
     review_status: reviewStatus,
+    ...(item.review_reason == null ? {} : { review_reason: String(item.review_reason) }),
+    ...(Array.isArray(item.trust_violations) ? { trust_violations: item.trust_violations.map((code) => String(code)) } : {}),
+    ...(item.trust_trace && typeof item.trust_trace === 'object'
+      ? { trust_trace: item.trust_trace as ParsedFoodItem['trust_trace'] }
+      : {}),
     nutrition_basis: nutritionBasis,
   };
 }
