@@ -69,6 +69,29 @@ final class MealManagementTests: XCTestCase {
         XCTAssertEqual(meal.safeTotalCalories, 95)
     }
 
+    func testMealDateUsesTheUsersCalendarDayAndSaveTime() throws {
+        var newYork = Calendar(identifier: .gregorian)
+        newYork.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+
+        // Saved at 8:30 PM Eastern on Dec 2, which is already Dec 3 in UTC.
+        let date = try XCTUnwrap(DateParser.mealLocalDate(
+            date: "2026-12-02T00:00:00.000Z",
+            createdAt: "2026-12-03T01:30:00.000Z",
+            calendar: newYork
+        ))
+        let parts = newYork.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        XCTAssertEqual([parts.year, parts.month, parts.day, parts.hour, parts.minute], [2026, 12, 2, 20, 30])
+        XCTAssertEqual(DateParser.calendarDayString(from: date, calendar: newYork), "2026-12-02")
+    }
+
+    func testMealDateKeepsRealInstantsAndFallsBackToCreatedAt() throws {
+        let instant = try XCTUnwrap(DateParser.parseMealDate("2026-06-03T12:00:00Z"))
+        XCTAssertEqual(DateParser.mealLocalDate(date: "2026-06-03T12:00:00Z", createdAt: nil), instant)
+        let created = try XCTUnwrap(DateParser.parseMealDate("2026-06-03T09:15:00Z"))
+        XCTAssertEqual(DateParser.mealLocalDate(date: nil, createdAt: "2026-06-03T09:15:00Z"), created)
+        XCTAssertNil(DateParser.mealLocalDate(date: nil, createdAt: nil))
+    }
+
     func testDateParserAcceptsFractionalAndStandardISO8601() {
         XCTAssertNotNil(DateParser.parseMealDate("2026-05-25T12:00:00.000Z"))
         XCTAssertNotNil(DateParser.parseMealDate("2026-05-25T12:00:00Z"))

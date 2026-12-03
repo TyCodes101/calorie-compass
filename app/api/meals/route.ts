@@ -8,6 +8,7 @@ import { DuplicateMealSaveError, saveConfirmedMeal } from '@/lib/meals';
 import { mapMealForNative } from '@/lib/native-meals';
 import { normalizeNutritionVerificationLabel, nutritionVerificationLabels } from '@/lib/nutrition/verification';
 import { prisma } from '@/lib/prisma';
+import { getRequestToday } from '@/lib/request-day';
 import { createPersistenceTraceId, getPersistenceErrorMessage, isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
 
 const nutritionValuesSchema = z.object({
@@ -122,8 +123,9 @@ export async function POST(request: Request) {
 
   try {
     payload = await parseJsonRequest(request, requestSchema, getPersistenceErrorMessage('meal'));
+    payload = { ...payload, date: payload.date ?? await getRequestToday() };
     if (!hasDatabaseConnectionString()) {
-      const dashboard = await getDashboardData(payload.date ?? new Date());
+      const dashboard = await getDashboardData(payload.date);
       return NextResponse.json({
         meal: {
           id: `local-${Date.now()}`,
@@ -138,7 +140,7 @@ export async function POST(request: Request) {
     }
 
     const meal = await saveConfirmedMeal(payload);
-    const dashboard = await getDashboardData(payload.date ?? new Date());
+    const dashboard = await getDashboardData(payload.date);
 
     return NextResponse.json({ meal: mapMealForNative(meal), dashboard });
   } catch (error) {

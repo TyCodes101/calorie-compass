@@ -450,13 +450,13 @@ struct MealDraft: Equatable {
     init(meal: MealResponse) {
         title = meal.rawText ?? ""
         mealType = MealTypeOption(rawValue: meal.normalizedMealType)?.rawValue ?? MealTypeOption.snack.rawValue
-        date = DateParser.parseMealDate(meal.date ?? meal.createdAt) ?? Date()
+        date = meal.localMealDate ?? Date()
         confidenceScore = min(max(meal.confidenceScore ?? 0.95, 0), 1)
         items = meal.items ?? []
     }
 
     var request: PostMealRequest {
-        PostMealRequest(meal_type: mealType, confidence_score: confidenceScore, raw_text: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : title.trimmingCharacters(in: .whitespacesAndNewlines), notes: nil, date: ISO8601DateFormatter().string(from: date), items: items)
+        PostMealRequest(meal_type: mealType, confidence_score: confidenceScore, raw_text: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : title.trimmingCharacters(in: .whitespacesAndNewlines), notes: nil, date: DateParser.calendarDayString(from: date), items: items)
     }
 
     var totalCalories: Double { items.reduce(0) { $0 + max($1.calories, 0) } }
@@ -505,9 +505,47 @@ struct DateParser {
         standard.formatOptions = [.withInternetDateTime]
         return standard.date(from: raw)
     }
+
+    /// The server stores a meal's `date` as the user's calendar day at midnight UTC, and `createdAt` as the instant
+    /// it was saved. Reading `date` as an instant puts US meals on the previous day at 7 or 8 PM, so rebuild the
+    /// moment in the user's own calendar: the day from `date`, the time of day from `createdAt`.
+    /// The user's calendar day as `yyyy-MM-dd`, which the server stores as that day. An ISO instant would be read
+    /// as the UTC day and move evening meals in the Americas to the next day.
+    static func calendarDayString(from date: Date, calendar: Calendar = .current) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 1970, parts.month ?? 1, parts.day ?? 1)
+    }
+
+    static func mealLocalDate(date rawDate: String?, createdAt rawCreatedAt: String?, calendar: Calendar = .current) -> Date? {
+        let createdAt = parseMealDate(rawCreatedAt)
+        guard let day = parseMealDate(rawDate) else { return createdAt }
+
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let dayParts = utc.dateComponents([.year, .month, .day, .hour, .minute, .second], from: day)
+        guard dayParts.hour == 0, dayParts.minute == 0, dayParts.second == 0 else {
+            // Not a calendar-day value (older data or fixtures): it is already the real moment.
+            return day
+        }
+
+        var local = DateComponents()
+        local.year = dayParts.year
+        local.month = dayParts.month
+        local.day = dayParts.day
+        if let createdAt {
+            let time = calendar.dateComponents([.hour, .minute, .second], from: createdAt)
+            local.hour = time.hour
+            local.minute = time.minute
+            local.second = time.second
+        } else {
+            local.hour = 12
+        }
+        return calendar.date(from: local)
+    }
 }
 
 extension MealResponse {
+    var localMealDate: Date? { DateParser.mealLocalDate(date: date, createdAt: createdAt) }
     var stableID: String { id ?? rawText ?? date ?? createdAt ?? "unsaved-meal" }
     var safeTotalCalories: Double { max(totalCalories ?? totalFromItems(\.calories), 0) }
     var safeTotalProtein: Double { max(totalProtein ?? totalFromItems(\.protein), 0) }
@@ -526,7 +564,7 @@ extension MealResponse {
     var normalizedMealType: String { (mealType ?? "snack").lowercased() }
     var displayMealType: String { MealTypeOption(rawValue: normalizedMealType)?.label ?? "Snack" }
     var displayDate: String {
-        guard let parsed = DateParser.parseMealDate(date ?? createdAt) else { return "Date unavailable" }
+        guard let parsed = localMealDate else { return "Date unavailable" }
         return DateFormatter.mealDisplay.string(from: parsed)
     }
 }

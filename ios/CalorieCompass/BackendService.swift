@@ -1384,6 +1384,8 @@ class BackendService {
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("ios", forHTTPHeaderField: "X-Calorie-Compass-Client")
+        // Lets the server file meals under the user's own calendar day instead of the UTC day.
+        request.setValue(TimeZone.current.identifier, forHTTPHeaderField: "X-Calorie-Compass-Timezone")
         if includeNativeSession {
             applyNativeSessionAuthorization(to: &request, token: nativeSessionTokenProvider())
         }
