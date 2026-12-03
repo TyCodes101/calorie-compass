@@ -28,6 +28,16 @@ type UsdaSearchResponse = {
   foods?: UsdaFood[];
 };
 
+type UsdaFoodDetails = {
+  foodPortions?: Array<{
+    amount?: number;
+    gramWeight?: number;
+    portionDescription?: string;
+    modifier?: string;
+    measureUnit?: { name?: string; abbreviation?: string };
+  }>;
+};
+
 const genericUsdaDataTypes = ['Foundation', 'SR Legacy', 'Survey (FNDDS)'];
 const allUsdaDataTypes = [...genericUsdaDataTypes, 'Branded'];
 
@@ -198,6 +208,49 @@ function getDirectServingWeightGrams(food: UsdaFood) {
   return null;
 }
 
+function portionToFoodMeasure(portion: NonNullable<UsdaFoodDetails['foodPortions']>[number], dishUnit: string) {
+  const unitName = portion.measureUnit?.name ?? portion.measureUnit?.abbreviation ?? '';
+  const described = portion.portionDescription?.trim() ?? '';
+  const describedHasAmount = naturalServingPattern.test(described);
+  const amount = Number.isFinite(Number(portion.amount)) && Number(portion.amount) > 0 ? Number(portion.amount) : 1;
+  const describedIsDishUnit = normalizeUnit(described) === dishUnit;
+  return {
+    disseminationText: describedHasAmount
+      ? described
+      : describedIsDishUnit
+        ? `${amount} ${described}`
+        : [amount, unitName, portion.modifier, described].filter(Boolean).join(' '),
+    modifier: portion.modifier,
+    measureUnitName: unitName || undefined,
+    gramWeight: Number(portion.gramWeight),
+  };
+}
+
+async function addUsdaDishPortions(
+  food: UsdaFood,
+  normalizedQuery: ReturnType<typeof normalizeFoodQuery>,
+) {
+  const dishUnit = inferDishServingUnit(food);
+  if (!dishUnit || !food.fdcId) return food;
+
+  // An explicit user unit wins. Fetch extra measures only when the search result
+  // omitted the dish's natural portion, which is common for FNDDS bowl entries.
+  const existingServings = listNaturalServings(food);
+  const explicitUnit = normalizeUnit(normalizedQuery.quantityUnit);
+  if (explicitUnit && existingServings.some((serving) => serving.unit === explicitUnit && serving.weightGrams)) return food;
+  if (existingServings.some((serving) => serving.unit === dishUnit && serving.weightGrams)) return food;
+
+  const apiKey = getUsdaApiKey();
+  if (!apiKey) return food;
+  const details = await fetchJson<UsdaFoodDetails>(
+    `https://api.nal.usda.gov/fdc/v1/food/${food.fdcId}?api_key=${apiKey}`,
+    undefined,
+    1500,
+  );
+  const detailMeasures = (details?.foodPortions ?? []).map((portion) => portionToFoodMeasure(portion, dishUnit));
+  return detailMeasures.length ? { ...food, foodMeasures: [...(food.foodMeasures ?? []), ...detailMeasures] } : food;
+}
+
 type PreferredUnits = ReadonlyArray<string | null | undefined>;
 
 function getServingWeightGrams(food: UsdaFood, preferredUnits: PreferredUnits = []) {
@@ -346,9 +399,9 @@ function scoreUsdaFood(food: UsdaFood, searchText: string, brandHint: string | n
   return score;
 }
 
-async function fetchJson<T>(url: string, init?: RequestInit) {
+async function fetchJson<T>(url: string, init?: RequestInit, timeoutMs = 3500) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3500);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(url, {
@@ -489,7 +542,8 @@ export const usdaProvider: NutritionLookupProvider = {
   },
   async searchCandidates({ mealType, normalizedQuery, trace }) {
     const foods = await searchUsdaCandidates(normalizedQuery);
-    return foods
+    const enrichedFoods = await Promise.all(foods.map((food) => addUsdaDishPortions(food, normalizedQuery)));
+    return enrichedFoods
       .map((food) => buildUsdaResponse(food, normalizedQuery, mealType, trace))
       .filter((response): response is ParsedMealResponse => Boolean(response));
   },
@@ -516,7 +570,8 @@ export const usdaProvider: NutritionLookupProvider = {
       return null;
     }
 
-    return buildUsdaResponse(bestMatch, normalizedQuery, mealType, trace);
+    const enrichedMatch = await addUsdaDishPortions(bestMatch, normalizedQuery);
+    return buildUsdaResponse(enrichedMatch, normalizedQuery, mealType, trace);
   },
   async lookupBarcode({ barcode, mealType, trace }) {
     const normalized = normalizeBarcode(barcode);

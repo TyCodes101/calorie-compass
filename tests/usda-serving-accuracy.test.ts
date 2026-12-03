@@ -114,6 +114,46 @@ describe('USDA natural serving selection', () => {
     expect(bowl?.calories).toBe(580);
   });
 
+  it('loads USDA food details when search omits the bowl portion', async () => {
+    vi.stubEnv('USDA_FDC_API_KEY', 'test-usda-key');
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ foods: [usdaFood({
+        fdcId: 2708563,
+        description: 'Burrito bowl, chicken, with beans and rice',
+        foodMeasures: [{ disseminationText: '1 cup', gramWeight: 120 }],
+        per100g: { calories: 145, protein: 13, carbs: 10.6, fat: 5.4 },
+      })] }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ foodPortions: [{
+        amount: 1,
+        gramWeight: 400,
+        portionDescription: 'bowl',
+      }] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await usdaProvider.lookup({
+      text: 'chicken burrito bowl with rice and beans',
+      mealType: 'lunch',
+      normalizedQuery: normalizeFoodQuery('chicken burrito bowl with rice and beans'),
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain('/food/2708563?');
+    expect(response?.items[0]).toMatchObject({ quantity: 1, unit: 'bowl', normalizedGrams: 400, calories: 580 });
+  });
+
+  it('does not load details when the requested cup portion is already available', async () => {
+    const fetchMock = stubUsda([{
+      ...burritoBowl,
+      foodMeasures: [{ disseminationText: '1 cup', gramWeight: 120 }],
+    }]);
+    await usdaProvider.lookup({
+      text: '1 cup chicken burrito bowl',
+      mealType: 'lunch',
+      normalizedQuery: normalizeFoodQuery('1 cup chicken burrito bowl'),
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('still honors an explicit cup request for the same dish', async () => {
     stubUsda([burritoBowl]);
     const response = await usdaProvider.lookup({
