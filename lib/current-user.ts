@@ -5,6 +5,7 @@ import { buildGuestUserEmail, getGuestPlaceholderName, guestSessionCookieName } 
 import { getUserForNativeSessionToken } from '@/lib/auth/native-session';
 import { prisma } from '@/lib/prisma';
 import { defaultProfileSettings } from '@/lib/profile-settings';
+import { limitRequest } from '@/lib/rate-limit/policy';
 
 export function hasDatabaseConnectionString() {
   return Boolean(process.env.DATABASE_URL);
@@ -82,6 +83,9 @@ async function getOrCreateGuestUserWithProfile() {
   }
 
   const email = buildGuestUserEmail(sessionId);
+  const existingUser = await prisma.user.findUnique({ where: { email }, include: { profile: true } });
+  if (existingUser) return ensureProfileForUser(existingUser);
+  if (!await canCreateCookieGuest(sessionId)) return null;
   const user = await upsertWithConflictRetry(() => prisma.user.upsert({
     where: { email },
     update: {},
@@ -124,6 +128,9 @@ async function getOrCreateGuestUserId() {
   }
 
   const email = buildGuestUserEmail(sessionId);
+  const existingUser = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  if (existingUser) return existingUser;
+  if (!await canCreateCookieGuest(sessionId)) return null;
   return upsertWithConflictRetry(() => prisma.user.upsert({
     where: { email },
     update: {},
@@ -134,6 +141,11 @@ async function getOrCreateGuestUserId() {
     },
     select: { id: true },
   }));
+}
+
+async function canCreateCookieGuest(sessionId: string) {
+  if (!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(sessionId)) return false;
+  return !(await limitRequest(await headers(), 'guest'));
 }
 
 export async function getCurrentUserWithProfile() {

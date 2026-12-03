@@ -18,6 +18,9 @@ function resolvePrismaCommand(cwd = process.cwd()) {
 }
 
 export function getPrismaMigrationPlan(env = process.env, cwd = process.cwd()) {
+  if (env.VERCEL_ENV === 'preview') {
+    return { shouldRun: false, reason: 'Preview builds must not migrate the shared database.', command: null, args: [] };
+  }
   if (truthy(env.SKIP_PRISMA_MIGRATE_DEPLOY)) {
     return {
       shouldRun: false,

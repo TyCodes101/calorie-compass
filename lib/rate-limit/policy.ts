@@ -1,0 +1,57 @@
+import { checkLimit, day, fixedWindow, hour, memoryStore, minute, type CounterStore } from './core';
+import { globalAiLimit, limits } from './config';
+import { clientIp, rateIdentity } from './identity';
+
+export const AI_BUSY = 'AI logging is busy right now. You can still search, scan, or enter a food manually.';
+export type Policy = 'ai' | 'lookup' | 'write' | 'guest' | 'diagnostics';
+const burst = memoryStore();
+const previews = memoryStore();
+const development = memoryStore();
+
+export function limitedResponse(retryAfterSeconds: number, error = 'Too many requests. Try again in a moment.') {
+  return Response.json({ error, retryAfterSeconds }, {
+    status: 429,
+    headers: { 'Retry-After': String(retryAfterSeconds), 'Cache-Control': 'no-store' },
+  });
+}
+
+export async function limitRequest(
+  headers: Headers,
+  policy: Policy,
+  userId?: string | null,
+  options: { store?: CounterStore; now?: number; aiBudget?: number; budgetCost?: number } = {},
+): Promise<Response | null> {
+  const now = options.now ?? Date.now();
+  const ip = rateIdentity(clientIp(headers));
+  const user = userId ? rateIdentity(userId) : ip;
+  const rules: Array<[string, number, number, boolean?]> = {
+    ai: [
+      ['ai:ip:' + ip, minute, limits.aiIpMinute],
+      ['ai:user:' + user, minute, limits.aiUserMinute],
+      ['ai:user:' + user, day, limits.aiUserDay],
+      ['ai:ip:' + ip, day, limits.aiIpDay],
+      ['ai:global', day, options.aiBudget ?? globalAiLimit(), true],
+    ],
+    guest: [['guest:' + ip, hour, limits.guestHour], ['guest:' + ip, day, limits.guestDay]],
+    lookup: [['lookup:ip:' + ip, minute, limits.lookupIpMinute], ['lookup:user:' + user, minute, limits.lookupUserMinute]],
+    write: [['write:ip:' + ip, minute, limits.writeIpMinute], ['write:user:' + user, minute, limits.writeUserMinute]],
+    diagnostics: [['diagnostics:ip:' + ip, minute, limits.diagnosticsIpMinute]],
+  }[policy] as Array<[string, number, number, boolean?]>;
+  const store = options.store ?? (process.env.VERCEL_ENV === 'preview' ? previews
+    : process.env.NODE_ENV === 'test' || (!process.env.DATABASE_URL && process.env.NODE_ENV !== 'production') ? development
+    : (await import('./store')).sharedCounterStore());
+  const burstWindow = fixedWindow('burst:' + policy + ':' + ip, minute, policy === 'guest' ? limits.guestHour : 2 * limits.lookupIpMinute, now);
+  if (!options.store && !(await burst.consume(burstWindow))) {
+    return limitedResponse(Math.ceil((burstWindow.start + minute - now) / 1000), policy === 'ai' ? AI_BUSY : undefined);
+  }
+  async function decide([key, duration, count, failClosed]: typeof rules[number]) {
+    const window = fixedWindow(key, duration, count, now, failClosed ? options.budgetCost : 1);
+    const decision = await checkLimit(store, window, now, Boolean(failClosed));
+    if (decision.unavailable) console.warn(JSON.stringify({ event: 'rate_limit.store_unavailable', policy, failClosed: Boolean(failClosed) }));
+    return decision;
+  }
+  const [ordinary, budget] = policy === 'ai' ? [rules.slice(0, -1), rules.at(-1)] : [rules, undefined];
+  const blocked = (await Promise.all(ordinary.map(decide))).find((decision) => !decision.allowed)
+    ?? (budget ? await decide(budget) : null);
+  return blocked && !blocked.allowed ? limitedResponse(blocked.retryAfterSeconds, policy === 'ai' ? AI_BUSY : undefined) : null;
+}

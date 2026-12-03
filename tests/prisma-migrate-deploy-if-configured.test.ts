@@ -6,6 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { getPrismaMigrationPlan } from '../scripts/prisma-migrate-deploy-if-configured.mjs';
 
 describe('Prisma migration deploy build guard', () => {
+  it('prevents a Vercel preview build from migrating a configured shared database', () => {
+    const plan = getPrismaMigrationPlan({ VERCEL_ENV: 'preview', DATABASE_URL: 'postgresql://example.invalid/macromesh' });
+    expect(plan.shouldRun).toBe(false);
+  });
   it('skips safely when DATABASE_URL is not configured', () => {
     const plan = getPrismaMigrationPlan({}, process.cwd());
 
