@@ -3,11 +3,17 @@ import { NextResponse } from 'next/server';
 import { getCustomFoods } from '@/lib/custom-foods';
 import { searchFoodIntelligence } from '@/lib/food-intelligence/engine';
 import { createFoodSearchDiagnostics } from '@/lib/food-search';
-import { logWriteFailure } from '@/lib/persistence';
 import { getReusableMealLibrary } from '@/lib/reusable-meals';
+import { guardRoute } from '@/lib/rate-limit/route';
+import { limits } from '@/lib/rate-limit/config';
+import { startTiming } from '@/lib/observability/timing';
+import { apiFailure } from '@/lib/observability/log';
 
 export async function GET(request: Request) {
   const query = new URL(request.url).searchParams.get('q')?.trim() ?? '';
+  if (query.length > limits.mealText) return NextResponse.json({ error: 'Keep the search under 1,000 characters.' }, { status: 413 });
+  const limited = await guardRoute(request, 'lookup');
+  if (limited) return limited;
 
   if (query.length < 2) {
     return NextResponse.json({
@@ -25,13 +31,15 @@ export async function GET(request: Request) {
     });
   }
 
+  const timing = startTiming('/api/food-search');
   try {
+    const aiLimited = await guardRoute(request, 'ai', 2);
     const debugEnabled = process.env.NODE_ENV !== 'production' && process.env.FOOD_SEARCH_DEBUG === '1';
     const diagnostics = debugEnabled ? createFoodSearchDiagnostics(query) : undefined;
-    const [customFoods, reusableMeals] = await Promise.all([
+    const [customFoods, reusableMeals] = await timing.data(() => Promise.all([
       getCustomFoods(),
       getReusableMealLibrary(),
-    ]);
+    ]));
 
     const response = await searchFoodIntelligence({
       query,
@@ -39,22 +47,13 @@ export async function GET(request: Request) {
       customFoods,
       favoriteMeals: reusableMeals.favoriteMeals,
       recentMeals: reusableMeals.recentMeals,
-    }, diagnostics ? { search: { diagnostics } } : undefined);
+    }, aiLimited || diagnostics ? {
+      search: { diagnostics, ...(aiLimited ? { ai: { resolveQuery: () => null, rankCandidates: () => null } } : {}) },
+    } : undefined);
     return NextResponse.json(diagnostics ? { ...response, pipeline_debug: diagnostics } : response);
-  } catch (error) {
-    logWriteFailure('food-search.route.get', error);
-    return NextResponse.json({
-      query,
-      normalizedQuery: query,
-      results: [],
-      clarificationQuestion: null,
-      usedResolver: false,
-      usedRanking: false,
-      cache: {
-        resolverHit: false,
-        rankingHit: false,
-        selectedResultHit: false,
-      },
-    });
+  } catch {
+    return apiFailure('/api/food-search');
+  } finally {
+    timing.finish();
   }
 }

@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server';
+import { guardRoute } from '@/lib/rate-limit/route';
 
 import { resetDemoData } from '@/lib/account-data';
 import { logWriteFailure } from '@/lib/persistence';
 
-export async function POST() {
+export async function POST(request: Request) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
   try {
     const result = await resetDemoData();
     return NextResponse.json({ ok: true, result });

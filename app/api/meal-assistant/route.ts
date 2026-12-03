@@ -7,31 +7,22 @@ import { getCurrentUserWithProfile } from '@/lib/current-user';
 import {
   createFoodPipelineTrace,
   finishFoodPipelineTrace,
-  logFoodPipelineTrace,
   sanitizedFoodPipelineTrace,
 } from '@/lib/ai/foodPipelineTrace';
 import { getFoodPipelineEnvironmentStatus } from '@/lib/ai/runtimeConfig';
 import { getReusableMealLibrary } from '@/lib/reusable-meals';
-
-function sanitizedErrorSummary(error: unknown) {
-  if (error instanceof Error) {
-    return { name: error.name };
-  }
-
-  return { name: typeof error };
-}
+import { aiLogIdentity, guardRoute } from '@/lib/rate-limit/route';
+import { limits } from '@/lib/rate-limit/config';
+import { apiFailure, log } from '@/lib/observability/log';
 
 export async function POST(request: Request) {
-  const headerRequestId = request.headers.get('x-request-id')?.trim();
-  const requestId = headerRequestId && /^[a-zA-Z0-9._:-]{1,128}$/.test(headerRequestId) ? headerRequestId : undefined;
-  const trace = createFoodPipelineTrace({ requestId });
+  const trace = createFoodPipelineTrace();
   const makeResponse = (body: unknown, status = 200) => {
     finishFoodPipelineTrace(trace, {
       usedAiEstimate: trace.usedAiEstimate,
       usedMock: trace.usedMock,
       clarificationRequired: trace.clarificationRequired,
     });
-    logFoodPipelineTrace(trace);
     const response = NextResponse.json(body, { status });
     response.headers.set('x-macromesh-request-id', trace.requestId);
     return response;
@@ -42,7 +33,13 @@ export async function POST(request: Request) {
       request,
       mealAssistantRequestSchema,
       'That meal update request was incomplete. Please try again.',
+      limits.assistantBody,
     );
+    if (message.length > limits.mealText) {
+      return makeResponse({ error: 'Keep each food description under 1,000 characters.' }, 413);
+    }
+    const limited = await guardRoute(request, 'ai', 4);
+    if (limited) return limited;
     const [user, reusableMeals] = await Promise.all([
       getCurrentUserWithProfile(),
       getReusableMealLibrary(),
@@ -88,13 +85,18 @@ export async function POST(request: Request) {
         todayMealCount: context?.todayMealCount ?? null,
       },
       userPreferences: context?.nutritionPreferences ?? user?.profile?.aiPreferenceNotes ?? null,
-      conversationHistory: conversationHistory ?? [],
+      conversationHistory: (conversationHistory ?? []).slice(-limits.historyMessages)
+        .map((entry) => ({ ...entry, text: entry.text.slice(0, limits.mealText) })),
     }, { trace });
 
     finishFoodPipelineTrace(trace, {
       clarificationRequired: Boolean(response.next_state.pendingClarification),
       usedAiEstimate: response.meal.items.some((item) => item.source_type === 'AI_ESTIMATE' || item.used_ai_fallback),
     });
+    if (trace.openaiIntent.attempted) {
+      log.info('openai.intent', { route: '/api/meal-assistant', userHash: aiLogIdentity(user?.id),
+        elapsedMs: trace.openaiIntent.durationMs, outcome: trace.openaiIntent.succeeded ? 'success' : 'failed' });
+    }
     const environment = getFoodPipelineEnvironmentStatus();
     const responseBody = environment.foodPipelineDebug && environment.nodeEnv !== 'production'
       ? { ...response, pipeline_debug: sanitizedFoodPipelineTrace(trace) }
@@ -107,12 +109,6 @@ export async function POST(request: Request) {
     }
 
     trace.failureReasons.push('route_error');
-    console.error('meal-assistant error', sanitizedErrorSummary(error));
-    return makeResponse(
-      {
-        error: 'We could not update that meal right now. Please try again.',
-      },
-      500,
-    );
+    return apiFailure('/api/meal-assistant', trace.requestId);
   }
 }

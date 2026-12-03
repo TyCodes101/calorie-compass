@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { guardRoute } from '@/lib/rate-limit/route';
 import { z } from 'zod';
 
 import { createCustomFood, getCustomFoods } from '@/lib/custom-foods';
@@ -31,6 +32,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
   try {
     const payload = customFoodSchema.parse(await request.json());
     const customFood = await createCustomFood(payload);

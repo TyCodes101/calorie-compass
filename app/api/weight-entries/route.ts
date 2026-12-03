@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { guardRoute } from '@/lib/rate-limit/route';
 import { z } from 'zod';
 
 import { getCurrentUserWithProfile, hasDatabaseConnectionString } from '@/lib/current-user';
@@ -45,6 +46,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
   try {
     const user = await getCurrentUserWithProfile();
     if (!user) {

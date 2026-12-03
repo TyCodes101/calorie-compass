@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { boundedJson, BoundedBodyError } from '@/lib/rate-limit/body';
 
 export class ApiRequestParseError extends Error {
   constructor(
@@ -15,12 +16,14 @@ export async function parseJsonRequest<T>(
   request: Request,
   schema: z.ZodType<T>,
   message: string,
+  maxBytes?: number,
 ): Promise<T> {
   let body: unknown;
 
   try {
-    body = await request.json();
+    body = maxBytes === undefined ? await request.json() : await boundedJson(request, maxBytes);
   } catch (error) {
+    if (error instanceof BoundedBodyError) throw new ApiRequestParseError(error.status, error.message);
     throw new ApiRequestParseError(400, message, error);
   }
 

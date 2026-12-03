@@ -11,6 +11,7 @@ import { resolveNutritionEstimate, type NutritionLabelInput } from '@/lib/nutrit
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/openaiConfig';
 import { isMockMealParserAllowed } from '@/lib/ai/runtimeConfig';
+import { measuredCompletion } from '@/lib/observability/openai';
 
 type ConversationContext = {
   mode?: 'new' | 'clarification' | 'correction';
@@ -18,6 +19,8 @@ type ConversationContext = {
   correctionText?: string | null;
   currentItems?: ParsedFoodItem[];
 };
+
+const structuredOnly = { search: { ai: { resolveQuery: () => null, rankCandidates: () => null } } };
 
 function buildEffectiveMealText(text: string, conversation?: ConversationContext) {
   if (conversation?.mode === 'correction' && conversation.previousMealText && conversation.correctionText) {
@@ -59,6 +62,8 @@ export async function parseMealText(
     barcode?: string | null;
     nutritionLabel?: NutritionLabelInput | null;
     userPreferences?: string | null;
+    userHash?: string | null;
+    allowAI?: boolean;
     conversation?: ConversationContext;
   }
 ): Promise<ParsedMealResponse> {
@@ -74,6 +79,7 @@ export async function parseMealText(
       mealType: inferredMealType,
       barcode: options?.barcode,
       nutritionLabel: options?.nutritionLabel,
+      foodIntelligenceDependencies: options?.allowAI === false ? structuredOnly : undefined,
     });
 
     if (resolvedEstimate) {
@@ -87,6 +93,7 @@ export async function parseMealText(
       mealType: inferredMealType,
       barcode: options?.barcode,
       nutritionLabel: options?.nutritionLabel,
+      foodIntelligenceDependencies: options?.allowAI === false ? structuredOnly : undefined,
     });
 
     if (resolvedEstimate) {
@@ -94,7 +101,7 @@ export async function parseMealText(
     }
   }
 
-  if (!getServerOpenAIApiKey()) {
+  if (options?.allowAI === false || !getServerOpenAIApiKey()) {
     return buildExplicitMockOrUnavailable(
       effectiveText,
       mealType,
@@ -102,10 +109,12 @@ export async function parseMealText(
     );
   }
 
-  const client = new OpenAI({ apiKey: getServerOpenAIApiKey() as string, timeout: 10_000, maxRetries: 1 });
+  const client = new OpenAI({ apiKey: getServerOpenAIApiKey() as string, timeout: 10_000, maxRetries: 0 });
+  const model = getOpenAIMealModel().name;
 
-  const completion = await client.chat.completions.create({
-    model: getOpenAIMealModel().name,
+  const completion = await measuredCompletion('/api/ai/parse-meal', model, options?.userHash ?? null, () => client.chat.completions.create({
+    model,
+    max_completion_tokens: 1_200,
     temperature: 0.15,
     response_format: { type: 'json_object' },
     messages: [
@@ -148,7 +157,7 @@ export async function parseMealText(
         }),
       },
     ],
-  });
+  }));
 
   const content = completion.choices[0]?.message?.content;
   if (!content) {

@@ -4,6 +4,10 @@ import { z } from 'zod';
 import { parseMealText } from '@/lib/ai/openai';
 import { parsedFoodItemSchema } from '@/lib/ai/types';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
+import { bodyErrorResponse, boundedJson, capFoodMatchText } from '@/lib/rate-limit/body';
+import { aiLogIdentity, guardRoute } from '@/lib/rate-limit/route';
+import { limits } from '@/lib/rate-limit/config';
+import { apiFailure } from '@/lib/observability/log';
 
 const requestSchema = z.object({
   text: z.string().min(3),
@@ -35,25 +39,25 @@ const requestSchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    const body = await boundedJson(request, limits.assistantBody);
+    capFoodMatchText(body);
     const { text, mealType, barcode, nutritionLabel, conversation } = requestSchema.parse(body);
+    const limited = await guardRoute(request, 'ai', 5);
+    if (limited && !barcode && !nutritionLabel) return limited;
     const user = await getCurrentUserWithProfile();
     const parsed = await parseMealText(text, mealType, {
       barcode,
       nutritionLabel,
       userPreferences: user?.profile?.aiPreferenceNotes ?? null,
+      userHash: aiLogIdentity(user?.id),
+      allowAI: !limited,
       conversation,
     });
     return NextResponse.json(parsed);
   } catch (error) {
-    console.error('[parse-meal] request_failed', {
-      errorName: error instanceof Error ? error.name : 'UnknownError',
-    });
-    return NextResponse.json(
-      {
-        error: 'We could not estimate that meal right now. Please try again.',
-      },
-      { status: 500 }
-    );
+    const invalid = bodyErrorResponse(error);
+    if (invalid) return invalid;
+    if (error instanceof z.ZodError) return NextResponse.json({ error: 'That meal request was incomplete.' }, { status: 400 });
+    return apiFailure('/api/ai/parse-meal');
   }
 }
