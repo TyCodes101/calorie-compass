@@ -355,24 +355,26 @@ describe('nutrition accuracy benchmark', () => {
       });
     }
 
-    const outputDir = join(process.cwd(), 'docs', 'benchmarks');
-    mkdirSync(outputDir, { recursive: true });
-    writeFileSync(join(outputDir, 'nutrition-accuracy-baseline.json'), `${JSON.stringify({
-      generatedAt: new Date().toISOString(),
-      total: results.length,
-      passed: results.filter((result) => result.passed).length,
-      failed: results.filter((result) => !result.passed).length,
-      accuracyPercentage: Math.round((results.filter((result) => result.passed).length / results.length) * 10000) / 100,
-      golden: {
-        total: golden.total,
-        passed: golden.passed,
-        failed: golden.failed,
-        passRate: golden.passRate,
-      },
-      summary: summarize(results),
-      results,
-    }, null, 2)}\n`);
-    writeFileSync(join(outputDir, 'nutrition-accuracy-baseline.md'), renderMarkdown(results));
+    const outputDir = process.env.NUTRITION_LEGACY_REPORT_DIR;
+    if (outputDir) {
+      mkdirSync(outputDir, { recursive: true });
+      writeFileSync(join(outputDir, 'nutrition-accuracy-baseline.json'), `${JSON.stringify({
+        generatedAt: new Date().toISOString(),
+        total: results.length,
+        passed: results.filter((result) => result.passed).length,
+        failed: results.filter((result) => !result.passed).length,
+        accuracyPercentage: Math.round((results.filter((result) => result.passed).length / results.length) * 10000) / 100,
+        golden: {
+          total: golden.total,
+          passed: golden.passed,
+          failed: golden.failed,
+          passRate: golden.passRate,
+        },
+        summary: summarize(results),
+        results,
+      }, null, 2)}\n`);
+      writeFileSync(join(outputDir, 'nutrition-accuracy-baseline.md'), renderMarkdown(results));
+    }
 
     expect(results).toHaveLength(1000);
     expect(results.filter((result) => !result.passed)).toEqual([]);

@@ -5,6 +5,7 @@ export type ServingScaleRequest = {
   requestedUnit: string | null;
   providerServingQuantity: number;
   providerServingUnit: string | null;
+  // Weight of the entire provider serving, including every unit in it.
   providerServingWeightGrams?: number | null;
 };
 
@@ -114,7 +115,7 @@ export function computeServingScaleFactor(request: ServingScaleRequest): Serving
       && isCountableServingUnit(providerServingUnit)
       && Number.isFinite(servingWeightGrams)
       && servingWeightGrams > 0
-      ? requestedWeightGrams / (providerServingQuantity * servingWeightGrams)
+      ? requestedWeightGrams / servingWeightGrams
       : null;
     const weightConversion = countableWeightConversion ?? (requestedUnit === 'oz' && providerServingUnit === 'g'
       ? (requestedQuantity * 28.3495) / providerServingQuantity

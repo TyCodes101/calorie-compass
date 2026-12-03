@@ -1,0 +1,17 @@
+{
+  "version": "1.0.0",
+  "cases": [
+    {"id":"mass-sticks","category":"mass-conversion","source":"synthetic-commercial","severity":"critical","query":"60 g mozzarella sticks","name":"Mozzarella sticks","basis":[2,"piece",60],"reference":[180,9,14,10],"expected":{"portion":[60,"g"],"factor":1,"nutrition":[180,9,14,10]}},
+    {"id":"mass-crispbread","category":"mass-conversion","source":"synthetic-commercial","severity":"critical","query":"45 g rye crispbread","name":"Rye crispbread","basis":[3,"slice",30],"reference":[105,3,21,1],"expected":{"portion":[45,"g"],"factor":1.5,"nutrition":[157.5,4.5,31.5,1.5]}},
+    {"id":"metric-lentils","category":"mass-conversion","source":"synthetic-structured","severity":"critical","query":"150 g cooked lentils","name":"Cooked lentils","basis":[100,"g",100],"reference":[116,9,20,0.4],"expected":{"portion":[150,"g"],"factor":1.5,"nutrition":[174,13.5,30,0.6]}},
+    {"id":"count-skyr","category":"count","source":"synthetic-commercial","severity":"major","query":"2 vanilla skyr tubs","name":"Vanilla skyr tubs","basis":[150,"g",150],"reference":[120,17,10,1],"expected":{"portion":[2,"serving"],"factor":2,"nutrition":[240,34,20,2]}},
+    {"id":"count-onigiri","category":"count","source":"synthetic-structured","severity":"major","query":"3 salmon onigiri","name":"Salmon onigiri","basis":[1,"piece",95],"reference":[185,6,35,2],"expected":{"portion":[3,"piece"],"factor":3,"nutrition":[555,18,105,6]}},
+    {"id":"volume-polenta","category":"household","source":"synthetic-structured","severity":"major","query":"1.5 cups cooked polenta","name":"Cooked polenta","basis":[1,"cup",240],"reference":[160,4,34,1],"expected":{"portion":[1.5,"cup"],"factor":1.5,"nutrition":[240,6,51,1.5]}},
+    {"id":"volume-tahini","category":"household","source":"synthetic-commercial","severity":"major","query":"2 tbsp tahini","name":"Tahini","basis":[1,"tbsp",15],"reference":[90,3,3,8],"expected":{"portion":[2,"tbsp"],"factor":2,"nutrition":[180,6,6,16]}},
+    {"id":"volume-juice","category":"unsupported-conversion","source":"synthetic-structured","severity":"critical","query":"200 ml guava juice","name":"Guava juice","basis":[100,"g",100],"reference":[55,0,14,0],"expected":null},
+    {"id":"weight-dumpling","category":"unsupported-conversion","source":"synthetic-commercial","severity":"critical","query":"60 g vegetable dumpling","name":"Vegetable dumpling","basis":[1,"piece",null],"reference":[55,2,9,1],"expected":null},
+    {"id":"preparation-tofu","category":"identity","source":"synthetic-structured","severity":"critical","query":"100 g fried tofu","name":"Fried tofu","distractor":"Raw tofu","basis":[100,"g",100],"reference":[250,18,8,17],"expected":{"portion":[100,"g"],"factor":1,"nutrition":[250,18,8,17]}},
+    {"id":"preparation-plantain","category":"identity","source":"synthetic-structured","severity":"critical","query":"200 g raw plantain","name":"Raw plantain","distractor":"Fried plantain","basis":[100,"g",100],"reference":[120,1,32,0],"expected":{"portion":[200,"g"],"factor":2,"nutrition":[240,2,64,0]}},
+    {"id":"weight-samosa","category":"mass-conversion","source":"synthetic-commercial","severity":"critical","query":"2 oz vegetable samosa","name":"Vegetable samosa","basis":[2,"piece",113.398],"reference":[300,8,36,14],"expected":{"portion":[2,"oz"],"factor":0.5,"nutrition":[150,4,18,7]}}
+  ]
+}
