@@ -260,6 +260,7 @@ struct SessionBannerView: View {
                         .foregroundColor(MacroMeshTheme.muted)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Dismiss session notice")
                 .accessibilityLabel("Dismiss session status")
             }
         }

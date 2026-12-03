@@ -38,15 +38,19 @@ final class AppStoreScreenshotUITests: XCTestCase {
     }
 
     func testCaptureAppStoreScreenshots() throws {
-        try logFood(query: "banana", result: "Banana")
-        try logFood(query: "starbucks latte", result: "Starbucks Caffe Latte Grande")
-        try logFood(query: "greek yogurt", result: "Oikos Triple Zero Greek Yogurt", screenshotBeforeSelecting: "02-food-search")
-        try logFood(query: "chipotle chicken", result: "Chipotle chicken")
-        try logFood(query: "big mac", result: "McDonald's Big Mac", screenshotOfReview: "03-review-meal")
+        try logFood(query: "banana", result: "Banana", mealType: "Breakfast")
+        try logFood(query: "starbucks latte", result: "Starbucks Caffe Latte Grande", mealType: "Breakfast")
+        try logFood(query: "chipotle chicken", result: "Chipotle chicken", mealType: "Lunch")
+        try logFood(query: "greek yogurt", result: "Oikos Triple Zero Greek Yogurt", mealType: "Snack", screenshotBeforeSelecting: "02-food-search")
+        try logFood(query: "big mac", result: "McDonald's Big Mac", mealType: "Dinner", screenshotOfReview: "03-review-meal")
 
         // Relaunch so every tab loads fresh totals from the backend.
         launchApp()
         app.tabBars.buttons["Today"].tap()
+        let dismissNotice = app.buttons["Dismiss session notice"].firstMatch
+        if dismissNotice.waitForExistence(timeout: 3) {
+            dismissNotice.tap()
+        }
         sleep(4)
         capture("01-today")
 
@@ -72,6 +76,7 @@ final class AppStoreScreenshotUITests: XCTestCase {
     private func logFood(
         query: String,
         result: String,
+        mealType: String,
         screenshotBeforeSelecting: String? = nil,
         screenshotOfReview: String? = nil
     ) throws {
@@ -104,6 +109,10 @@ final class AppStoreScreenshotUITests: XCTestCase {
         resultText.tap()
 
         XCTAssertTrue(app.staticTexts["Review meal"].waitForExistence(timeout: 8))
+        let mealTypeChip = app.buttons[mealType].firstMatch
+        if mealTypeChip.waitForExistence(timeout: 2) {
+            mealTypeChip.tap()
+        }
         if let screenshotOfReview {
             sleep(1)
             capture(screenshotOfReview)
