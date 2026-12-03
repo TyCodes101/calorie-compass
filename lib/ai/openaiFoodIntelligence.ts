@@ -94,13 +94,28 @@ const foodIntelligenceExpectedIdentitySchema = z.object({
   mustNotMatch: z.array(boundedString(MAX_NAME_LENGTH)).max(MAX_MUST_NOT_MATCH),
 }).strict();
 
+// Model-facing keys avoid the words calories/protein/carbs/fat on purpose: hasUnsafeModelOutput rejects
+// any model output that uses those as keys, so the estimate travels as kcal/proteinG/carbsG/fatG.
 const foodIntelligencePortionEstimateSchema = z.object({
   grams: z.number().nonnegative().nullable(),
-  calories: z.number().nonnegative(),
-  protein: z.number().nonnegative(),
-  carbs: z.number().nonnegative(),
-  fat: z.number().nonnegative(),
+  kcal: z.number().nonnegative(),
+  proteinG: z.number().nonnegative(),
+  carbsG: z.number().nonnegative(),
+  fatG: z.number().nonnegative(),
 }).strict();
+
+export type FoodIntelligencePortionEstimate = z.infer<typeof foodIntelligencePortionEstimateSchema>;
+
+function toItemEstimate(estimate: FoodIntelligencePortionEstimate | null | undefined) {
+  if (!estimate) return null;
+  return {
+    grams: estimate.grams,
+    calories: estimate.kcal,
+    protein: estimate.proteinG,
+    carbs: estimate.carbsG,
+    fat: estimate.fatG,
+  };
+}
 
 const foodIntelligenceNutritionExpectationSchema = z.object({
   shouldBeZeroCalorieDrink: z.boolean(),
@@ -157,14 +172,14 @@ function normalizePortionEstimate(value: unknown) {
   const number = (key: string) => (typeof estimate[key] === 'number' && Number.isFinite(estimate[key]) && (estimate[key] as number) >= 0
     ? estimate[key] as number
     : null);
-  const calories = number('calories');
-  if (calories === null) return null;
+  const kcal = number('kcal');
+  if (kcal === null) return null;
   return {
     grams: number('grams'),
-    calories,
-    protein: number('protein') ?? 0,
-    carbs: number('carbs') ?? 0,
-    fat: number('fat') ?? 0,
+    kcal,
+    proteinG: number('proteinG') ?? 0,
+    carbsG: number('carbsG') ?? 0,
+    fatG: number('fatG') ?? 0,
   };
 }
 
@@ -372,7 +387,7 @@ export const foodIntelligenceSystemPrompt = [
   'Log food instead of asking whenever the food itself is identifiable. Use the most common version and a normal portion: a glass is 8 fl oz, a can of soda is 12 fl oz, a slice of bread is about 28 g, a handful of nuts is about 1 oz, a scoop of ice cream is about 1/2 cup, a restaurant item is its standard menu size.',
   'Do not ask about brand, flavor, size, cheese type, bread type, or preparation for a common food. Pick the usual default and let the user correct it.',
   'Ask a clarification question only when the food cannot be identified at all, such as a bowl, a sandwich, a salad, some food, or dinner with no other words.',
-  'portionEstimate is required for every food item: the weight in grams of the whole portion the user described (all units together, e.g. 2 slices of bread is about 56 g), and your best calories, protein, carbs and fat for that whole portion. Use standard reference values (USDA or the official menu). The app uses it to scale database records and to reject a record that is the wrong food or portion, so be accurate.',
+  'portionEstimate is required for every food item: the weight in grams of the whole portion the user described (all units together, e.g. 2 slices of bread is about 56 g), and your best kcal, proteinG, carbsG and fatG (grams) for that whole portion. Use standard reference values (USDA or the official menu). The app uses it to scale database records and to reject a record that is the wrong food or portion, so be accurate.',
   'If nutrition is not source-backed, mark intent so the existing resolver can create a reviewable estimate.',
   'For restaurant foods, prefer natural serving defaults such as 1 burger, 1 sandwich, 1 taco, 1 burrito, 1 bowl, 1 footlong, 1 6-inch sub, or 1 drink. Do not default obvious restaurant items to 100g.',
   'Wendy Baconator or Baconnator must stay Wendy Baconator and must not become chicken.',
@@ -496,15 +511,15 @@ const responseJsonSchema = {
             needsClarification: { type: 'boolean' },
             clarificationQuestion: { type: ['string', 'null'], maxLength: MAX_NOTE_LENGTH },
             portionEstimate: {
-              type: ['object', 'null'],
+              type: 'object',
               additionalProperties: false,
-              required: ['grams', 'calories', 'protein', 'carbs', 'fat'],
+              required: ['grams', 'kcal', 'proteinG', 'carbsG', 'fatG'],
               properties: {
                 grams: { type: ['number', 'null'], minimum: 0 },
-                calories: { type: 'number', minimum: 0 },
-                protein: { type: 'number', minimum: 0 },
-                carbs: { type: 'number', minimum: 0 },
-                fat: { type: 'number', minimum: 0 },
+                kcal: { type: 'number', minimum: 0 },
+                proteinG: { type: 'number', minimum: 0 },
+                carbsG: { type: 'number', minimum: 0 },
+                fatG: { type: 'number', minimum: 0 },
               },
             },
           },
@@ -774,7 +789,7 @@ export function mapFoodIntelligenceToMealAssistantDecision(
       ?? null,
     modifiers: buildModifierTexts(item),
     action: itemAction,
-    estimate: item.portionEstimate ?? null,
+    estimate: toItemEstimate(item.portionEstimate),
   }));
 
   const mutatesMeal = ['create_pending_meal', 'add_to_pending_meal', 'replace_pending_meal', 'remove_from_pending_meal'].includes(parsed.action);

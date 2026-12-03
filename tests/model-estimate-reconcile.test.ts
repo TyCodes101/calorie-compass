@@ -136,7 +136,7 @@ describe('parser clarification policy', () => {
       ...base,
       action: 'ask_clarification',
       ambiguity: { isAmbiguous: true, reason: 'flavor', clarificationQuestion: 'Which flavor?' },
-      items: [{ ...clifBar, portionEstimate: { grams: 68, calories: 250, protein: 10, carbs: 44, fat: 5 } }],
+      items: [{ ...clifBar, portionEstimate: { grams: 68, kcal: 250, proteinG: 10, carbsG: 44, fatG: 5 } }],
     } as never, 'clif bar');
 
     expect(decision.should_ask_clarification).toBe(false);

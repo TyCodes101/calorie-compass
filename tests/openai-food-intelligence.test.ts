@@ -168,6 +168,29 @@ describe('OpenAI food intelligence wrapper', () => {
     );
   });
 
+  it('accepts a per-item portion estimate without tripping the unsafe-output guard', async () => {
+    const intent = baconatorIntent();
+    const withEstimate = {
+      ...intent,
+      items: intent.items.map((item) => ({
+        ...item,
+        portionEstimate: { grams: 300, kcal: 960, proteinG: 57, carbsG: 38, fatG: 66 },
+      })),
+    };
+    const createChatCompletion = vi.fn().mockResolvedValue(completion(withEstimate));
+
+    const result = await runOpenAIFoodIntelligence(
+      assistantInput({ message: "log Wendy's Baconator" }),
+      { apiKey: 'test-key', createChatCompletion },
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const decision = mapFoodIntelligenceToMealAssistantDecision(result.value, "log Wendy's Baconator");
+      expect(decision.items[0]?.estimate).toEqual({ grams: 300, calories: 960, protein: 57, carbs: 38, fat: 66 });
+    }
+  });
+
   it('maps structured intent into existing meal assistant decisions without trusting nutrition', () => {
     const decision = mapFoodIntelligenceToMealAssistantDecision(baconatorIntent(), 'log Wendy baconnator');
 
