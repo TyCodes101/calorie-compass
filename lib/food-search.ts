@@ -950,6 +950,8 @@ function providerResultToSearchResult(
   }
   const first = items[0];
   if (!first) return null;
+  const reviewReason = servingReviewReason
+    ?? (first.review_status === 'required' ? first.notes ?? 'Review the requested serving before saving.' : null);
 
   const name = items.length === 1 ? first.food_name : matchedQuery;
   const estimated = items.some(isEstimatedItem);
@@ -986,7 +988,7 @@ function providerResultToSearchResult(
     needsReview: estimated
       || response.confidence_score < 0.72
       || items.some((item) => item.confidence_label === 'Needs Review' || item.review_status === 'required'),
-    reason: servingReviewReason,
+    reason: reviewReason,
     sourceReusableMealId: null,
     items,
   }, resolverModifiers);

@@ -20,6 +20,22 @@ const brandedFood = {
   ],
 };
 
+const burritoBowlFood = {
+  fdcId: 456,
+  description: 'Burrito bowl, chicken, with beans and rice',
+  dataType: 'Survey (FNDDS)',
+  householdServingFullText: '1 cup',
+  foodMeasures: [
+    { disseminationText: '1 cup', gramWeight: 120 },
+  ],
+  foodNutrients: [
+    { nutrientName: 'Energy', nutrientNumber: '1008', unitName: 'KCAL', value: 145 },
+    { nutrientName: 'Protein', nutrientNumber: '1003', unitName: 'G', value: 8 },
+    { nutrientName: 'Carbohydrate, by difference', nutrientNumber: '1005', unitName: 'G', value: 18 },
+    { nutrientName: 'Total lipid (fat)', nutrientNumber: '1004', unitName: 'G', value: 4 },
+  ],
+};
+
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -69,5 +85,66 @@ describe('USDA serving normalization', () => {
     expect(result?.items[0]).toMatchObject({ quantity: 1, unit: 'bar', calories: 198, sourceId: '012345678905' });
     const requestBody = JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body));
     expect(requestBody.query).toBe('012345678905');
+  });
+
+  it('requires review when a whole-dish query only has a cup measure', async () => {
+    vi.stubEnv('USDA_FDC_API_KEY', 'usda-test-key');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ foods: [burritoBowlFood] }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    })) as unknown as typeof fetch);
+
+    const result = await usdaProvider.lookup({
+      text: 'Chicken burrito bowl with rice and beans',
+      mealType: 'dinner',
+      normalizedQuery: {
+        rawText: 'Chicken burrito bowl with rice and beans',
+        normalizedText: 'chicken burrito bowl with rice and beans',
+        searchText: 'chicken burrito bowl rice beans',
+        matchedQuery: 'Chicken Burrito Bowl Rice Beans',
+        quantity: 1,
+        quantityUnit: null,
+        unitHint: null,
+        brandHint: null,
+      },
+    });
+
+    expect(result?.items[0]).toMatchObject({
+      quantity: 1,
+      unit: 'cup',
+      calories: 174,
+      confidence_label: 'Needs Review',
+      review_status: 'required',
+    });
+    expect(result?.items[0]?.notes).toMatch(/whole bowl.*1 cup/i);
+  });
+
+  it('keeps the same USDA cup serving matched when the user explicitly requests one cup', async () => {
+    vi.stubEnv('USDA_FDC_API_KEY', 'usda-test-key');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ foods: [burritoBowlFood] }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    })) as unknown as typeof fetch);
+
+    const result = await usdaProvider.lookup({
+      text: '1 cup chicken burrito bowl with rice and beans',
+      mealType: 'dinner',
+      normalizedQuery: {
+        rawText: '1 cup chicken burrito bowl with rice and beans',
+        normalizedText: '1 cup chicken burrito bowl with rice and beans',
+        searchText: 'chicken burrito bowl rice beans',
+        matchedQuery: 'Chicken Burrito Bowl Rice Beans',
+        quantity: 1,
+        quantityUnit: 'cup',
+        unitHint: null,
+        brandHint: null,
+      },
+    });
+
+    expect(result?.items[0]).toMatchObject({
+      quantity: 1,
+      unit: 'cup',
+      calories: 174,
+      confidence_label: 'Matched',
+    });
+    expect(result?.items[0]?.review_status).not.toBe('required');
   });
 });

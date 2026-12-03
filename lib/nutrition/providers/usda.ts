@@ -136,6 +136,17 @@ function inferDishServingUnit(food: UsdaFood) {
   return dishNounServingUnits[lastWord] ?? null;
 }
 
+function unresolvedDishServing(food: UsdaFood, requestedUnit: string | null | undefined) {
+  if (requestedUnit) return null;
+  const dishUnit = inferDishServingUnit(food);
+  if (!dishUnit) return null;
+  const servings = listNaturalServings(food).filter((serving) => serving.weightGrams !== null);
+  if (servings.some((serving) => serving.unit === dishUnit)) return null;
+  const selectedServing = servings[0];
+  if (!selectedServing || selectedServing.unit === dishUnit) return null;
+  return { dishUnit, selectedUnit: selectedServing.unit };
+}
+
 function listNaturalServings(food: UsdaFood) {
   const candidates = [
     ...(food.foodMeasures ?? []).map((measure) => ({
@@ -384,6 +395,10 @@ function buildUsdaResponse(
   trace?: Parameters<NutritionLookupProvider['lookup']>[0]['trace'],
 ) {
   const preferredUnits = [normalizedQuery.quantityUnit, normalizedQuery.unitHint];
+  const unresolvedServing = unresolvedDishServing(bestMatch, normalizedQuery.quantityUnit);
+  const servingReviewReason = unresolvedServing
+    ? `A whole ${unresolvedServing.dishUnit} cannot be verified from this USDA record; it only supplies a ${pickServingQuantity(bestMatch, preferredUnits)} ${unresolvedServing.selectedUnit} measure. Review or adjust the portion before saving.`
+    : null;
   const nutrientScale = nutrientScaleForServing(bestMatch, preferredUnits);
   const nutrient = (names: string[], numbers: string[] = []) => (
     findUsdaNutrient(bestMatch, names, numbers) * nutrientScale
@@ -401,11 +416,14 @@ function buildUsdaResponse(
     fiber: nutrient(['Fiber, total dietary'], ['1079']),
     sugar: nutrient(['Sugars, total including NLEA', 'Sugars, total'], ['2000', '1063']),
     sodium: nutrient(['Sodium, Na'], ['1093']),
-    notes: `Matched using USDA FoodData Central${bestMatch.fdcId ? ` FDC ${bestMatch.fdcId}` : ''}. Query: ${normalizedQuery.matchedQuery}.`,
-    is_trusted: true,
+    notes: [
+      `Matched using USDA FoodData Central${bestMatch.fdcId ? ` FDC ${bestMatch.fdcId}` : ''}. Query: ${normalizedQuery.matchedQuery}.`,
+      servingReviewReason,
+    ].filter(Boolean).join(' '),
+    is_trusted: !unresolvedServing,
     source_type: 'GENERIC_REFERENCE' as const,
     source_name: 'USDA FoodData Central',
-    confidence_label: 'Matched' as const,
+    confidence_label: unresolvedServing ? 'Needs Review' as const : 'Matched' as const,
     matched_query: normalizedQuery.matchedQuery,
     original_user_text: normalizedQuery.rawText,
     provider_used: 'usda-fdc',
@@ -414,6 +432,7 @@ function buildUsdaResponse(
     providerCandidateId: bestMatch.fdcId ? `usda:${bestMatch.fdcId}` : `usda:${normalizedQuery.matchedQuery}`,
     sourceId: bestMatch.gtinUpc ?? (bestMatch.fdcId ? String(bestMatch.fdcId) : null),
     normalizedGrams: getServingWeightGrams(bestMatch, preferredUnits),
+    review_status: unresolvedServing ? 'required' as const : null,
   };
 
   const scaleRequest = {
