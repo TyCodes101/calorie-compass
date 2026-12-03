@@ -3,6 +3,8 @@ import type { ParsedMealResponse } from '@/lib/ai/types';
 import { nutritionCandidatesConflict } from '@/lib/nutrition/accuracyEngine';
 import type { FoodSearchResponse, FoodSearchResult } from '@/lib/food-search';
 import { checkPlausibility } from './plausibility';
+import { buildFoodIntentSpec } from './intentSpec';
+import { checkIdentity } from './identityGate';
 import { foodTrustReason } from './reasons';
 import type { FoodFailureCode, FoodTrustOptions, TrustDecision, TrustViolation } from './types';
 
@@ -10,8 +12,15 @@ function uniqueViolations(violations: TrustViolation[]) {
   return [...new Map(violations.map((violation) => [violation.code, violation])).values()];
 }
 
+function isNonFoodFollowUp(text: string) {
+  const normalized = text.trim().toLowerCase().replace(/[.!?]+$/, '');
+  return /^(?:yes|yeah|yep|yup|no|okay|ok|sure|save|undo|cancel|nvm|never mind|thanks|thank you)$/.test(normalized)
+    || /^(?:why|how many|what about|what is|what's|tell me|recommend|suggest)\b/i.test(normalized);
+}
+
 export function enforceFoodTrust(response: ParsedMealResponse, options: FoodTrustOptions = {}): ParsedMealResponse {
   if (response.needs_clarification || response.items.length === 0) return response;
+  if (options.userText && isNonFoodFollowUp(options.userText) && !options.spec) return response;
   const debugEnabled = process.env.FOOD_PIPELINE_DEBUG === '1';
   const comparisons = options.comparisonResponses ?? [];
   const responseMass = (item: ParsedMealResponse['items'][number]) => {
@@ -29,14 +38,35 @@ export function enforceFoodTrust(response: ParsedMealResponse, options: FoodTrus
   const mealEnergyOutlier = response.items.length > 1 && response.totals.calories > 3_000
     && !/\b(?:\d+(?:\.\d+)?|half|one|two|three|four|five|six|dozen|couple)\b/i.test(options.userText ?? '');
   const decisions: TrustDecision[] = response.items.map((item) => {
+    const matchedText = item.matched_query;
+    const originalText = item.original_user_text ?? options.userText;
+    const hasIntentContext = Boolean(options.spec || matchedText || originalText);
+    let userText = matchedText ?? originalText ?? '';
+    let spec = options.spec ?? (hasIntentContext ? buildFoodIntentSpec(userText) : null);
+    let identityViolations: TrustViolation[] = spec
+      ? checkIdentity(spec, item, options.userText ?? item.original_user_text ?? undefined)
+      : [{ code: 'ID', reason: 'identity_context_missing' }];
+    if (!options.spec && matchedText && originalText && matchedText !== originalText) {
+      const matchedIdentityViolations = identityViolations;
+      if (matchedIdentityViolations.some(({ code }) => code === 'ID')) {
+        const originalSpec = buildFoodIntentSpec(originalText);
+        if (!checkIdentity(originalSpec, item, options.userText ?? item.original_user_text ?? undefined).some(({ code }) => code === 'ID')) {
+          userText = originalText;
+          spec = originalSpec;
+          identityViolations = checkIdentity(spec, item, options.userText ?? item.original_user_text ?? undefined);
+        }
+      }
+    }
     const violations = uniqueViolations([
+      ...identityViolations,
       ...checkPlausibility(item, options.userText ?? item.original_user_text ?? item.matched_query ?? ''),
       ...(sourceDisagreement
         ? [{ code: 'SOURCE_DISAGREE' as const, reason: 'source_disagreement' }]
         : []),
       ...(mealEnergyOutlier ? [{ code: 'BASIS' as FoodFailureCode, reason: 'meal_energy_outlier' }] : []),
     ]);
-    const shouldDemote = item.confidence_label !== 'Needs Review' && violations.length > 0;
+    const rejectedIdentity = violations.some(({ code, reason }) => code === 'ID' && reason !== 'identity_context_missing');
+    const shouldDemote = !rejectedIdentity && item.confidence_label !== 'Needs Review' && violations.length > 0;
     const firstCode = violations[0]?.code;
     const { trust_trace: priorTrace, ...itemWithoutTrace } = item;
     const trace = debugEnabled ? {
@@ -45,7 +75,7 @@ export function enforceFoodTrust(response: ParsedMealResponse, options: FoodTrus
       source: item.provider_used ?? item.source_name ?? null,
     } : undefined;
     return {
-      action: shouldDemote ? 'demoted' : 'passed',
+      action: rejectedIdentity ? 'rejected' : shouldDemote ? 'demoted' : 'passed',
       violations,
       item: {
         ...itemWithoutTrace,
@@ -64,11 +94,20 @@ export function enforceFoodTrust(response: ParsedMealResponse, options: FoodTrus
       },
     } satisfies TrustDecision;
   });
-  const normalized = normalizeParsedMealResponse({ ...response, items: decisions.map(({ item }) => item) });
+  const rejectedIdentity = decisions.some(({ action }) => action === 'rejected');
+  const safeItems = decisions.filter(({ action }) => action !== 'rejected').map(({ item }) => item);
+  const normalized = normalizeParsedMealResponse({
+    ...response,
+    needs_clarification: rejectedIdentity || response.needs_clarification,
+    clarifying_question: rejectedIdentity
+      ? 'I could not confirm that exact food. What food and portion should I use?'
+      : response.clarifying_question,
+    items: safeItems,
+  });
   return normalized;
 }
 
-export function enforceFoodSearchResultTrust(result: FoodSearchResult, userText: string): FoodSearchResult {
+export function enforceFoodSearchResultTrust(result: FoodSearchResult, userText: string): FoodSearchResult | null {
   const parsed = normalizeParsedMealResponse({
     needs_clarification: false,
     clarifying_question: null,
@@ -77,6 +116,7 @@ export function enforceFoodSearchResultTrust(result: FoodSearchResult, userText:
     items: result.items,
   });
   const guarded = enforceFoodTrust(parsed, { userText });
+  if (result.items.length > 0 && guarded.needs_clarification && guarded.items.length === 0) return null;
   const reviewItem = guarded.items.find((item) => item.review_status === 'required');
   return {
     ...result,
@@ -87,5 +127,15 @@ export function enforceFoodSearchResultTrust(result: FoodSearchResult, userText:
 }
 
 export function enforceFoodSearchResponseTrust(response: FoodSearchResponse, userText: string): FoodSearchResponse {
-  return { ...response, results: response.results.map((result) => enforceFoodSearchResultTrust(result, userText)) };
+  const results: FoodSearchResult[] = [];
+  let clarificationQuestion = response.clarificationQuestion;
+  for (const result of response.results) {
+    const guarded = enforceFoodSearchResultTrust(result, userText);
+    if (!guarded) {
+      clarificationQuestion ??= 'I could not confirm that exact food. What food and portion should I use?';
+      continue;
+    }
+    results.push(guarded);
+  }
+  return { ...response, results, clarificationQuestion };
 }

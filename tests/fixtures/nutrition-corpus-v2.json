@@ -14243,11 +14243,7 @@
         }
       ],
       "expected": {
-        "state": "Needs Review",
-        "name_includes": [
-          "cheese"
-        ],
-        "reason_code": "MEM"
+        "state": "Rejected"
       },
       "expected_fail": false
     },
@@ -14344,11 +14340,7 @@
         }
       ],
       "expected": {
-        "state": "Needs Review",
-        "name_includes": [
-          "dressing"
-        ],
-        "reason_code": "MEM"
+        "state": "Rejected"
       },
       "expected_fail": false
     },

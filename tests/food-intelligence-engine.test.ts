@@ -192,7 +192,7 @@ describe('universal Food Intelligence Engine', () => {
         ai: { resolveQuery: vi.fn().mockResolvedValue(null) },
         providers: [
           provider('timeout', vi.fn().mockRejectedValue(new Error('timeout'))),
-          provider('healthy', vi.fn().mockResolvedValue(response(item({ food_name: 'Banana', unit: 'medium', calories: 105, provider_used: 'healthy' })))),
+          provider('healthy', vi.fn().mockResolvedValue(response(item({ food_name: 'Banana', unit: 'medium', calories: 105, provider_used: 'healthy', matched_query: 'banana', original_user_text: 'banana' })))),
         ],
       },
     });
@@ -270,6 +270,8 @@ describe('universal Food Intelligence Engine', () => {
       quantity: normalizedQuery.quantity,
       unit: normalizedQuery.quantityUnit ?? normalizedQuery.unitHint ?? 'serving',
       calories: normalizedQuery.searchText.includes('banana') ? 105 : 70 * normalizedQuery.quantity,
+      matched_query: normalizedQuery.searchText,
+      original_user_text: normalizedQuery.searchText,
     })));
     const dependencies = {
       search: {

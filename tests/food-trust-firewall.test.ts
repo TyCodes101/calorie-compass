@@ -15,6 +15,7 @@ function response(item: Partial<ParsedFoodItem> = {}): ParsedMealResponse {
       protein: 30, carbs: 0, fat: 7, fiber: 0, sugar: 0, sodium: 80,
       confidence_label: 'Matched', is_trusted: true, source_type: 'GENERIC_REFERENCE',
       source_name: 'Frozen test record', provider_used: 'synthetic', sourceId: 'chicken-1',
+      original_user_text: 'chicken breast',
       normalizedGrams: 100,
       nutrition_basis: {
         type: 'per_serving', provider_quantity: 1, provider_unit: 'serving',
@@ -31,7 +32,7 @@ describe('food trust firewall', () => {
 
   it('preserves clean items, their source facts, basis, and order', () => {
     const first = response().items[0];
-    const second = response({ food_name: 'Cooked broccoli', sourceId: 'broccoli-1' }).items[0];
+    const second = response({ food_name: 'Cooked broccoli', sourceId: 'broccoli-1', original_user_text: 'broccoli' }).items[0];
     const input = normalizeParsedMealResponse({
       needs_clarification: false, clarifying_question: null, meal_type: 'lunch', confidence_score: 0.9,
       items: [first, second],

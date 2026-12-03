@@ -59,18 +59,28 @@ function expectAssistantSourceMatchesCard(response: Awaited<ReturnType<typeof ru
   }
 }
 
-function expectRestaurantMatch(response: Awaited<ReturnType<typeof runPrompt>>, expectedName: RegExp) {
+function expectRestaurantMatch(
+  response: Awaited<ReturnType<typeof runPrompt>>,
+  expectedName: RegExp,
+  expectedLabel: 'Verified' | 'Needs Review' = 'Verified',
+) {
   expect(response.should_ask_clarification).toBe(false);
   expect(response.meal.items.length).toBeGreaterThan(0);
   expect(foodNames(response)).toMatch(expectedName);
   expect(response.meal.items[0]).toMatchObject({
     source_type: 'OFFICIAL_RESTAURANT',
-    confidence_label: 'Verified',
+    confidence_label: expectedLabel,
   });
   expect(response.meal.items[0]?.match_type).toMatch(/restaurant/);
-  expect(response.assistant_reply).toMatch(/verified|restaurant/i);
+  if (expectedLabel === 'Needs Review') {
+    expect(response.meal.items[0]).toMatchObject({ is_trusted: false, review_status: 'required' });
+    expect(response.assistant_reply).toMatch(/review|check|confirm/i);
+    expect(response.assistant_reply).not.toMatch(/verified/i);
+  } else {
+    expect(response.assistant_reply).toMatch(/verified|restaurant/i);
+  }
   expect(response.assistant_reply).not.toMatch(/generic|USDA|common serving/i);
-  expectAssistantSourceMatchesCard(response);
+  if (expectedLabel === 'Verified') expectAssistantSourceMatchesCard(response);
   expectPlausibleNutrition(response);
 }
 
@@ -92,7 +102,7 @@ describe('restaurant log screenshot regressions', () => {
   it('scales an explicit 100g Subway meatball request from the branded restaurant item', async () => {
     const response = await runPrompt("I've got 100g SUBWAY, meatball marinara sub on white bread no toppings");
 
-    expectRestaurantMatch(response, /subway.*meatball marinara/i);
+    expectRestaurantMatch(response, /subway.*meatball marinara/i, 'Needs Review');
     expect(response.meal.items[0]).toMatchObject({
       quantity: 100,
       unit: 'g',
@@ -110,7 +120,7 @@ describe('restaurant log screenshot regressions', () => {
   it('preserves Chipotle bowl intent when the bowl only has chicken', async () => {
     const response = await runPrompt('A chipotle bowl with only chicken');
 
-    expectRestaurantMatch(response, /chipotle.*chicken/i);
+    expectRestaurantMatch(response, /chipotle.*chicken/i, 'Needs Review');
     expect(foodNames(response)).not.toMatch(/^Chicken$/i);
   });
 

@@ -345,7 +345,7 @@ function validateCandidate(candidate: CandidateResult, intent: NutritionIntent):
   };
 }
 
-export function withVerificationLabels(response: ParsedMealResponse): ParsedMealResponse {
+export function withVerificationLabels(response: ParsedMealResponse, userText?: string): ParsedMealResponse {
   const labeled = normalizeParsedMealResponse({
     ...response,
     items: response.items.map((item) => ({
@@ -354,7 +354,7 @@ export function withVerificationLabels(response: ParsedMealResponse): ParsedMeal
     })),
   });
   return enforceFoodTrust(labeled, {
-    userText: labeled.items[0]?.original_user_text ?? labeled.items[0]?.matched_query ?? undefined,
+    userText: labeled.items[0]?.original_user_text ?? labeled.items[0]?.matched_query ?? userText,
   });
 }
 
@@ -437,7 +437,7 @@ export function resolveBestNutritionCandidate(intent: NutritionIntent, candidate
 
   if (validCandidates[0]) {
     return {
-      response: withVerificationLabels(validCandidates[0].candidate.response),
+      response: withVerificationLabels(validCandidates[0].candidate.response, intent.searchText),
       clarificationQuestion: null,
       providerId: validCandidates[0].candidate.providerId,
     };

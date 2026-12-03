@@ -57,11 +57,18 @@ function expectIdentity(response: ParsedMealResponse, expected: RegExp[], forbid
 
 function expectSourceHonest(item: ParsedFoodItem) {
   if (item.confidence_label === 'Needs Review') {
+    if (item.source_type === 'AI_ESTIMATE') {
+      expect(item.used_ai_fallback).toBe(true);
+      expect(item.is_trusted).toBe(false);
+      expect(item.review_status).toBe('required');
+      expect(item.notes).toMatch(/review/i);
+      return;
+    }
     expect(item.source_type).toMatch(/OFFICIAL_RESTAURANT|GENERIC_REFERENCE/);
     expect(item.used_ai_fallback).not.toBe(true);
     expect(item.is_trusted).toBe(false);
     expect(item.review_status).toBe('required');
-    expect(item.notes).toMatch(/could not be converted|review/i);
+    expect(item.notes).toMatch(/could not be converted|review|check it before saving/i);
     return;
   }
   if (item.source_type === 'AI_ESTIMATE' || item.used_ai_fallback || item.is_trusted === false) {

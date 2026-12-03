@@ -363,7 +363,7 @@ describe('lookupNutrition', () => {
     expect(response?.items[0]).toMatchObject({
       food_name: 'Cottage cheese, 2% milkfat',
       source_name: 'USDA FoodData Central',
-      confidence_label: 'Matched',
+      confidence_label: 'Needs Review',
       matched_query: 'Cottage Cheese',
     });
     expect(response?.totals.calories).toBe(84);

@@ -42,6 +42,7 @@ import {
   updatePendingMealType,
 } from '@/lib/ai/mealPendingState';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
+import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import { enforceFoodTrust } from '@/lib/nutrition/trust/firewall';
 import type { FoodIntelligenceUserData } from '@/lib/food-intelligence/engine';
 import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
@@ -6431,25 +6432,109 @@ function buildCompanionInsight(args: { response: MealAssistantResponse; input: M
 }
 
 function finalizeResponse(response: MealAssistantResponse, input: MealAssistantRunInput, context: MealAssistantContext) {
-  const guardedMeal = enforceFoodTrust({
+  const previousItems = input.state.currentMealItems ?? [];
+  // This boundary is for newly parsed food text. Corrections, questions, and
+  // save/replay turns operate on already-resolved state and must not be
+  // reinterpreted against the short command text (for example, "remove cheese").
+  const shouldRevalidateMeal = (response.intent === 'new_food_item'
+      || response.intent === 'add_to_current_meal'
+      || response.intent === 'clarification_answer')
+    && !isNonMutatingIntent(response.intent);
+  const trustCheckedItems = response.meal.items.map((item) => {
+    if (!shouldRevalidateMeal) return item;
+    const previous = previousItems.find((candidate) => candidate.sourceId && candidate.sourceId === item.sourceId)
+      ?? previousItems.find((candidate) => candidate.food_name === item.food_name);
+    if (!previous || item.matched_query || item.original_user_text) return item;
+    const priorFoodText = previous.original_user_text ?? previous.matched_query ?? previous.food_name;
+    return { ...item, matched_query: priorFoodText, original_user_text: priorFoodText };
+  });
+  const mealForTrust = {
     needs_clarification: response.should_ask_clarification,
     clarifying_question: response.clarification_question,
     meal_type: response.next_state.mealType,
     confidence_score: response.meal.confidence_score,
-    items: response.meal.items,
+    items: trustCheckedItems,
     totals: response.meal.totals,
-  } satisfies ParsedMealResponse, { userText: input.message });
+  } satisfies ParsedMealResponse;
+  const priorKeys = new Set(previousItems.flatMap((item) => [
+    ...(item.sourceId ? [`id:${item.sourceId}`] : []),
+    `food:${normalizeText(item.food_name)}`,
+  ]));
+  const newItemIndexes = trustCheckedItems.flatMap((item, index) => {
+    const keys = [
+      ...(item.sourceId ? [`id:${item.sourceId}`] : []),
+      `food:${normalizeText(item.food_name)}`,
+    ];
+    return keys.some((key) => priorKeys.has(key)) ? [] : [index];
+  });
+  const trustCandidates = shouldRevalidateMeal
+    ? normalizeParsedMealResponse({
+        ...mealForTrust,
+        items: newItemIndexes.map((index) => trustCheckedItems[index]),
+        totals: undefined,
+      })
+    : mealForTrust;
+  const guardedCandidates = shouldRevalidateMeal && newItemIndexes.length > 0
+    ? enforceFoodTrust(trustCandidates, { userText: input.message })
+    : trustCandidates;
+  const guardedCandidatesByName = new Map<string, ParsedFoodItem[]>();
+  for (const item of guardedCandidates.items) {
+    const key = normalizeText(item.food_name);
+    guardedCandidatesByName.set(key, [...(guardedCandidatesByName.get(key) ?? []), item]);
+  }
+  const guardedMeal = shouldRevalidateMeal
+    ? normalizeParsedMealResponse({
+        ...mealForTrust,
+        needs_clarification: guardedCandidates.needs_clarification,
+        clarifying_question: guardedCandidates.clarifying_question,
+        items: trustCheckedItems.flatMap((item, index) => {
+          if (!newItemIndexes.includes(index)) return [item];
+          const key = normalizeText(item.food_name);
+          const matchingCandidates = guardedCandidatesByName.get(key);
+          const guardedItem = matchingCandidates?.shift();
+          return guardedItem ? [guardedItem] : [];
+        }),
+        totals: undefined,
+      })
+    : mealForTrust;
+  const trustReviewRequired = guardedMeal.items.some((item) => item.review_status === 'required');
+  const trustReviewReply = trustReviewRequired
+    ? response.assistant_reply.replace(/Restaurant verified\.?/i, 'Check details.')
+    : response.assistant_reply;
+  const trustRejectedItem = guardedMeal.items.length < response.meal.items.length;
+  const guardedMealText = guardedMeal.items
+    .map((item) => `${item.quantity} ${item.unit} ${item.food_name}`.trim())
+    .join(' and ') || null;
   const guardedNextState = {
     ...response.next_state,
-    ...(response.next_state.currentMealItems.length === guardedMeal.items.length
+    ...(guardedMeal.needs_clarification ? {
+      pendingClarification: guardedMeal.clarifying_question,
+      lastAssistantQuestion: guardedMeal.clarifying_question,
+      activeQuestion: guardedMeal.clarifying_question,
+    } : {}),
+    ...(trustRejectedItem || response.next_state.currentMealItems.length === guardedMeal.items.length
       ? { currentMealItems: guardedMeal.items }
       : {}),
-    ...(response.next_state.pendingMeal && response.next_state.pendingMeal.items.length === guardedMeal.items.length
-      ? { pendingMeal: { ...response.next_state.pendingMeal, items: guardedMeal.items } }
+    ...(trustRejectedItem
+      ? {
+          currentMealText: guardedMealText,
+          pendingMeal: guardedMeal.items.length === 0
+            ? null
+            : response.next_state.pendingMeal
+              ? { ...response.next_state.pendingMeal, items: guardedMeal.items }
+              : null,
+        }
+      : response.next_state.pendingMeal && response.next_state.pendingMeal.items.length === guardedMeal.items.length
+        ? { pendingMeal: { ...response.next_state.pendingMeal, items: guardedMeal.items } }
       : {}),
   };
   const guardedResponse = {
     ...response,
+    should_ask_clarification: response.should_ask_clarification || guardedMeal.needs_clarification,
+    clarification_question: guardedMeal.clarifying_question ?? response.clarification_question,
+    assistant_reply: guardedMeal.needs_clarification
+      ? guardedMeal.clarifying_question ?? 'I could not confirm that exact food. What food and portion should I use?'
+      : trustReviewReply,
     meal: { ...response.meal, items: guardedMeal.items, totals: guardedMeal.totals },
     next_state: guardedNextState,
   };

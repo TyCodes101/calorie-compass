@@ -190,6 +190,7 @@ export async function revalidateFoodIntelligenceItems(
     const best = response.results[0];
     if (response.clarificationQuestion || best?.items.length !== 1) return { item: unresolvedReviewItem(storedItem), unresolved: true };
     const item = foodIntelligenceResultToMealResponse(best, input.mealType, revalidationQuery(storedItem)).items[0];
+    if (!item) return { item: unresolvedReviewItem(storedItem), unresolved: true };
     return {
       item: {
         ...item,

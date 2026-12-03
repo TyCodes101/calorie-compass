@@ -18,9 +18,12 @@ export async function GET(request: Request) {
     const response = await lookupBarcodeFoodIntelligence(barcode, {
       customFoods: await getCustomFoods(),
     });
+    const guardedResult = response.result ? enforceFoodSearchResultTrust(response.result, barcode) : null;
     return NextResponse.json({
       ...response,
-      result: response.result ? enforceFoodSearchResultTrust(response.result, barcode) : null,
+      found: response.found && Boolean(guardedResult),
+      result: guardedResult,
+      ...(response.result && !guardedResult ? { error: 'Could not confirm this barcode result.' } : {}),
     });
   } catch (error) {
     logWriteFailure('barcode-lookup.route.get', error);

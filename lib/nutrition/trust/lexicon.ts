@@ -13,11 +13,26 @@ export const foodVariantGroups = [
   ['brown rice'],
 ] as const;
 
+export const foodVariantFamilies = [
+  { name: 'soda sweetener', appliesTo: ['soda', 'cola', 'coke', 'sprite', 'pepsi', 'soft drink', 'pop', 'gatorade', 'red bull'], groups: [['diet', 'zero', 'zero sugar', 'sugar free', 'sugar-free', 'no sugar'], ['regular', 'classic']], defaults: [1] },
+  { name: 'caffeine', appliesTo: ['coffee', 'latte', 'espresso', 'tea'], groups: [['decaf', 'decaffeinated'], ['regular']], defaults: [1] },
+  { name: 'milk fat', appliesTo: ['milk', 'yogurt', 'yoghurt', 'cheese'], groups: [['skim', 'nonfat', 'fat free', 'fat-free', '0%'], ['1%', 'low fat', 'low-fat'], ['2%', 'reduced fat', 'reduced-fat'], ['whole', 'whole milk', 'full fat', 'full-fat', '3.25%']], defaults: [2] },
+  { name: 'mayo fat', appliesTo: ['mayo', 'mayonnaise'], groups: [['light', 'lite'], ['regular']], defaults: [1] },
+  { name: 'sweetness', appliesTo: ['tea', 'coffee', 'milk', 'yogurt', 'cereal', 'soda', 'cola', 'drink', 'lemonade', 'shake'], groups: [['unsweetened', 'no sugar'], ['sweet', 'sweetened', 'original']], defaults: [1] },
+  { name: 'flavor', appliesTo: ['shake', 'protein', 'bar', 'yogurt', 'milk', 'ice cream', 'cereal', 'oatmeal'], groups: [['plain'], ['vanilla'], ['chocolate'], ['strawberry'], ['honey'], ['maple'], ['blueberry']], defaults: [0] },
+  { name: 'milk type', appliesTo: ['milk', 'latte', 'coffee', 'cereal', 'smoothie', 'shake'], groups: [['oat milk'], ['almond milk'], ['soy milk'], ['coconut milk'], ['cashew milk'], ['rice milk'], ['pea milk'], ['dairy milk', 'whole milk', 'skim milk', '2% milk', 'milk']], defaults: [7] },
+  { name: 'sodium', appliesTo: ['soy sauce', 'sauce', 'broth', 'beans', 'soup'], groups: [['low sodium', 'reduced sodium', 'no salt added'], ['regular']], defaults: [1] },
+  { name: 'rice color', appliesTo: ['rice'], groups: [['brown rice'], ['white rice']], defaults: [1] },
+  { name: 'bread grain', appliesTo: ['bread', 'toast', 'sandwich', 'sub', 'burger', 'bun', 'wrap'], groups: [['whole wheat', 'whole grain'], ['white bread']], defaults: [1] },
+  { name: 'egg type', appliesTo: ['egg', 'eggs'], groups: [['egg white', 'egg whites'], ['whole egg', 'whole eggs']], defaults: [1] },
+] as const;
+
 export const compositeDishWords = new Set([
   'salad', 'sandwich', 'sub', 'wrap', 'pie', 'soup', 'stew', 'bread', 'cake', 'muffin', 'cookie',
   'juice', 'sauce', 'dressing', 'bar', 'chips', 'crisps', 'nuggets', 'tenders', 'strips', 'dog',
   'cups', 'shake', 'smoothie', 'casserole', 'burrito', 'taco', 'pizza', 'roll', 'sushi', 'parfait',
-  'pudding', 'latte', 'mocha', 'frappuccino',
+  'pudding', 'latte', 'mocha', 'frappuccino', 'shortcake', 'orange chicken', 'coconut oil',
+  'oat milk', 'almond milk', 'coconut milk', 'chocolate milk', 'milkshake',
 ]);
 
 export const cookedDrySensitiveFoods = new Set([

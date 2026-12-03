@@ -138,6 +138,25 @@ function enforceMatchResultTrust<T extends MatchResult>(result: T, userText: str
     }],
   }), { userText });
   const item = guarded.items[0];
+  if (!item) {
+    return {
+      ...result,
+      match_id: null,
+      match_name: null,
+      confidence: 0,
+      confidence_label: 'Needs Review',
+      source_type: 'parse_error',
+      serving_used: null,
+      serving_grams: null,
+      flag: 'NO_MATCH',
+      flag_reason: guarded.clarifying_question ?? 'The exact food match could not be confirmed.',
+      macro_snapshot: { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 },
+      system_signal: {
+        type: 'PARSE_ERROR', input_term: null, suggested_canonical: null,
+        confidence: 0, raw_output: null,
+      },
+    } as T;
+  }
   return {
     ...result,
     confidence_label: item?.confidence_label ?? result.confidence_label,

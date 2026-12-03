@@ -343,7 +343,7 @@ export async function lookupNutrition(
 
     if (isAuthoritativeNutritionResult(primaryResult, intent, primaryProvider.id)) {
       markSelected(primaryProvider, primaryResult);
-      return withVerificationLabels(primaryResult);
+      return withVerificationLabels(primaryResult, normalizedQuery.searchText);
     }
   }
 
@@ -415,7 +415,7 @@ export async function lookupNutrition(
     if (options?.trace && aiResponse?.items.some((item) => item.source_type === 'AI_ESTIMATE' || item.used_ai_fallback)) {
       options.trace.usedAiEstimate = true;
     }
-    return aiResponse ? withVerificationLabels(aiResponse) : aiResponse;
+    return aiResponse ? withVerificationLabels(aiResponse, input.text) : aiResponse;
   }
 
   return null;
