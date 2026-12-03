@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import type { ParsedFoodItem } from '@/lib/ai/types';
-import { searchFoodIntelligence } from '@/lib/food-intelligence/engine';
+import { resolveFoodIntelligenceItem, searchFoodIntelligence } from '@/lib/food-intelligence/engine';
 import { createFoodSearchDiagnostics, resetFoodSearchCaches } from '@/lib/food-search';
 import { NutritionProviderError } from '@/lib/nutrition/providers/providerHttp';
+import { usdaProvider } from '@/lib/nutrition/providers/usda';
 import type { NutritionLookupProvider } from '@/lib/nutrition/types';
 
 type FixtureFood = {
@@ -91,6 +92,11 @@ describe('food search production regressions', () => {
   beforeEach(() => {
     resetFoodSearchCaches();
     vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 
   it.each([
@@ -189,5 +195,54 @@ describe('food search production regressions', () => {
     });
 
     expect(result.results[0]).toMatchObject({ name: 'KitKat Milk Chocolate', providerId: 'fixture-database', estimated: false });
+  });
+
+  it('keeps an unresolved whole-bowl portion reviewable in search and chat', async () => {
+    vi.stubEnv('USDA_FDC_API_KEY', 'usda-test-key');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      foods: [{
+        fdcId: 456,
+        description: 'Burrito bowl, chicken, with beans and rice',
+        dataType: 'Survey (FNDDS)',
+        householdServingFullText: '1 cup',
+        foodMeasures: [{ disseminationText: '1 cup', gramWeight: 120 }],
+        foodNutrients: [
+          { nutrientName: 'Energy', nutrientNumber: '1008', unitName: 'KCAL', value: 145 },
+          { nutrientName: 'Protein', nutrientNumber: '1003', unitName: 'G', value: 8 },
+          { nutrientName: 'Carbohydrate, by difference', nutrientNumber: '1005', unitName: 'G', value: 18 },
+          { nutrientName: 'Total lipid (fat)', nutrientNumber: '1004', unitName: 'G', value: 4 },
+        ],
+      }],
+    }), { status: 200, headers: { 'content-type': 'application/json' } })) as unknown as typeof fetch);
+    const dependencies = {
+      search: { providers: [usdaProvider], catalogFoods: [], ai: noAi },
+    };
+
+    const search = await searchFoodIntelligence({
+      query: 'Chicken burrito bowl with rice and beans',
+      origin: 'search',
+      mealType: 'dinner',
+    }, dependencies);
+    const chat = await resolveFoodIntelligenceItem({
+      query: 'Chicken burrito bowl with rice and beans',
+      origin: 'chat',
+      mealType: 'dinner',
+    }, dependencies);
+
+    expect(search.results[0]).toMatchObject({
+      name: 'Burrito bowl, chicken, with beans and rice',
+      servingQuantity: 1,
+      servingUnit: 'cup',
+      calories: 174,
+      needsReview: true,
+    });
+    expect(search.results[0]?.reason).toMatch(/whole bowl.*1 cup/i);
+    expect(chat?.items[0]).toMatchObject({
+      quantity: 1,
+      unit: 'cup',
+      calories: 174,
+      confidence_label: 'Needs Review',
+      review_status: 'required',
+    });
   });
 });
