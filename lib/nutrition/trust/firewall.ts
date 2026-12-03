@@ -14,15 +14,29 @@ export function enforceFoodTrust(response: ParsedMealResponse, options: FoodTrus
   if (response.needs_clarification || response.items.length === 0) return response;
   const debugEnabled = process.env.FOOD_PIPELINE_DEBUG === '1';
   const comparisons = options.comparisonResponses ?? [];
+  const responseMass = (item: ParsedMealResponse['items'][number]) => {
+    const weight = item.nutrition_basis?.provider_weight_grams;
+    const factor = item.nutrition_basis?.scale_factor;
+    return weight && factor ? weight * factor : item.normalizedGrams;
+  };
+  const sourceDisagreement = comparisons.some((candidate) => {
+    const leftMass = response.items[0] ? responseMass(response.items[0]) : null;
+    const rightMass = candidate.items[0] ? responseMass(candidate.items[0]) : null;
+    const equalMass = leftMass != null && rightMass != null
+      && Math.abs(leftMass - rightMass) / Math.max(leftMass, rightMass) <= 0.05;
+    return equalMass && nutritionCandidatesConflict(response, candidate);
+  });
+  const mealEnergyOutlier = response.items.length > 1 && response.totals.calories > 3_000
+    && !/\b(?:\d+(?:\.\d+)?|half|one|two|three|four|five|six|dozen|couple)\b/i.test(options.userText ?? '');
   const decisions: TrustDecision[] = response.items.map((item) => {
     const violations = uniqueViolations([
-      ...checkPlausibility(item),
-      ...(comparisons.some((candidate) => nutritionCandidatesConflict(response, candidate))
-        ? [{ code: 'BASIS' as FoodFailureCode, reason: 'source_disagreement' }]
+      ...checkPlausibility(item, options.userText ?? item.original_user_text ?? item.matched_query ?? ''),
+      ...(sourceDisagreement
+        ? [{ code: 'SOURCE_DISAGREE' as const, reason: 'source_disagreement' }]
         : []),
+      ...(mealEnergyOutlier ? [{ code: 'BASIS' as FoodFailureCode, reason: 'meal_energy_outlier' }] : []),
     ]);
-    const protectedLabel = item.confidence_label === 'Verified' || item.confidence_label === 'Matched';
-    const shouldDemote = protectedLabel && violations.length > 0;
+    const shouldDemote = item.confidence_label !== 'Needs Review' && violations.length > 0;
     const firstCode = violations[0]?.code;
     const { trust_trace: priorTrace, ...itemWithoutTrace } = item;
     const trace = debugEnabled ? {
@@ -35,11 +49,15 @@ export function enforceFoodTrust(response: ParsedMealResponse, options: FoodTrus
       violations,
       item: {
         ...itemWithoutTrace,
-        ...(shouldDemote ? {
+        ...(violations.length > 0 ? {
           confidence_label: 'Needs Review' as const,
+          is_trusted: shouldDemote ? false : item.is_trusted,
           review_status: 'required' as const,
           review_reason: item.review_reason ?? foodTrustReason(firstCode ?? 'BASIS'),
-          notes: [item.notes, item.review_reason ?? foodTrustReason(firstCode ?? 'BASIS')].filter(Boolean).join(' '),
+          notes: (() => {
+            const reason = item.review_reason ?? foodTrustReason(firstCode ?? 'BASIS');
+            return item.notes?.includes(reason) ? item.notes : [item.notes, reason].filter(Boolean).join(' ');
+          })(),
           trust_violations: [...new Set([...(item.trust_violations ?? []), ...violations.map(({ code }) => code)])],
         } : {}),
         ...(trace ? { trust_trace: trace } : {}),

@@ -15,7 +15,7 @@ export type FoodIntentSpec = {
 };
 
 export type TrustViolation = {
-  code: FoodFailureCode;
+  code: FoodFailureCode | 'SOURCE_DISAGREE';
   reason: string;
 };
 

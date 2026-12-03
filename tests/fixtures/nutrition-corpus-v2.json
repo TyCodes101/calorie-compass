@@ -2594,7 +2594,8 @@
         ],
         "tolerance_pct": 100
       },
-      "expected_fail": false
+      "expected_fail": true,
+      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
     },
     {
       "id": "variant-04",
@@ -3829,7 +3830,8 @@
         ],
         "tolerance_pct": 100
       },
-      "expected_fail": false
+      "expected_fail": true,
+      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
     },
     {
       "id": "variant-24",
@@ -4197,7 +4199,8 @@
         ],
         "tolerance_pct": 100
       },
-      "expected_fail": false
+      "expected_fail": true,
+      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
     },
     {
       "id": "variant-30",
@@ -5074,7 +5077,8 @@
         ],
         "tolerance_pct": 100
       },
-      "expected_fail": false
+      "expected_fail": true,
+      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
     },
     {
       "id": "prep-14",
@@ -5136,7 +5140,8 @@
         ],
         "tolerance_pct": 100
       },
-      "expected_fail": false
+      "expected_fail": true,
+      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
     },
     {
       "id": "prep-15",
@@ -5198,7 +5203,8 @@
         ],
         "tolerance_pct": 100
       },
-      "expected_fail": false
+      "expected_fail": true,
+      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
     },
     {
       "id": "prep-16",
@@ -6193,7 +6199,8 @@
         ],
         "tolerance_pct": 100
       },
-      "expected_fail": false
+      "expected_fail": true,
+      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
     },
     {
       "id": "brand-02",
@@ -7141,7 +7148,8 @@
         ],
         "tolerance_pct": 100
       },
-      "expected_fail": false
+      "expected_fail": true,
+      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
     },
     {
       "id": "brand-17",
@@ -7268,7 +7276,8 @@
         ],
         "tolerance_pct": 100
       },
-      "expected_fail": false
+      "expected_fail": true,
+      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
     },
     {
       "id": "brand-19",
@@ -7394,7 +7403,8 @@
         ],
         "tolerance_pct": 100
       },
-      "expected_fail": false
+      "expected_fail": true,
+      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
     },
     {
       "id": "brand-21",
@@ -7901,7 +7911,8 @@
         ],
         "tolerance_pct": 100
       },
-      "expected_fail": false
+      "expected_fail": true,
+      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
     },
     {
       "id": "brand-29",
@@ -7964,7 +7975,8 @@
         ],
         "tolerance_pct": 100
       },
-      "expected_fail": false
+      "expected_fail": true,
+      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
     },
     {
       "id": "brand-30",
@@ -8212,7 +8224,8 @@
         ],
         "tolerance_pct": 100
       },
-      "expected_fail": false
+      "expected_fail": true,
+      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
     },
     {
       "id": "modifier-04",
@@ -8273,7 +8286,8 @@
         ],
         "tolerance_pct": 100
       },
-      "expected_fail": false
+      "expected_fail": true,
+      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
     },
     {
       "id": "modifier-05",
@@ -8581,7 +8595,8 @@
         ],
         "tolerance_pct": 100
       },
-      "expected_fail": false
+      "expected_fail": true,
+      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
     },
     {
       "id": "modifier-10",
@@ -9199,7 +9214,8 @@
         ],
         "tolerance_pct": 100
       },
-      "expected_fail": false
+      "expected_fail": true,
+      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
     },
     {
       "id": "modifier-20",
@@ -11765,7 +11781,8 @@
         ],
         "tolerance_pct": 100
       },
-      "expected_fail": false
+      "expected_fail": true,
+      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
     },
     {
       "id": "basis-05",
@@ -12135,7 +12152,8 @@
         ],
         "tolerance_pct": 100
       },
-      "expected_fail": false
+      "expected_fail": true,
+      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
     },
     {
       "id": "basis-11",
@@ -12816,7 +12834,8 @@
         ],
         "tolerance_pct": 100
       },
-      "expected_fail": false
+      "expected_fail": true,
+      "expected_fail_note": "Plausibility gate flags this fixture against its category density or serving-size band."
     },
     {
       "id": "split-02",

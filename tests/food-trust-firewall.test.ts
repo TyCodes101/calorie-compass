@@ -61,7 +61,7 @@ describe('food trust firewall', () => {
       }));
       expect(guarded.items[0]?.confidence_label).not.toBe('Verified');
       expect(guarded.items[0]?.confidence_label).not.toBe('Matched');
-      if (label === 'Estimated' || label === 'Needs Review') expect(guarded.items[0]?.confidence_label).toBe(label);
+      expect(guarded.items[0]?.confidence_label).toBe('Needs Review');
     }
   });
 
@@ -85,6 +85,6 @@ describe('food trust firewall', () => {
     const disagreeing = response({ calories: 600, protein: 40, fat: 40 });
     const guarded = enforceFoodTrust(primary, { comparisonResponses: [disagreeing] });
     expect(guarded.items[0]?.confidence_label).toBe('Needs Review');
-    expect(guarded.items[0]?.trust_violations).toContain('BASIS');
+    expect(guarded.items[0]?.trust_violations).toContain('SOURCE_DISAGREE');
   });
 });

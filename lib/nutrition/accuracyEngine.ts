@@ -396,7 +396,7 @@ function responsesShareIdentity(left: ParsedMealResponse, right: ParsedMealRespo
 function valuesMateriallyConflict(left: number, right: number) {
   const maximum = Math.max(Math.abs(left), Math.abs(right));
   if (maximum < 1) return false;
-  return Math.abs(left - right) / maximum > 0.35;
+  return Math.abs(left - right) / maximum > 0.25;
 }
 
 export function nutritionCandidatesConflict(left: ParsedMealResponse, right: ParsedMealResponse) {
