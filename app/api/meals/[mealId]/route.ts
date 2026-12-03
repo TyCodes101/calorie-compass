@@ -7,6 +7,7 @@ import { normalizeNutritionVerificationLabel, nutritionVerificationLabels } from
 import { getPersistenceErrorMessage, isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
 
 const parsedItemSchema = z.object({
+  id: z.string().nullable().optional(),
   food_name: z.string().min(1),
   quantity: z.number().positive(),
   unit: z.string().min(1),

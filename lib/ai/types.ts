@@ -22,6 +22,7 @@ const nutritionBasisSchema = z.object({
 });
 
 export const parsedFoodItemSchema = z.object({
+  id: z.string().nullable().optional(),
   food_name: z.string().min(1),
   quantity: z.number().nonnegative(),
   unit: z.string().min(1),

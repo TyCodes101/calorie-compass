@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MealLoggerClient } from '@/components/meal-logger-client';
-import { assistantMemoryStorageKey } from '@/lib/assistant-memory';
+import { assistantMemoryStorageKeyForScope } from '@/lib/assistant-memory';
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import type { RecentMealQuickLog } from '@/lib/history';
@@ -411,7 +411,10 @@ describe('meal logger client', () => {
     expect(refreshMock).toHaveBeenCalled();
 
     await waitFor(() => {
-      const stored = JSON.parse(window.localStorage.getItem(assistantMemoryStorageKey) || '{}');
+      const guestScope = window.localStorage.getItem('calorie-compass.guest-memory-scope');
+      expect(guestScope).toBeTruthy();
+      const storageKey = assistantMemoryStorageKeyForScope(guestScope ?? 'guest-server');
+      const stored = JSON.parse(window.localStorage.getItem(storageKey) || '{}');
       expect(stored.recurringMeals?.[0]?.title).toMatch(/chipotle bowl with white rice and chicken/i);
     });
   });

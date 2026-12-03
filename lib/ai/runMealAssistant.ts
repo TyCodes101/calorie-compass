@@ -4810,19 +4810,25 @@ function scaleParsedItems(items: ParsedFoodItem[], nextQuantity: number) {
   const baseline = items[0]?.quantity && items[0].quantity > 0 ? items[0].quantity : 1;
   const factor = nextQuantity / baseline;
 
-  return items.map((item) => ({
-    ...item,
-    quantity: Number((item.quantity * factor).toFixed(2)),
-    calories: Number((item.calories * factor).toFixed(1)),
-    protein: Number((item.protein * factor).toFixed(1)),
-    carbs: Number((item.carbs * factor).toFixed(1)),
-    fat: Number((item.fat * factor).toFixed(1)),
-    fiber: Number((item.fiber * factor).toFixed(1)),
-    sugar: Number((item.sugar * factor).toFixed(1)),
-    sodium: Number((item.sodium * factor).toFixed(1)),
-    userQuantity: nextQuantity,
-    userUnit: item.userUnit ?? item.unit,
-  }));
+  return items.map((item) => {
+    const nextScaleFactor = item.nutrition_basis?.scale_factor ? item.nutrition_basis.scale_factor * factor : null;
+    const base = item.nutrition_basis?.base_nutrition;
+    const scaled = (key: keyof NonNullable<typeof base>, current: number) => Number(((base && nextScaleFactor ? base[key] * nextScaleFactor : current * factor)).toFixed(1));
+    return {
+      ...item,
+      quantity: Number((item.quantity * factor).toFixed(2)),
+      calories: scaled('calories', item.calories),
+      protein: scaled('protein', item.protein),
+      carbs: scaled('carbs', item.carbs),
+      fat: scaled('fat', item.fat),
+      fiber: scaled('fiber', item.fiber),
+      sugar: scaled('sugar', item.sugar),
+      sodium: scaled('sodium', item.sodium),
+      userQuantity: nextQuantity,
+      userUnit: item.userUnit ?? item.unit,
+      ...(item.nutrition_basis && nextScaleFactor ? { nutrition_basis: { ...item.nutrition_basis, scale_factor: nextScaleFactor } } : {}),
+    };
+  });
 }
 
 function scaleSelectedItemToServing(item: ParsedFoodItem, nextQuantity: number, nextUnit: string | null) {

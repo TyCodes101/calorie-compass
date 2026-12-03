@@ -101,15 +101,21 @@ describe('assistant memory', () => {
     expect(memory.commonBrands[0]?.name).toBe('Wildwonder');
   });
 
-  it('remembers repeated corrections and safely falls back on bad storage payloads', () => {
+  it('keeps one-off corrections as repeat signals and safely falls back on bad storage payloads', () => {
     const first = rememberAssistantCorrection(createEmptyAssistantMemory(), 'actually remove cheese', '2026-05-14T12:00:00.000Z');
-    const second = rememberAssistantCorrection(first, 'actually remove cheese', '2026-05-14T13:00:00.000Z');
+    const sameDayRetry = rememberAssistantCorrection(first, 'actually remove cheese', '2026-05-14T13:00:00.000Z');
+    const second = rememberAssistantCorrection(first, 'actually remove cheese', '2026-05-15T13:00:00.000Z');
 
+    expect(first.commonCorrections).toHaveLength(0);
+    expect(first.correctionSignals[0]?.count).toBe(1);
+    expect(sameDayRetry).toEqual(first);
     expect(second.commonCorrections[0]).toMatchObject({
       text: 'actually remove cheese',
       count: 2,
-      lastUsedAt: '2026-05-14T13:00:00.000Z',
+      firstUsedAt: '2026-05-14T12:00:00.000Z',
+      lastUsedAt: '2026-05-15T13:00:00.000Z',
     });
+    expect(second.correctionSignals).toHaveLength(0);
 
     expect(parseAssistantMemory('{bad json')).toEqual(createEmptyAssistantMemory());
   });
@@ -163,7 +169,7 @@ describe('assistant memory', () => {
   });
 
   it('merges seeded memory into local memory without duplicating existing recurring meals', () => {
-    const local = rememberAssistantCorrection(createEmptyAssistantMemory(), 'actually remove cheese', '2026-05-14T12:00:00.000Z');
+    const local = rememberAssistantCorrection(createEmptyAssistantMemory(), 'my usual coffee is oat milk', '2026-05-14T12:00:00.000Z');
     const seeded = seedAssistantMemoryFromSavedMeals({
       recentMeals: [
         {
@@ -183,7 +189,7 @@ describe('assistant memory', () => {
     const mergedTwice = mergeAssistantMemorySnapshots(mergedOnce, seeded);
 
     expect(mergedOnce.recurringMeals).toHaveLength(1);
-    expect(mergedOnce.commonCorrections[0]?.text).toBe('actually remove cheese');
+    expect(mergedOnce.commonCorrections[0]?.text).toBe('my usual coffee is oat milk');
     expect(mergedTwice.recurringMeals).toHaveLength(1);
   });
 });

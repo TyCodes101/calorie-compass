@@ -42,11 +42,12 @@ export default async function LoggerPage({ searchParams }: LoggerPageProps) {
 
   return (
     <MealLoggerClient
-      key={editMealId ?? reusableMealId ?? mealId ?? 'new'}
+      key={`${user?.id ?? 'guest'}:${editMealId ?? reusableMealId ?? mealId ?? 'new'}`}
       initialDraft={initialDraft}
       favoriteMeals={favoriteMeals}
       recentMeals={recentMeals}
       seedAssistantMemory={seedAssistantMemory}
+      assistantMemoryScopeId={user?.id ?? null}
       nutritionPreferences={user?.profile?.aiPreferenceNotes ?? null}
       userName={getPreferredUserName(user)}
       proteinGoal={user?.profile?.proteinGoal ?? null}

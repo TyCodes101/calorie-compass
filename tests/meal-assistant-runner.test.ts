@@ -90,6 +90,7 @@ afterEach(() => {
 describe('runMealAssistant', () => {
   it('preserves a selected multi-unit product and its full serving basis through a weight correction and save', async () => {
     const sticks = buildItem({
+      id: 'food-item-sticks-1',
       food_name: 'Mozzarella sticks', quantity: 2, unit: 'piece',
       calories: 180, protein: 9, carbs: 14, fat: 10, fiber: 0, sugar: 0, sodium: 0,
       sourceId: 'fixture-sticks', provider_used: 'synthetic-commercial',
@@ -121,9 +122,10 @@ describe('runMealAssistant', () => {
     expect(saveMeal).not.toHaveBeenCalled();
     expect(edit.meal.items).toHaveLength(2);
     expect(edit.meal.items[0]).toMatchObject({
-      food_name: sticks.food_name, sourceId: sticks.sourceId, quantity: 30, unit: 'g',
+      id: sticks.id, food_name: sticks.food_name, sourceId: sticks.sourceId, quantity: 30, unit: 'g',
       calories: 90, protein: 4.5, carbs: 7, fat: 5,
     });
+    expect(edit.meal.items[0]?.nutrition_basis?.scale_factor).toBe(0.5);
     expect(edit.meal.items[1]).toMatchObject({ food_name: other.food_name, calories: 100 });
     expect(edit.meal.totals.calories).toBe(190);
 
@@ -134,7 +136,7 @@ describe('runMealAssistant', () => {
     expect(saved.next_state.saved).toBe(true);
     expect(saveMeal).toHaveBeenCalledOnce();
     expect(saveMeal.mock.calls[0]?.[0].items).toMatchObject([
-      { sourceId: sticks.sourceId, quantity: 30, unit: 'g', calories: 90 },
+      { id: sticks.id, sourceId: sticks.sourceId, quantity: 30, unit: 'g', calories: 90 },
       { food_name: other.food_name, calories: 100 },
     ]);
   });

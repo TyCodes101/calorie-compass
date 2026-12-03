@@ -54,11 +54,11 @@ function buildStoredItemNotes(item: ParsedFoodItem) {
   ].filter(Boolean);
 
   if (!traceParts.length) {
-    return baseNotes || null;
+    return [baseNotes, item.nutrition_basis ? `Internal nutrition basis: ${JSON.stringify(item.nutrition_basis)}` : null].filter(Boolean).join('\n') || null;
   }
 
   const traceText = `Trace: ${traceParts.join(' | ')}`;
-  return baseNotes ? `${baseNotes}\n\n${traceText}` : traceText;
+  return [baseNotes ? `${baseNotes}\n\n${traceText}` : traceText, item.nutrition_basis ? `Internal nutrition basis: ${JSON.stringify(item.nutrition_basis)}` : null].filter(Boolean).join('\n');
 }
 
 async function normalizeMealPayload(payload: SaveMealPayload) {
@@ -67,6 +67,7 @@ async function normalizeMealPayload(payload: SaveMealPayload) {
   const mealType = toMealType(payload.meal_type);
   const persistableCatalogFoodIds = await getPersistableCatalogFoodIds(payload.items.map((item) => item.catalog_food_id ?? null));
   const normalizedItems = payload.items.map((item) => ({
+    ...(item.id ? { id: item.id } : {}),
     foodName: item.food_name,
     quantity: sanitizeNumber(item.quantity || 1),
     unit: item.unit || 'serving',
@@ -158,7 +159,11 @@ export async function saveConfirmedMeal(payload: SaveMealPayload) {
           totalSugar: totals.sugar,
           totalSodium: totals.sodium,
           items: {
-            create: normalizedItems,
+            create: normalizedItems.map((item) => {
+              const persistedItem = { ...item };
+              delete persistedItem.id;
+              return persistedItem;
+            }),
           },
         },
         include: { items: true },
@@ -230,10 +235,7 @@ export async function updateSavedMeal(mealId: string, payload: SaveMealPayload) 
       id: mealId,
       userId: user.id,
     },
-    select: {
-      id: true,
-      date: true,
-    },
+      include: { items: { select: { id: true } } },
   });
 
   if (!existingMeal) {
@@ -260,6 +262,21 @@ export async function updateSavedMeal(mealId: string, payload: SaveMealPayload) 
     });
 
     const meal = await prisma.$transaction(async (tx) => {
+      const existingItemIds = new Set(existingMeal.items.map((item) => item.id));
+      const retainedItemIds: string[] = [];
+      for (const normalizedItem of normalizedItems) {
+        const { id: itemId, ...itemData } = normalizedItem;
+        if (itemId && existingItemIds.has(itemId)) {
+          await tx.foodItem.update({ where: { id: itemId }, data: itemData });
+          retainedItemIds.push(itemId);
+        } else {
+          await tx.foodItem.create({ data: { ...itemData, mealId: existingMeal.id } });
+        }
+      }
+      await tx.foodItem.deleteMany({
+        where: { mealId: existingMeal.id, ...(retainedItemIds.length ? { id: { notIn: retainedItemIds } } : {}) },
+      });
+
       const updatedMeal = await tx.meal.update({
         where: { id: existingMeal.id },
         data: {
@@ -275,10 +292,6 @@ export async function updateSavedMeal(mealId: string, payload: SaveMealPayload) 
           totalFiber: totals.fiber,
           totalSugar: totals.sugar,
           totalSodium: totals.sodium,
-          items: {
-            deleteMany: {},
-            create: normalizedItems,
-          },
         },
         include: { items: true },
       });

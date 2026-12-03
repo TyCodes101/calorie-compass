@@ -38,6 +38,7 @@ const assistantMemoryServingSchema = z.object({
 const assistantMemoryCorrectionSchema = z.object({
   text: z.string(),
   count: z.number().int().positive().default(1),
+  firstUsedAt: z.string().nullable().default(null),
   lastUsedAt: z.string().nullable().default(null),
 });
 
@@ -58,11 +59,16 @@ export const assistantMemorySchema = z.object({
   commonBrands: z.array(assistantMemoryNamedStatSchema).default([]),
   preferredServingSizes: z.array(assistantMemoryServingSchema).default([]),
   commonCorrections: z.array(assistantMemoryCorrectionSchema).default([]),
+  correctionSignals: z.array(assistantMemoryCorrectionSchema).default([]),
   mealTiming: z.array(assistantMemoryMealTimingSchema).default([]),
 });
 
 export type AssistantMemoryMeal = z.infer<typeof assistantMemoryMealSchema>;
 export type AssistantMemorySnapshot = z.infer<typeof assistantMemorySchema>;
+
+export function assistantMemoryStorageKeyForScope(scopeId: string) {
+  return `${assistantMemoryStorageKey}:${encodeURIComponent(scopeId.trim())}`;
+}
 
 type AssistantMemorySeedInput = {
   favoriteMeals?: FavoriteMealSummary[];
@@ -275,6 +281,7 @@ export function createEmptyAssistantMemory(): AssistantMemorySnapshot {
     commonBrands: [],
     preferredServingSizes: [],
     commonCorrections: [],
+    correctionSignals: [],
     mealTiming: [],
   });
 }
@@ -369,19 +376,40 @@ export function rememberAssistantCorrection(memory: AssistantMemorySnapshot, tex
     return memory;
   }
 
+  const normalized = normalizeText(trimmed);
+  const isStandingPreference = /\bmy usual\b|\balways\s+(?:use|want|prefer|order|drink|eat|mean)\b|\bwhen i say\b/i.test(trimmed);
+  const day = (value: string | null | undefined) => value?.slice(0, 10) ?? null;
   const nextCorrections = [...memory.commonCorrections];
-  const index = nextCorrections.findIndex((entry) => normalizeText(entry.text) === normalizeText(trimmed));
+  const index = nextCorrections.findIndex((entry) => normalizeText(entry.text) === normalized);
+  const nextSignals = [...memory.correctionSignals];
+  const signalIndex = nextSignals.findIndex((entry) => normalizeText(entry.text) === normalized);
 
   if (index >= 0) {
+    if (day(nextCorrections[index]?.lastUsedAt) === day(occurredAt)) return memory;
     nextCorrections[index] = {
       ...nextCorrections[index],
       count: nextCorrections[index].count + 1,
       lastUsedAt: occurredAt,
     };
+    return { ...memory, updatedAt: occurredAt, commonCorrections: rankByUsage(nextCorrections).slice(0, 16) };
+  }
+
+  if (!isStandingPreference && signalIndex < 0) {
+    nextSignals.push({ text: trimmed, count: 1, firstUsedAt: occurredAt, lastUsedAt: occurredAt });
+    return { ...memory, updatedAt: occurredAt, correctionSignals: rankByUsage(nextSignals).slice(0, 32) };
+  }
+
+  if (!isStandingPreference && signalIndex >= 0) {
+    const previous = nextSignals[signalIndex]!;
+    if (day(previous.lastUsedAt) === day(occurredAt)) return memory;
+    nextSignals.splice(signalIndex, 1);
+    nextCorrections.push({ text: previous.text, count: 2, firstUsedAt: previous.firstUsedAt, lastUsedAt: occurredAt });
   } else {
+    if (signalIndex >= 0) nextSignals.splice(signalIndex, 1);
     nextCorrections.push({
       text: trimmed,
       count: 1,
+      firstUsedAt: occurredAt,
       lastUsedAt: occurredAt,
     });
   }
@@ -390,6 +418,7 @@ export function rememberAssistantCorrection(memory: AssistantMemorySnapshot, tex
     ...memory,
     updatedAt: occurredAt,
     commonCorrections: rankByUsage(nextCorrections).slice(0, 16),
+    correctionSignals: nextSignals,
   };
 }
 
@@ -464,7 +493,10 @@ export function mergeAssistantMemorySnapshots(base: AssistantMemorySnapshot, see
     }
 
     existingCorrections.add(normalized);
-    nextMemory = rememberAssistantCorrection(nextMemory, correction.text, correction.lastUsedAt ?? undefined);
+    nextMemory = {
+      ...nextMemory,
+      commonCorrections: rankByUsage([...nextMemory.commonCorrections, correction]).slice(0, 16),
+    };
   }
 
   return nextMemory;

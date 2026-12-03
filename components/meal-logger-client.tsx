@@ -27,7 +27,7 @@ import {
 import { AppModal } from '@/components/app-modal';
 import type { MealAssistantContext, MealAssistantResponse, MealAssistantState } from '@/lib/ai/mealAssistantSchema';
 import {
-  assistantMemoryStorageKey,
+  assistantMemoryStorageKeyForScope,
   createEmptyAssistantMemory,
   mergeAssistantMemorySnapshots,
   parseAssistantMemory,
@@ -90,6 +90,7 @@ type QuickLogProps = {
   favoriteMeals?: FavoriteMealSummary[];
   recentMeals?: RecentMealQuickLog[];
   seedAssistantMemory?: AssistantMemorySnapshot | null;
+  assistantMemoryScopeId?: string | null;
   nutritionPreferences?: string | null;
   userName?: string | null;
   proteinGoal?: number | null;
@@ -828,6 +829,7 @@ export function MealLoggerClient({
   favoriteMeals = [],
   recentMeals = [],
   seedAssistantMemory = null,
+  assistantMemoryScopeId = null,
   nutritionPreferences = null,
   userName = null,
   proteinGoal = null,
@@ -885,10 +887,22 @@ export function MealLoggerClient({
       userName,
     }),
   );
+  const memoryStorageKey = useMemo(() => {
+    let scopeId = assistantMemoryScopeId?.trim();
+    if (!scopeId && typeof window !== 'undefined') {
+      const guestKey = 'calorie-compass.guest-memory-scope';
+      scopeId = window.localStorage.getItem(guestKey) ?? '';
+      if (!scopeId) {
+        scopeId = globalThis.crypto?.randomUUID?.() ?? `guest-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        window.localStorage.setItem(guestKey, scopeId);
+      }
+    }
+    return assistantMemoryStorageKeyForScope(scopeId || 'guest-server');
+  }, [assistantMemoryScopeId]);
   const [assistantMemory, setAssistantMemory] = useState<AssistantMemorySnapshot>(() => {
     const localMemory = typeof window === 'undefined'
       ? createEmptyAssistantMemory()
-      : parseAssistantMemory(window.localStorage.getItem(assistantMemoryStorageKey));
+      : parseAssistantMemory(window.localStorage.getItem(memoryStorageKey));
 
     return mergeAssistantMemorySnapshots(localMemory, seedAssistantMemory);
   });
@@ -982,8 +996,8 @@ export function MealLoggerClient({
       return;
     }
 
-    window.localStorage.setItem(assistantMemoryStorageKey, JSON.stringify(assistantMemory));
-  }, [assistantMemory]);
+    window.localStorage.setItem(memoryStorageKey, JSON.stringify(assistantMemory));
+  }, [assistantMemory, memoryStorageKey]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {

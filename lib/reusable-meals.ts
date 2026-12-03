@@ -1,4 +1,4 @@
-import type { ParsedFoodItem } from '@/lib/ai/types';
+import { parsedFoodItemSchema, type ParsedFoodItem } from '@/lib/ai/types';
 import { getPersistableCatalogFoodIds } from '@/lib/catalog-persistence';
 import { getCurrentUserWithProfile, hasDatabaseConnectionString } from '@/lib/current-user';
 import { logConnectionReady, logWriteFailure, logWriteStart, logWriteSuccess } from '@/lib/persistence';
@@ -17,6 +17,7 @@ type TemplateInput = {
 };
 
 type StoredMealItemLike = {
+  id?: string;
   foodName: string;
   quantity: number;
   unit: string;
@@ -112,8 +113,20 @@ function toParsedFoodItem(item: StoredMealItemLike | StoredReusableMealItemLike)
   const sourceType = isReusableMealItemLike(item) ? item.sourceType : item.nutritionSourceType;
   const sourceName = isReusableMealItemLike(item) ? item.sourceName : item.nutritionSourceName;
   const isTrusted = isReusableMealItemLike(item) ? item.isTrusted : sourceType !== 'AI_ESTIMATE';
+  const internalBasisPrefix = 'Internal nutrition basis: ';
+  const basisLine = item.notes?.split('\n').find((line) => line.startsWith(internalBasisPrefix));
+  let nutritionBasis: ParsedFoodItem['nutrition_basis'] = null;
+  if (basisLine) {
+    try {
+      nutritionBasis = parsedFoodItemSchema.shape.nutrition_basis.parse(JSON.parse(basisLine.slice(internalBasisPrefix.length)));
+    } catch {
+      nutritionBasis = null;
+    }
+  }
+  const displayNotes = item.notes?.split('\n').filter((line) => !line.startsWith(internalBasisPrefix)).join('\n') || null;
 
   return {
+    ...(!isReusableMealItemLike(item) && item.id ? { id: item.id } : {}),
     food_name: item.foodName,
     quantity: item.quantity,
     unit: item.unit,
@@ -124,7 +137,8 @@ function toParsedFoodItem(item: StoredMealItemLike | StoredReusableMealItemLike)
     fiber: item.fiber,
     sugar: item.sugar,
     sodium: item.sodium,
-    notes: item.notes ?? null,
+    notes: displayNotes,
+    nutrition_basis: nutritionBasis,
     is_trusted: Boolean(isTrusted),
     source_type: sourceType ?? null,
     source_name: sourceName ?? null,

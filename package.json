@@ -13,7 +13,7 @@
     "test:assistant": "vitest run tests/assistant-qa.test.ts",
     "test:food-intelligence": "vitest run tests/food-intelligence-engine.test.ts tests/food-intelligence-release-corpus.test.ts tests/food-search-regression.test.ts tests/food-search-service.test.ts tests/nutrition-provider-integration.test.ts tests/nutrition-provider-query-matrix.test.ts --pool=forks --maxWorkers=1 --no-file-parallelism",
     "test:food-search": "vitest run tests/food-search.test.ts tests/food-search-regression.test.ts tests/food-search-route.test.ts tests/food-search-service.test.ts tests/barcode-lookup.test.ts --pool=forks --maxWorkers=1 --no-file-parallelism",
-    "test:food-trust": "vitest run tests/food-trust-firewall.test.ts tests/food-trust-identity.test.ts tests/food-trust-plausibility.test.ts tests/food-trust-prep.test.ts tests/food-trust-units.test.ts tests/food-trust-meal-split.test.ts tests/food-trust-route-wiring.test.ts --pool=forks --maxWorkers=1 --no-file-parallelism",
+    "test:food-trust": "vitest run tests/food-trust-firewall.test.ts tests/food-trust-identity.test.ts tests/food-trust-plausibility.test.ts tests/food-trust-prep.test.ts tests/food-trust-units.test.ts tests/food-trust-meal-split.test.ts tests/food-trust-corrections.test.ts tests/food-trust-route-wiring.test.ts --pool=forks --maxWorkers=1 --no-file-parallelism",
     "test:release-food": "npm run test:food-intelligence && npm run test:food-search && npm run qa:assistant && npm run test:food-trust && npm run reliability:nutrition && npm run accuracy:nutrition && npm run accuracy:v2",
     "smoke:preview": "node scripts/preview-food-intelligence-smoke.mjs",
     "scan:secrets": "node scripts/scan-secrets.mjs",
