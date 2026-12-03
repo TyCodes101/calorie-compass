@@ -34,6 +34,10 @@ const sections: { heading: string; body: React.ReactNode }[] = [
           <strong>Service logs:</strong> we record actions such as saving a meal and related technical errors to keep
           the app working. Some records include the account or guest identifier.
         </li>
+        <li>
+          <strong>Diagnostics:</strong> we use limited error and connection reports to keep MacroMesh working.
+          iPhone reports are optional under Profile → Privacy &amp; About. Reports omit meal text and account details.
+        </li>
       </ul>
     ),
   },
@@ -75,6 +79,9 @@ const sections: { heading: string; body: React.ReactNode }[] = [
         <li>
           <strong>Apple</strong> handles Sign in with Apple if you use it.
         </li>
+        <li>
+          <strong>Sentry</strong> processes error reports when monitoring is enabled.
+        </li>
       </ul>
     ),
   },
@@ -83,7 +90,8 @@ const sections: { heading: string; body: React.ReactNode }[] = [
     body: (
       <p>
         If you use Sign in with Apple, you can export your data or permanently delete your account from the Account section of Profile in the iOS app. Deleting your account
-        removes your meals, profile, weight entries, and sign-in links from our database. Guests can use Profile → Delete my
+        removes your meals, profile, weight entries, and sign-in links from our database. We attempt to revoke the Apple
+        sign-in token when one is available. Guests can use Profile → Delete my
         data to remove the data tied to their session. Anyone can email us for help exporting or deleting their data.
       </p>
     ),

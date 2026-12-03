@@ -8,6 +8,11 @@ public enum DesignTokens {
     public static let radiusMedium: CGFloat = 16
     public static let radiusSmall: CGFloat = 10
     public static let spacing: CGFloat = 16
+    static let readableSecondary = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.62, green: 0.72, blue: 0.68, alpha: 1)
+            : UIColor(red: 0.29, green: 0.36, blue: 0.32, alpha: 1)
+    })
     public static let elevation: CGFloat = 8
 
     // Tab bar clearance: prevents scroll content + bottom CTAs from being obscured by the iOS tab bar.
@@ -28,6 +33,7 @@ public extension View {
 
 // Progress Bar
 public struct ProgressBar: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let progress: Double    // 0...1
     let color: Color
     let background: Color
@@ -44,7 +50,7 @@ public struct ProgressBar: View {
                 RoundedRectangle(cornerRadius: DesignTokens.radiusSmall)
                     .fill(color)
                     .frame(width: max(4, proxy.size.width * progress), alignment: .leading)
-                    .animation(.easeInOut(duration: 0.35), value: progress)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: progress)
             }
         }
         .frame(height: 10)
@@ -66,7 +72,7 @@ public struct MetricTile: View {
     }
     public var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: icon).font(.largeTitle).foregroundColor(tint)
+            Image(systemName: icon).font(.largeTitle).foregroundColor(tint).accessibilityHidden(true)
             Text(value).font(.title2.bold()).foregroundColor(.primary)
             Text(title).font(.caption.bold()).foregroundColor(.secondary)
         }
@@ -92,7 +98,7 @@ public struct Badge: View {
             .font(.caption2.bold())
             .padding(.horizontal, 8).padding(.vertical, 2)
             .background(color.opacity(0.1))
-            .foregroundColor(color)
+            .foregroundColor(MacroMeshTheme.text)
             .clipShape(Capsule())
     }
 }

@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { deleteNativeAccount } from '@/lib/account-lifecycle';
 import { isGuestUser } from '@/lib/auth-session';
 import { getNativeAccountSessionFromRequest } from '@/lib/auth/native-session';
+import { apiFailure } from '@/lib/observability/log';
 
 function nativeSessionErrorResponse(result: Extract<Awaited<ReturnType<typeof getNativeAccountSessionFromRequest>>, { ok: false }>) {
   return NextResponse.json(
@@ -27,13 +28,17 @@ export async function DELETE(request: Request) {
     }, { status: 403 });
   }
 
-  const result = await deleteNativeAccount({
-    accountUserId: nativeSession.session.userId,
-  });
+  try {
+    const result = await deleteNativeAccount({
+      accountUserId: nativeSession.session.userId,
+    });
 
-  return NextResponse.json({
-    ok: true,
-    code: 'NATIVE_ACCOUNT_DELETED',
-    ...result,
-  });
+    return NextResponse.json({
+      ok: true,
+      code: 'NATIVE_ACCOUNT_DELETED',
+      ...result,
+    });
+  } catch {
+    return apiFailure('/api/account/native/delete');
+  }
 }

@@ -82,6 +82,8 @@ const prismaMocks = vi.hoisted(() => {
 vi.mock('@/lib/prisma', () => ({
   prisma: prismaMocks.prisma,
 }));
+const apple = vi.hoisted(() => ({ revokeRefreshToken: vi.fn() }));
+vi.mock('@/lib/auth/apple-account-tokens', () => ({ revokeAppleRefreshToken: apple.revokeRefreshToken }));
 
 function request(path: string, init: RequestInit = {}) {
   return new Request(`http://localhost${path}`, init);
@@ -115,6 +117,7 @@ describe('native account lifecycle routes', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.stubEnv('DATABASE_URL', 'postgresql://unit-test');
+    vi.stubEnv('SENTRY_DSN', '');
     vi.setSystemTime(new Date('2026-05-27T12:00:00.000Z'));
     prismaMocks.prisma.$transaction.mockImplementation(async (callback) => callback(prismaMocks.tx));
     prismaMocks.prisma.nativeSession.findUnique.mockResolvedValue(activeSession());
@@ -123,6 +126,7 @@ describe('native account lifecycle routes', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.clearAllMocks();
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
   });
 
@@ -143,6 +147,7 @@ describe('native account lifecycle routes', () => {
     expect((await response.json()).code).toBe('GUEST_DATA_DELETED');
     expect(prismaMocks.tx.meal.deleteMany).toHaveBeenCalledWith({ where: { userId: 'guest-a' } });
     expect(prismaMocks.tx.user.delete).toHaveBeenCalledWith({ where: guest });
+    expect(apple.revokeRefreshToken).not.toHaveBeenCalled();
   });
 
   it('refuses signed-in accounts at the guest endpoint', async () => {
@@ -370,7 +375,10 @@ describe('native account lifecycle routes', () => {
     expect(prismaMocks.prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('deletes only the authenticated native account scope and revokes its active sessions', async () => {
+  it('deletes only the authenticated account and revokes active sessions even if Apple is unavailable', async () => {
+    prismaMocks.prisma.userAuthProvider.findMany.mockResolvedValue([{ appleRefreshToken: 'fixture-refresh-token' }]);
+    apple.revokeRefreshToken.mockRejectedValueOnce(new Error('fixture upstream failure'));
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     prismaMocks.tx.userProfile.deleteMany.mockResolvedValue({ count: 1 });
     prismaMocks.tx.meal.deleteMany.mockResolvedValue({ count: 2 });
     prismaMocks.tx.reusableMeal.deleteMany.mockResolvedValue({ count: 1 });
@@ -395,6 +403,8 @@ describe('native account lifecycle routes', () => {
       authProviders: 1,
     });
     expect(payload.revokedSessions).toBe(2);
+    expect(apple.revokeRefreshToken).toHaveBeenCalledExactlyOnceWith('fixture-refresh-token');
+    expect(warning).toHaveBeenCalledExactlyOnceWith('Apple tokens could not be loaded for account deletion.');
     expect(prismaMocks.tx.nativeSession.updateMany).toHaveBeenCalledWith({
       where: { userId: 'account-user-1', revokedAt: null },
       data: { revokedAt: new Date('2026-05-27T12:00:00.000Z') },

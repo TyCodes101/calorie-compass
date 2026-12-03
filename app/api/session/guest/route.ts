@@ -3,8 +3,12 @@ import { NextResponse } from 'next/server';
 import { buildAccountFoundationSnapshot, getPreferredUserName } from '@/lib/auth-session';
 import { issueNativeGuestSession } from '@/lib/auth/native-session';
 import { hasDatabaseConnectionString } from '@/lib/current-user';
+import { guardRoute } from '@/lib/rate-limit/route';
+import { apiFailure } from '@/lib/observability/log';
 
-export async function POST() {
+export async function POST(request: Request) {
+  const limited = await guardRoute(request, 'guest');
+  if (limited) return limited;
   if (!hasDatabaseConnectionString()) {
     return NextResponse.json({
       account: buildAccountFoundationSnapshot({
@@ -26,7 +30,8 @@ export async function POST() {
     });
   }
 
-  const issued = await issueNativeGuestSession();
+  const issued = await issueNativeGuestSession().catch(() => null);
+  if (!issued) return apiFailure('/api/session/guest');
 
   return NextResponse.json({
     account: buildAccountFoundationSnapshot(issued.user),

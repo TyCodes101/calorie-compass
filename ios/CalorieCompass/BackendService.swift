@@ -678,6 +678,7 @@ struct PostMealResponse: Codable {
     let dashboard: DashboardResponse?
     let localOnly: Bool?
     let error: String?
+    var existingMealId: String? = nil
 }
 
 struct MealResponse: Codable, Equatable, Identifiable {
@@ -1324,33 +1325,54 @@ class BackendService {
     }
 
     @discardableResult
-    private static func perform<T: Decodable>(_ urlRequest: URLRequest, completion: @escaping (Result<T, Error>) -> Void) -> URLSessionDataTask {
-        let task = URLSession.shared.dataTask(with: urlRequest) { data, response, error in
-            if let error = error {
-                completion(.failure(mapTransportError(error)))
-                return
-            }
-            guard let httpResponse = response as? HTTPURLResponse else {
-                completion(.failure(BackendError.malformedResponse))
-                return
-            }
-            guard let data = data, !data.isEmpty else {
-                completion(.failure(BackendError.noData))
-                return
-            }
-            if !(200...299).contains(httpResponse.statusCode) {
-                completion(.failure(mapHTTPError(statusCode: httpResponse.statusCode, data: data)))
-                return
-            }
-            do {
-                let decoded = try JSONDecoder().decode(T.self, from: data)
-                completion(.success(decoded))
-            } catch {
-                completion(.failure(BackendError.malformedResponse))
+    private static func perform<T: Decodable>(
+        _ urlRequest: URLRequest,
+        recover: ((Int, Data) -> T?)? = nil,
+        completion: @escaping (Result<T, Error>) -> Void
+    ) -> Task<Void, Never> {
+        Task {
+            let path = urlRequest.url?.path ?? ""
+            for attempt in 0...1 {
+                if Task.isCancelled { return }
+                do {
+                    let (data, response) = try await URLSession.shared.data(for: urlRequest)
+                    if Task.isCancelled { return }
+                    guard let http = response as? HTTPURLResponse else {
+                        completion(.failure(BackendError.malformedResponse))
+                        return
+                    }
+                    if !(200...299).contains(http.statusCode) {
+                        if let recovered = recover?(http.statusCode, data) {
+                            completion(.success(recovered))
+                            return
+                        }
+                        if attempt == 0, BackendRetryPolicy.shouldRetry(method: urlRequest.httpMethod, status: http.statusCode) {
+                            try await Task.sleep(for: .milliseconds(Int.random(in: 150...350)))
+                            continue
+                        }
+                        if http.statusCode >= 500 { AppErrorReporter.shared.backendFailure(path: path, status: http.statusCode) }
+                        completion(.failure(mapHTTPError(statusCode: http.statusCode, data: data)))
+                        return
+                    }
+                    guard !data.isEmpty else {
+                        completion(.failure(BackendError.noData))
+                        return
+                    }
+                    do { completion(.success(try JSONDecoder().decode(T.self, from: data))) }
+                    catch { completion(.failure(BackendError.malformedResponse)) }
+                    return
+                } catch {
+                    if Task.isCancelled { return }
+                    if attempt == 0, BackendRetryPolicy.shouldRetry(method: urlRequest.httpMethod, error: error) {
+                        try? await Task.sleep(for: .milliseconds(Int.random(in: 150...350)))
+                        continue
+                    }
+                    AppErrorReporter.shared.backendFailure(path: path, status: 0)
+                    completion(.failure(mapTransportError(error)))
+                    return
+                }
             }
         }
-        task.resume()
-        return task
     }
 
     static func mapHTTPError(statusCode: Int, data: Data?) -> BackendError {
@@ -1397,6 +1419,8 @@ class BackendService {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.timeoutInterval = 20
+        let consent = UserDefaults.standard.string(forKey: AIMealLoggingConsent.storageKey)
+        request.setValue(consent == AIMealLoggingConsent.granted.rawValue ? "granted" : "denied", forHTTPHeaderField: "X-MacroMesh-AI-Consent")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("ios", forHTTPHeaderField: "X-Calorie-Compass-Client")
         // Lets the server file meals under the user's own calendar day instead of the UTC day.
@@ -1488,7 +1512,16 @@ class BackendService {
     static func saveConfirmedMeal(request body: PostMealRequest, completion: @escaping (Result<PostMealResponse, Error>) -> Void) {
         guard var urlRequest = request(path: "api/meals", method: "POST") else { completion(.failure(BackendError.badURL)); return }
         do { urlRequest.httpBody = try JSONEncoder().encode(body) } catch { completion(.failure(error)); return }
-        perform(urlRequest, completion: completion)
+        perform(urlRequest, recover: { status, data in
+            recoveredMealSave(status: status, data: data, idempotencyKey: body.idempotency_key)
+        }, completion: completion)
+    }
+
+    static func recoveredMealSave(status: Int, data: Data, idempotencyKey: String?) -> PostMealResponse? {
+        guard status == 409, let idempotencyKey, !idempotencyKey.isEmpty,
+              let error = try? JSONDecoder().decode(APIErrorResponse.self, from: data),
+              error.duplicate == true, let id = error.mealId, !id.isEmpty else { return nil }
+        return PostMealResponse(meal: nil, dashboard: nil, localOnly: false, error: nil, existingMealId: id)
     }
 
     static func fetchReusableMeals(completion: @escaping (Result<ReusableMealsResponse, Error>) -> Void) {
@@ -1497,7 +1530,7 @@ class BackendService {
     }
 
     @discardableResult
-    static func searchFoods(query: String, completion: @escaping (Result<FoodSearchResponse, Error>) -> Void) -> URLSessionDataTask? {
+    static func searchFoods(query: String, completion: @escaping (Result<FoodSearchResponse, Error>) -> Void) -> Task<Void, Never>? {
         guard let urlRequest = request(path: "api/food-search", method: "GET", queryItems: [URLQueryItem(name: "q", value: query)]) else { completion(.failure(BackendError.badURL)); return nil }
         return perform(urlRequest, completion: completion)
     }
@@ -1633,4 +1666,6 @@ private struct CreateWeightEntryResponse: Codable {
 
 private struct APIErrorResponse: Codable {
     let error: String?
+    let duplicate: Bool?
+    let mealId: String?
 }

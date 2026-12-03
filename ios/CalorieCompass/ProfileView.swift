@@ -770,7 +770,7 @@ private struct MacroTargetTile: View {
                 Spacer()
             }
             Text(value)
-                .font(.system(size: 26, weight: .bold, design: .rounded))
+                .font(.system(.title2, design: .rounded, weight: .bold))
                 .foregroundColor(MacroMeshTheme.text)
                 .minimumScaleFactor(0.75)
             Text(title)
@@ -894,7 +894,7 @@ struct WeightEntrySheet: View {
                 SectionHeader("Current weight", subtitle: latestDateText)
                 HStack(alignment: .lastTextBaseline, spacing: 8) {
                     Text(latestWeight.map { String(format: "%.1f", $0) } ?? "—")
-                        .font(.system(size: 44, weight: .bold, design: .rounded))
+                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
                         .foregroundColor(MacroMeshTheme.text)
                     Text("lbs")
                         .font(.headline)

@@ -8,6 +8,8 @@ import SwiftUI
 
 @main
 struct CalorieCompassApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     var body: some Scene {
         WindowGroup {
             ContentView()

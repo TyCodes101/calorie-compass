@@ -2,7 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": {
-      "codex/app-review-ready": false
+      "codex/app-review-ready": false,
+      "codex/release-candidate": false
     }
   }
 }

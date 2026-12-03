@@ -4,6 +4,22 @@ import AVFoundation
 import XCTest
 @testable import CalorieCompass
 
+final class BackendRetryPolicyTests: XCTestCase {
+    func testLostSaveResponseUsesTheAlreadySavedMealOnRetry() {
+        let data = Data(#"{"error":"That meal was already saved.","duplicate":true,"mealId":"existing-meal"}"#.utf8)
+        XCTAssertEqual(BackendService.recoveredMealSave(status: 409, data: data, idempotencyKey: "review-id")?.existingMealId, "existing-meal")
+        XCTAssertNil(BackendService.recoveredMealSave(status: 409, data: data, idempotencyKey: nil))
+        XCTAssertNil(BackendService.recoveredMealSave(status: 503, data: data, idempotencyKey: "review-id"))
+    }
+
+    func testRetryOnlyAppliesToReadsAndTransientFailures() {
+        XCTAssertTrue(BackendRetryPolicy.shouldRetry(method: "GET", status: 503))
+        XCTAssertFalse(BackendRetryPolicy.shouldRetry(method: "GET", status: 429))
+        XCTAssertFalse(BackendRetryPolicy.shouldRetry(method: "POST", status: 503))
+        XCTAssertTrue(BackendRetryPolicy.shouldRetry(method: "GET", error: URLError(.networkConnectionLost)))
+        XCTAssertFalse(BackendRetryPolicy.shouldRetry(method: "POST", error: URLError(.notConnectedToInternet)))
+    }
+}
 final class MealManagementTests: XCTestCase {
     func testMealDraftBuildsBackendPatchPayload() {
         let meal = Self.sampleMeal()

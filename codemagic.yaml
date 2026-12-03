@@ -199,8 +199,8 @@ workflows:
               [[ -f "$log" && "$log" != "$log_dir/release-unsigned.log" ]] || continue
               printf '\n--- %s ---\n' "$(basename "$log")" >&2
               awk 'tolower($0) ~ /error:|code signing error|provisioning profile|requires a development team|no profiles for|no signing certificate|entitlement|[ *](archive|export) failed|command .* failed|abort trap|ld: / && ++count <= 80 { print NR ": " $0 }' "$log" >&2
-              echo "Last 40 lines:" >&2
-              tail -n 40 "$log" >&2
+              echo "Last 80 lines:" >&2
+              tail -n 80 "$log" >&2
             done
             echo "================ END ARCHIVE/EXPORT FAILED ================" >&2
             exit "$build_status"

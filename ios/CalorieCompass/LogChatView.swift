@@ -307,6 +307,7 @@ struct LogChatView: View {
     @State private var isDeletingRecentSavedMeal = false
     @State private var recentSavedMeal: RecentSavedMealSnapshot?
     @State private var saveError: String? = nil
+    @State private var saveAttempt: (signature: String, key: String)?
     @State private var composerHeight: CGFloat = 0
     @FocusState private var mealInputFocused: Bool
     private let stabilityReporter = ConsoleStabilityReporter()
@@ -332,6 +333,7 @@ struct LogChatView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 14) {
+                            OfflineStatusBanner()
                             MacroMeshGradientHeader(
                                 eyebrow: "MacroMesh",
                                 title: "LogBot",
@@ -364,9 +366,7 @@ struct LogChatView: View {
                                         .foregroundColor(MacroMeshTheme.muted)
                                 }
                                 if let saveError {
-                                    Text(saveError)
-                                        .font(.caption)
-                                        .foregroundColor(.red)
+                                    InlineRecoveryCard(message: saveError) { saveMeal(items: reviewItems) }
                                 }
                                 if let suggestion = learnedSuggestion {
                                     LearnedMealSuggestionCard(
@@ -382,7 +382,7 @@ struct LogChatView: View {
                                 Link("Report a problem with this estimate", destination: AppConfig.estimateReportURL(mealID: mealID))
                                     .font(.caption)
                             }
-                            if let error {
+                            if let error, !showReviewCard || saveError == nil {
                                 InlineRecoveryCard(message: error, retry: retryFailedMessage)
                             }
                             Color.clear
@@ -856,18 +856,18 @@ struct LogChatView: View {
             return
         }
 
-        // If a draft meal is still active but the user typed a fresh food entry,
-        // reset the draft so the backend doesn't treat it like a correction.
-        if !reviewItems.isEmpty && MealAssistantClientLogic.shouldStartNewMealDraft(message: userMessage, activeItems: reviewItems.map { $0.asMealRequestItem() }) {
-            discardActiveMeal()
-        }
+        let activeItems = reviewItems.map { $0.asMealRequestItem() }
+        let startsNewDraft = !activeItems.isEmpty &&
+            MealAssistantClientLogic.shouldStartNewMealDraft(message: userMessage, activeItems: activeItems)
 
         isLoading = true
         error = nil
         retryMessage = nil
 
         let conversationHistory = messages
-        let requestState = buildAssistantRequestState(for: userMessage)
+        let requestState = startsNewDraft
+            ? MealAssistantClientLogic.applyingMealType(selectedMealType, to: MealAssistantState())
+            : buildAssistantRequestState(for: userMessage)
         let req = MealAssistantRequest(
             message: userMessage,
             state: requestState,
@@ -906,7 +906,7 @@ struct LogChatView: View {
                         saved: resp.next_state.saved
                     )
                     messages.append(MealAssistantTranscriptMessage(role: "assistant", text: assistantReply))
-                    if MealAssistantClientLogic.shouldPreserveActiveMeal(currentItems: activeItemsBeforeResponse, responseItems: authoritativeItems, responseSaved: resp.next_state.saved, incomingUserMessage: userMessage) {
+                    if !startsNewDraft && MealAssistantClientLogic.shouldPreserveActiveMeal(currentItems: activeItemsBeforeResponse, responseItems: authoritativeItems, responseSaved: resp.next_state.saved, incomingUserMessage: userMessage) {
                         assistantState = resp.next_state
                         assistantState.currentMealItems = activeItemsBeforeResponse
                         selectedMealType = assistantState.mealType
@@ -929,6 +929,7 @@ struct LogChatView: View {
                     sessionStore.apply(err)
                     stabilityReporter.record(.networkFailure(screen: "Log", message: err.localizedDescription))
                     retryMessage = userMessage
+                    if inputText.isEmpty { inputText = userMessage }
                     error = RetryCopy.nonDestructiveFailure(action: "send that meal description", error: err)
                 }
             }
@@ -1073,6 +1074,7 @@ struct LogChatView: View {
     }
 
     private func resetAssistantDraft() {
+        saveAttempt = nil
         activeMealAssistantRequestID = nil
         assistantState = MealAssistantState()
         reviewItems.removeAll()
@@ -1080,6 +1082,7 @@ struct LogChatView: View {
     }
 
     func saveMeal(items: [MealItem]) {
+        guard !isLoading else { return }
         let requestItems = items.map { $0.asMealRequestItem() }
         let saveSignature = MealAssistantClientLogic.saveSignature(for: requestItems)
         if let recentSavedMeal, recentSavedMeal.signature == saveSignature, Date().timeIntervalSince(recentSavedMeal.savedAt) <= 8 {
@@ -1096,14 +1099,18 @@ struct LogChatView: View {
         }
         isSavingMeal = true
         saveError = nil
+        error = nil
+        let pending = MealAssistantClientLogic.pendingSaveMetadata(from: assistantState)
+        let key = pending.key ?? (saveAttempt?.signature == saveSignature ? saveAttempt?.key : nil) ?? UUID().uuidString
+        saveAttempt = (saveSignature, key)
         let req = PostMealRequest(
             meal_type: assistantState.mealType,
             confidence_score: assistantState.confidenceScore,
             raw_text: assistantState.currentMealText,
             source_reusable_meal_id: assistantState.sourceReusableMealId,
-            pending_meal_id: MealAssistantClientLogic.pendingSaveMetadata(from: assistantState).id,
-            pending_meal_version: MealAssistantClientLogic.pendingSaveMetadata(from: assistantState).version,
-            idempotency_key: MealAssistantClientLogic.pendingSaveMetadata(from: assistantState).key,
+            pending_meal_id: pending.id,
+            pending_meal_version: pending.version,
+            idempotency_key: key,
             notes: nil,
             date: nil,
             items: requestItems
@@ -1113,6 +1120,7 @@ struct LogChatView: View {
                 isSavingMeal = false
                 switch result {
                 case .success(let response):
+                    saveAttempt = nil
                     showReviewCard = false
                     reviewItems.removeAll()
                     assistantState = MealAssistantClientLogic.buildRequestState(
@@ -1122,7 +1130,7 @@ struct LogChatView: View {
                     )
                     assistantState = MealAssistantClientLogic.markPendingMealSaved(state: assistantState, items: requestItems)
                     recentSavedMeal = RecentSavedMealSnapshot(
-                        id: response.meal?.id,
+                        id: response.meal?.id ?? response.existingMealId,
                         signature: saveSignature,
                         savedAt: Date(),
                         items: requestItems
@@ -1135,7 +1143,7 @@ struct LogChatView: View {
                 case .failure(let err):
                     sessionStore.apply(err)
                     stabilityReporter.record(.networkFailure(screen: "Meal review", message: err.localizedDescription))
-                    saveError = RetryCopy.nonDestructiveFailure(action: "save this meal", error: err)
+                    saveError = "Your meal is still in review. \(err.localizedDescription)"
                 }
             }
         }
@@ -1313,7 +1321,7 @@ struct FoodSearchSheet: View {
     @State private var lastFailedQuery: String?
     @State private var requestID = UUID()
     @State private var debounceWorkItem: DispatchWorkItem?
-    @State private var searchTask: URLSessionDataTask?
+    @State private var searchTask: Task<Void, Never>?
     @FocusState private var searchFocused: Bool
 
     var body: some View {

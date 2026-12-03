@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+plist_python() {
+  if python3 -c 'import plistlib' >/dev/null 2>&1; then
+    python3 "$@"
+  else
+    python "$@"
+  fi
+}
+
 plist_value() {
   local file=$1 key=$2
   if [[ -x /usr/libexec/PlistBuddy ]]; then
@@ -10,7 +18,7 @@ plist_value() {
       /usr/libexec/PlistBuddy -c "Print :$key" "$file" 2>/dev/null
     fi
   else
-    python3 - "$file" "$key" <<'PY'
+    plist_python - "$file" "$key" <<'PY'
 import datetime
 import plistlib
 import sys
@@ -39,7 +47,7 @@ entitlement_keys() {
       tr '<' '\n' |
       sed -nE 's/^key>(.+)$/\1/p'
   else
-    python3 - "$file" <<'PY'
+    plist_python - "$file" <<'PY'
 import plistlib
 import sys
 

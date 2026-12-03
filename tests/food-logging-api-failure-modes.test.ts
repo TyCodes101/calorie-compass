@@ -126,7 +126,11 @@ describe('food logging API failure modes', () => {
     const payload = await response.json();
 
     expect(response.status).toBe(500);
-    expect(payload).toEqual({ error: 'We could not update that meal right now. Please try again.' });
+    expect(payload).toEqual({
+      error: 'Something went wrong. Try again in a moment.',
+      requestId: response.headers.get('x-macromesh-request-id'),
+    });
+    expect(payload.requestId).toMatch(/^[a-z0-9-]{36}$/i);
     expect(JSON.stringify(payload)).not.toMatch(/sk-test-secret-key|Wendy Baconator|gpt-4\.1|OpenAI|raw prompt|401/i);
     expect(JSON.stringify(consoleError.mock.calls)).not.toMatch(/sk-test-secret-key|Wendy Baconator|raw prompt/i);
   });

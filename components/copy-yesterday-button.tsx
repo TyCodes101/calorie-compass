@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Copy, LoaderCircle } from 'lucide-react';
 
 import { AppModal } from '@/components/app-modal';
+import { appFetch, connectionCopy } from '@/lib/client-request';
 
 type CopyYesterdayButtonProps = {
   disabled?: boolean;
@@ -28,11 +29,12 @@ export function CopyYesterdayButton({ disabled }: CopyYesterdayButtonProps) {
     setMessage(null);
 
     try {
-      const response = await fetch('/api/meals/copy-yesterday', { method: 'POST' });
+      const response = await appFetch('/api/meals/copy-yesterday', { method: 'POST' });
       const data = await response.json().catch(() => null);
 
       if (!response.ok) {
-        setMessage(data?.reason === 'localOnly' ? 'Copy Yesterday needs a live backend for now.' : 'We couldn’t copy yesterday right now.');
+        setMessage(data?.reason === 'localOnly' ? 'Copy Yesterday needs a live backend for now.'
+          : data?.error ?? 'We couldn’t copy yesterday right now.');
         setLoading(false);
         return;
       }
@@ -53,8 +55,8 @@ export function CopyYesterdayButton({ disabled }: CopyYesterdayButtonProps) {
       setConfirmOpen(false);
       router.refresh();
       setLoading(false);
-    } catch {
-      setMessage('We couldn’t copy yesterday right now.');
+    } catch (error) {
+      setMessage(connectionCopy(error, 'We couldn’t copy yesterday right now.'));
       setLoading(false);
     }
   }

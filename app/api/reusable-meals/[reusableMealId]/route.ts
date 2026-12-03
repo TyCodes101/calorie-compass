@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { guardRoute } from '@/lib/rate-limit/route';
 import { z } from 'zod';
 
 import { isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
@@ -11,6 +12,8 @@ const patchSchema = z.object({
 });
 
 export async function PATCH(request: Request, context: { params: Promise<{ reusableMealId: string }> }) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
   const { reusableMealId } = await context.params;
 
   try {
@@ -46,7 +49,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ reusa
   }
 }
 
-export async function DELETE(_request: Request, context: { params: Promise<{ reusableMealId: string }> }) {
+export async function DELETE(request: Request, context: { params: Promise<{ reusableMealId: string }> }) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
   const { reusableMealId } = await context.params;
 
   try {

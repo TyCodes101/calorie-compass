@@ -39,6 +39,14 @@ enum CachedNutritionProvider {
   USDA_FDC
 }
 
+model RateLimitCounter {
+  key         String   @id
+  windowStart DateTime
+  count       Int
+
+  @@index([windowStart])
+}
+
 model User {
   id            String         @id @default(cuid())
   name          String

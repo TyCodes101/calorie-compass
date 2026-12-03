@@ -1,17 +1,30 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { calculateGoalTargets } from '@/lib/growth-metrics';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { POST as parseMeal } from '@/app/api/ai/parse-meal/route';
 import { POST as mealAssistant } from '@/app/api/meal-assistant/route';
+import { GET as searchFoods } from '@/app/api/food-search/route';
 import { sumNutrition, toProgressValue } from '@/lib/nutrition';
 
-const mocks = vi.hoisted(() => ({ runMealAssistant: vi.fn(), parseMealText: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  runMealAssistant: vi.fn(), parseMealText: vi.fn(), guardRoute: vi.fn(), search: vi.fn(),
+}));
 vi.mock('@/lib/ai/runMealAssistant', () => ({ runMealAssistant: mocks.runMealAssistant }));
 vi.mock('@/lib/ai/openai', () => ({ parseMealText: mocks.parseMealText }));
+vi.mock('@/lib/rate-limit/route', () => ({ guardRoute: mocks.guardRoute, aiLogIdentity: () => null }));
+vi.mock('@/lib/current-user', () => ({ getCurrentUserWithProfile: async () => null }));
+vi.mock('@/lib/reusable-meals', () => ({ getReusableMealLibrary: async () => ({ favoriteMeals: [], recentMeals: [] }) }));
+vi.mock('@/lib/custom-foods', () => ({ getCustomFoods: async () => [] }));
+vi.mock('@/lib/food-intelligence/engine', () => ({ searchFoodIntelligence: mocks.search }));
 
 describe('App Review readiness', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.guardRoute.mockResolvedValue(null);
+  });
+
   it('uses adult reference goals and uses maintenance for teen weight-loss requests', () => {
     const input = { weightLbs: 63 / 0.45359237, heightCm: 165, age: 30, sex: 'FEMALE', activityLevel: 'MODERATE' } as const;
     const adult = calculateGoalTargets({ ...input, goal: 'MAINTAIN' });
@@ -31,6 +44,50 @@ describe('App Review readiness', () => {
     expect(await response.json()).toMatchObject({ code: 'AI_CONSENT_REQUIRED' });
     expect(mocks.parseMealText).not.toHaveBeenCalled();
     expect(mocks.runMealAssistant).not.toHaveBeenCalled();
+    expect(mocks.guardRoute).not.toHaveBeenCalled();
+  });
+
+  it('passes a consented assistant request through the weighted rate limit exactly once', async () => {
+    const request = () => new Request('https://example.test/api/meal-assistant', {
+      method: 'POST',
+      headers: { 'x-macromesh-ai-consent': 'granted' },
+      body: JSON.stringify({
+        message: '2 eggs',
+        state: { currentMealItems: [], userCorrections: [], mealType: 'breakfast', confidenceScore: 0.8 },
+      }),
+    });
+    const limited = request();
+    mocks.guardRoute.mockResolvedValueOnce(Response.json({ error: 'Try again shortly, or log with food search.' }, { status: 429 }));
+    const refusal = await mealAssistant(limited);
+    expect(refusal.status).toBe(429);
+    await expect(refusal.json()).resolves.toMatchObject({ error: expect.stringContaining('food search') });
+    expect(mocks.guardRoute).toHaveBeenCalledExactlyOnceWith(limited, 'ai', 4);
+    expect(mocks.runMealAssistant).not.toHaveBeenCalled();
+
+    const allowed = request();
+    mocks.guardRoute.mockClear();
+    mocks.runMealAssistant.mockResolvedValueOnce({
+      assistant_reply: 'Here is your meal to review.',
+      next_state: { pendingClarification: null },
+      meal: { items: [] },
+    });
+    expect((await mealAssistant(allowed)).status).toBe(200);
+    expect(mocks.guardRoute).toHaveBeenCalledExactlyOnceWith(allowed, 'ai', 4);
+    expect(mocks.runMealAssistant).toHaveBeenCalledOnce();
+  });
+
+  it('keeps lookup available with AI disabled after consent is revoked', async () => {
+    const request = new Request('https://example.test/api/food-search?q=eggs', {
+      headers: { 'x-macromesh-ai-consent': 'denied' },
+    });
+    mocks.search.mockImplementationOnce((_input, options) => {
+      expect(options.search.ai.resolveQuery()).toBeNull();
+      expect(options.search.ai.rankCandidates()).toBeNull();
+      return { results: [{ name: 'Eggs' }] };
+    });
+    await expect((await searchFoods(request)).json()).resolves.toEqual({ results: [{ name: 'Eggs' }] });
+    expect(mocks.search).toHaveBeenCalledOnce();
+    expect(mocks.guardRoute).toHaveBeenCalledExactlyOnceWith(request, 'lookup');
   });
 
   it('declares the collected data and UserDefaults reason in a valid privacy plist', () => {

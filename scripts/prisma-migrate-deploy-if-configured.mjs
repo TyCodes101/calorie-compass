@@ -17,6 +17,7 @@ function resolvePrismaCommand(cwd = process.cwd()) {
   return process.platform === 'win32' ? 'npx.cmd' : 'npx';
 }
 
+/** @param {Readonly<Record<string, string | undefined>>} env */
 export function getPrismaMigrationPlan(env = process.env, cwd = process.cwd()) {
   if (truthy(env.SKIP_PRISMA_MIGRATE_DEPLOY)) {
     return {
@@ -41,6 +42,15 @@ export function getPrismaMigrationPlan(env = process.env, cwd = process.cwd()) {
     return {
       shouldRun: false,
       reason: 'DATABASE_URL points to a local file database.',
+      command: null,
+      args: [],
+    };
+  }
+
+  if (env.VERCEL_ENV !== 'production') {
+    return {
+      shouldRun: false,
+      reason: 'Only a confirmed Vercel production build can deploy migrations.',
       command: null,
       args: [],
     };
