@@ -95,7 +95,7 @@ struct MacroMeshBrandMark: View {
         .frame(width: size, height: size)
         .overlay(
             RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
-                .stroke(Color.white.opacity(0.13), lineWidth: 1)
+                .stroke(AnyShapeStyle(Color.white).opacity(0.13), lineWidth: 1)
         )
         .accessibilityLabel("MacroMesh")
     }
@@ -119,7 +119,7 @@ struct MacroMeshGradientHeader: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Text(subtitle)
                     .font(.subheadline)
-                    .foregroundColor(Color.white.opacity(0.72))
+                    .foregroundStyle(AnyShapeStyle(Color.white).opacity(0.72))
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
@@ -134,7 +134,7 @@ struct MacroMeshGradientHeader: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: MacroMeshTheme.radiusLarge, style: .continuous)
-                .stroke(Color.white.opacity(0.10), lineWidth: 1)
+                .stroke(AnyShapeStyle(Color.white).opacity(0.10), lineWidth: 1)
         )
         .accessibilityElement(children: .combine)
     }
@@ -166,7 +166,7 @@ struct MacroMeshBadge: View {
             .foregroundColor(tint)
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
-            .background(tint.opacity(0.13))
+            .background(AnyShapeStyle(tint).opacity(0.13))
             .clipShape(Capsule())
             .fixedSize(horizontal: true, vertical: false)
     }
@@ -184,7 +184,7 @@ struct MacroMeshStatCard: View {
                 .font(.caption.weight(.bold))
                 .foregroundColor(tint)
                 .frame(width: 28, height: 28)
-                .background(tint.opacity(0.13))
+                .background(AnyShapeStyle(tint).opacity(0.13))
                 .clipShape(Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(value)
@@ -198,7 +198,7 @@ struct MacroMeshStatCard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(MacroMeshTheme.cardSubtle.opacity(0.72))
+        .background(AnyShapeStyle(MacroMeshTheme.cardSubtle).opacity(0.72))
         .clipShape(RoundedRectangle(cornerRadius: MacroMeshTheme.radiusMedium, style: .continuous))
     }
 }
@@ -277,7 +277,7 @@ struct CalorieRing: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(MacroMeshTheme.cardSubtle.opacity(0.72), lineWidth: 14)
+                .stroke(AnyShapeStyle(MacroMeshTheme.cardSubtle).opacity(0.72), lineWidth: 14)
             Circle()
                 .trim(from: 0, to: progress)
                 .stroke(
@@ -312,7 +312,7 @@ struct MetricPill: View {
                 .font(.caption.weight(.bold))
                 .foregroundColor(tint)
                 .frame(width: 24, height: 24)
-                .background(tint.opacity(0.12))
+                .background(AnyShapeStyle(tint).opacity(0.12))
                 .clipShape(Circle())
             VStack(alignment: .leading, spacing: 1) {
                 Text(value)
@@ -325,7 +325,7 @@ struct MetricPill: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(MacroMeshTheme.cardSubtle.opacity(0.72))
+        .background(AnyShapeStyle(MacroMeshTheme.cardSubtle).opacity(0.72))
         .clipShape(RoundedRectangle(cornerRadius: MacroMeshTheme.radiusMedium, style: .continuous))
     }
 }
@@ -370,12 +370,13 @@ struct AppCard<Content: View>: View {
 
 struct PrimaryCTAButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
+        let pressedOpacity = configuration.isPressed ? 0.82 : 1.0
         configuration.label
             .font(.headline)
             .foregroundColor(.white)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity)
-            .background(MacroMeshTheme.brandGradient.opacity(configuration.isPressed ? 0.82 : 1))
+            .background(AnyShapeStyle(MacroMeshTheme.brandGradient).opacity(pressedOpacity))
             .clipShape(RoundedRectangle(cornerRadius: MacroMeshTheme.radiusMedium, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
     }
@@ -388,7 +389,7 @@ struct SecondaryCTAButtonStyle: ButtonStyle {
             .foregroundColor(MacroMeshTheme.primaryDark)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
-            .background(MacroMeshTheme.cardSubtle.opacity(configuration.isPressed ? 0.65 : 1))
+            .background(AnyShapeStyle(MacroMeshTheme.cardSubtle).opacity(configuration.isPressed ? 0.65 : 1))
             .clipShape(RoundedRectangle(cornerRadius: MacroMeshTheme.radiusMedium, style: .continuous))
     }
 }
