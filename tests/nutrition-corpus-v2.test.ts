@@ -124,6 +124,7 @@ describe('nutrition corpus v2 baseline', () => {
       food_name: item.food_name, quantity: item.quantity, unit: item.unit,
       calories: item.calories, protein: item.protein, carbs: item.carbs, fat: item.fat,
       confidence_label: item.confidence_label, sourceId: item.sourceId,
+      review_reason: item.review_reason, trust_violations: item.trust_violations,
     } : null;
     const passed = score(row, actual, Boolean(response?.needs_clarification));
     const criticalSilentError = !passed && row.severity === 'critical'

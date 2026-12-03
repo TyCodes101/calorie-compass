@@ -6,6 +6,7 @@ import { checkPlausibility } from './plausibility';
 import { buildFoodIntentSpec } from './intentSpec';
 import { checkIdentity } from './identityGate';
 import { foodTrustReason } from './reasons';
+import { checkPreparation } from './prepState';
 import type { FoodFailureCode, FoodTrustOptions, TrustDecision, TrustViolation } from './types';
 
 function uniqueViolations(violations: TrustViolation[]) {
@@ -59,14 +60,17 @@ export function enforceFoodTrust(response: ParsedMealResponse, options: FoodTrus
     }
     const violations = uniqueViolations([
       ...identityViolations,
+      ...(spec ? checkPreparation(spec, item, options.userText ?? item.original_user_text ?? '') : []),
       ...checkPlausibility(item, options.userText ?? item.original_user_text ?? item.matched_query ?? ''),
       ...(sourceDisagreement
         ? [{ code: 'SOURCE_DISAGREE' as const, reason: 'source_disagreement' }]
         : []),
       ...(mealEnergyOutlier ? [{ code: 'BASIS' as FoodFailureCode, reason: 'meal_energy_outlier' }] : []),
     ]);
-    const rejectedIdentity = violations.some(({ code, reason }) => code === 'ID' && reason !== 'identity_context_missing');
-    const shouldDemote = !rejectedIdentity && item.confidence_label !== 'Needs Review' && violations.length > 0;
+    const rejectsCandidate = violations.some(({ code, reason }) =>
+      (code === 'ID' && reason !== 'identity_context_missing')
+      || (code === 'PREP' && /^(?:prep_conflict|oatmeal_is_cooked_not_dry|dry_candidate_for_as_eaten_food|raw_candidate_for_as_eaten_food)/.test(reason)));
+    const shouldDemote = !rejectsCandidate && item.confidence_label !== 'Needs Review' && violations.length > 0;
     const firstCode = violations[0]?.code;
     const { trust_trace: priorTrace, ...itemWithoutTrace } = item;
     const trace = debugEnabled ? {
@@ -75,7 +79,7 @@ export function enforceFoodTrust(response: ParsedMealResponse, options: FoodTrus
       source: item.provider_used ?? item.source_name ?? null,
     } : undefined;
     return {
-      action: rejectedIdentity ? 'rejected' : shouldDemote ? 'demoted' : 'passed',
+      action: rejectsCandidate ? 'rejected' : shouldDemote ? 'demoted' : 'passed',
       violations,
       item: {
         ...itemWithoutTrace,
@@ -94,12 +98,12 @@ export function enforceFoodTrust(response: ParsedMealResponse, options: FoodTrus
       },
     } satisfies TrustDecision;
   });
-  const rejectedIdentity = decisions.some(({ action }) => action === 'rejected');
+  const rejectedCandidate = decisions.some(({ action }) => action === 'rejected');
   const safeItems = decisions.filter(({ action }) => action !== 'rejected').map(({ item }) => item);
   const normalized = normalizeParsedMealResponse({
     ...response,
-    needs_clarification: rejectedIdentity || response.needs_clarification,
-    clarifying_question: rejectedIdentity
+    needs_clarification: rejectedCandidate || response.needs_clarification,
+    clarifying_question: rejectedCandidate
       ? 'I could not confirm that exact food. What food and portion should I use?'
       : response.clarifying_question,
     items: safeItems,

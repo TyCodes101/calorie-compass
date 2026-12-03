@@ -104,8 +104,7 @@ export async function resolveFoodIntelligenceItem(
   dependencies: FoodIntelligenceDependencies = {},
 ) {
   const response = await searchFoodIntelligence(input, dependencies);
-  const result = response.results[0] ?? null;
-  if (response.clarificationQuestion) {
+  if (response.clarificationQuestion && !response.results.length) {
     return normalizeParsedMealResponse({
       needs_clarification: true,
       clarifying_question: response.clarificationQuestion,
@@ -114,9 +113,25 @@ export async function resolveFoodIntelligenceItem(
       items: [],
     });
   }
-  if (result) {
-    const response = foodIntelligenceResultToMealResponse(result, input.mealType ?? result.mealType, input.query);
-    return enforceFoodTrust(response, { userText: input.query });
+  let bestReviewable: ParsedMealResponse | null = null;
+  for (const result of response.results) {
+    const candidateResponse = foodIntelligenceResultToMealResponse(result, input.mealType ?? result.mealType, input.query);
+    const guarded = enforceFoodTrust(candidateResponse, { userText: input.query });
+    if (guarded.needs_clarification || !guarded.items.length) continue;
+    bestReviewable ??= guarded;
+    const hasTrustIssues = guarded.items.some((item) => (item.trust_violations?.length ?? 0) > 0);
+    const requiresReview = guarded.items.some((item) => item.confidence_label === 'Needs Review' || item.review_status === 'required');
+    if (!hasTrustIssues && !requiresReview) return guarded;
+  }
+  if (bestReviewable) return bestReviewable;
+  if (response.results.length) {
+    return normalizeParsedMealResponse({
+      needs_clarification: true,
+      clarifying_question: response.clarificationQuestion ?? 'I could not confirm that exact food. What food and preparation should I use?',
+      meal_type: input.mealType ?? 'snack',
+      confidence_score: 0,
+      items: [],
+    });
   }
   return null;
 }
