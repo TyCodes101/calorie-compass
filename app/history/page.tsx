@@ -1,6 +1,7 @@
 import { HistoryClient } from '@/components/history-client';
 import { getMealHistory } from '@/lib/history';
 import { getFavoriteMeals } from '@/lib/reusable-meals';
+import { startTiming } from '@/lib/observability/timing';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +22,9 @@ function pickFirst(value?: string | string[]) {
 export default async function HistoryPage({ searchParams }: HistoryPageProps) {
   const params = searchParams ? await searchParams : undefined;
   const updated = pickFirst(params?.updated);
-  const [history, favorites] = await Promise.all([getMealHistory(), getFavoriteMeals()]);
+  const timing = startTiming('/history');
+  const [history, favorites] = await timing.data(() => Promise.all([getMealHistory(), getFavoriteMeals()]))
+    .finally(() => timing.finish());
   const initialNotice = updated
     ? { tone: 'success' as const, text: 'Meal updated. Your history reflects the latest saved version.' }
     : null;
