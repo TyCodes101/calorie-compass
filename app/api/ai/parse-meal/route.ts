@@ -34,11 +34,18 @@ const requestSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  if (request.headers.get('x-macromesh-ai-consent') === 'denied') {
+    return NextResponse.json({
+      code: 'AI_CONSENT_REQUIRED',
+      message: 'Turn on AI meal logging in Profile, or log with food search or Quick Add.',
+    });
+  }
+
   try {
     const body = await request.json();
     const { text, mealType, barcode, nutritionLabel, conversation } = requestSchema.parse(body);
     const user = await getCurrentUserWithProfile();
-    const parsed = await parseMealText(text, mealType, {
+    const parsed = await parseMealText(Array.from(text).slice(0, 1000).join(''), mealType, {
       barcode,
       nutritionLabel,
       userPreferences: user?.profile?.aiPreferenceNotes ?? null,

@@ -301,9 +301,6 @@ struct PrivacyAboutSheet: View {
                                         .font(.headline)
                                         .foregroundColor(MacroMeshTheme.text)
                                     Spacer()
-                                    if isTestFlight {
-                                        Badge("TestFlight Beta", color: MacroMeshTheme.orange)
-                                    }
                                 }
                                 Text("Version \(appVersion) (\(buildNumber))")
                                     .font(.subheadline.weight(.semibold))
@@ -334,9 +331,6 @@ struct PrivacyAboutSheet: View {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
     }
 
-    private var isTestFlight: Bool {
-        (Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt")
-    }
 }
 
 private struct PrivacyBulletRow: View {

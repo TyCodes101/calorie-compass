@@ -4,6 +4,7 @@ import { addDaysUtc, getPastSevenDays, isoDay, startOfDayUtc } from '@/lib/date'
 import { sumMealTotals } from '@/lib/dashboard-aggregation';
 import { calculateRemainingCalories, toProgressValue } from '@/lib/nutrition';
 import { prisma } from '@/lib/prisma';
+import { getRequestToday } from '@/lib/request-day';
 import { summarizeTrustCounts } from '@/lib/trust';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
 import { buildWeeklyInsights } from '@/lib/weekly-insights';
@@ -273,14 +274,14 @@ export function buildInsightsViewModel({
   };
 }
 
-export async function getInsightsData(inputDate: Date | string = new Date()) {
+export async function getInsightsData(inputDate?: Date | string) {
   const user = await getCurrentUserWithProfile();
 
   if (!user || !user.profile) {
     return null;
   }
 
-  const date = startOfDayUtc(inputDate);
+  const date = startOfDayUtc(inputDate ?? await getRequestToday());
   const fourteenDaysAgo = addDaysUtc(date, -13);
 
   const [todayMeals, weeklyMeals] = await Promise.all([

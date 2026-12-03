@@ -6,6 +6,7 @@ import { startOfDayUtc } from '@/lib/date';
 import { summarizeWeightTrend } from '@/lib/growth-metrics';
 import { isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
 import { prisma } from '@/lib/prisma';
+import { getRequestToday } from '@/lib/request-day';
 
 const requestSchema = z.object({
   weightLbs: z.number().positive().max(1000),
@@ -59,7 +60,7 @@ export async function POST(request: Request) {
     const entry = await prisma.weightEntry.create({
       data: {
         userId: user.id,
-        date: startOfDayUtc(payload.date ?? new Date()),
+        date: startOfDayUtc(payload.date ?? await getRequestToday()),
         weightLbs: payload.weightLbs,
       },
     });

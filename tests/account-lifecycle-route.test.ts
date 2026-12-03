@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DELETE as deleteGuestData } from '@/app/api/account/guest/route';
 import { DELETE as deleteNativeAccount } from '@/app/api/account/native/delete/route';
 import { GET as getNativeExport } from '@/app/api/account/native/export/route';
 import { POST as postGuestMigration } from '@/app/api/auth/guest/migrate/route';
@@ -123,6 +124,31 @@ describe('native account lifecycle routes', () => {
     vi.useRealTimers();
     vi.clearAllMocks();
     vi.unstubAllEnvs();
+  });
+
+  it('deletes only the guest authenticated by the bearer token', async () => {
+    const guest = { id: 'guest-a', email: 'guest-a@guest.caloriecompass.local', demo: true };
+    prismaMocks.prisma.nativeSession.findUnique.mockResolvedValue(activeSession({ userId: guest.id, user: guest }));
+    prismaMocks.tx.user.findUnique.mockResolvedValue(guest);
+    for (const model of [prismaMocks.tx.reusableMeal, prismaMocks.tx.meal, prismaMocks.tx.dailyLog,
+      prismaMocks.tx.weightEntry, prismaMocks.tx.userProfile, prismaMocks.tx.userAuthProvider]) {
+      model.deleteMany.mockResolvedValue({ count: 1 });
+    }
+    prismaMocks.tx.nativeSession.updateMany.mockResolvedValue({ count: 1 });
+    const response = await deleteGuestData(request('/api/account/guest?userId=guest-b', {
+      method: 'DELETE',
+      headers: authHeaders(),
+    }));
+    expect(response.status).toBe(200);
+    expect((await response.json()).code).toBe('GUEST_DATA_DELETED');
+    expect(prismaMocks.tx.meal.deleteMany).toHaveBeenCalledWith({ where: { userId: 'guest-a' } });
+    expect(prismaMocks.tx.user.delete).toHaveBeenCalledWith({ where: guest });
+  });
+
+  it('refuses signed-in accounts at the guest endpoint', async () => {
+    const response = await deleteGuestData(request('/api/account/guest', { method: 'DELETE', headers: authHeaders() }));
+    expect(response.status).toBe(403);
+    expect(prismaMocks.prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('requires a valid native bearer session before migrating guest data', async () => {

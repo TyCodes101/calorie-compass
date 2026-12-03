@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { exchangeAppleAuthorizationCode } from '@/lib/auth/apple-account-tokens';
 import { verifyAppleIdentityToken } from '@/lib/auth/apple-token-verification';
 import { getNativeAuthScaffoldStatus, validateNativeAppleAuthRequest } from '@/lib/auth/native-auth-contract';
 import { hasNativeSessionPersistence, issueNativeSessionForAppleIdentity } from '@/lib/auth/native-session';
@@ -86,7 +87,14 @@ export async function POST(request: Request) {
   }
 
   try {
-    const issued = await issueNativeSessionForAppleIdentity({ identity: verification.identity });
+    const code = validation.value.authorizationCode;
+    const appleRefreshToken = code
+      ? await exchangeAppleAuthorizationCode(code, verification.identity.subject, verification.identity.audience)
+      : null;
+    const issued = await issueNativeSessionForAppleIdentity({
+      identity: verification.identity,
+      ...(appleRefreshToken ? { appleRefreshToken } : {}),
+    });
     return NextResponse.json({
       ok: true,
       code: 'NATIVE_APPLE_SESSION_ISSUED',

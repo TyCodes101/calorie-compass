@@ -88,9 +88,9 @@ final class ProfileViewTests: XCTestCase {
     }
 
     func testDeleteConfirmationCopyIsExplicitAndScoped() {
-        XCTAssertTrue(AccountManagementContent.deleteConfirmationTitle.contains("Delete account data"))
-        XCTAssertTrue(AccountManagementContent.deleteConfirmationMessage.contains("signed-in MacroMesh account data"))
-        XCTAssertTrue(AccountManagementContent.deleteConfirmationMessage.contains("Guest data that was not migrated"))
+        XCTAssertEqual(AccountManagementContent.deleteConfirmationTitle, "Delete account?")
+        XCTAssertTrue(AccountManagementContent.deleteConfirmationMessage.contains("MacroMesh account"))
+        XCTAssertTrue(AccountManagementContent.guestDeleteConfirmationMessage.contains("guest session"))
     }
 
     func testProfileOptionalCopyHelpersKeepGuestDefaultsPolished() {

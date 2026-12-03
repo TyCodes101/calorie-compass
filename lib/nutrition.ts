@@ -23,7 +23,7 @@ export const zeroTotals = (): NutritionTotals => ({
 export function sanitizeNumber(value: unknown) {
   const numeric = Number(value);
   if (!Number.isFinite(numeric) || numeric < 0) return 0;
-  return Math.round(numeric * 100) / 100;
+  return numeric;
 }
 
 export function sumNutrition(items: NutritionLike[]) {
@@ -43,6 +43,6 @@ export function calculateRemainingCalories(consumed: number, goal: number) {
 }
 
 export function toProgressValue(current: number, goal: number) {
-  if (goal <= 0) return 0;
-  return Math.min(100, Math.round((current / goal) * 100));
+  if (!Number.isFinite(goal) || goal <= 0) return 0;
+  return Math.min(100, Math.round((sanitizeNumber(current) / goal) * 100));
 }

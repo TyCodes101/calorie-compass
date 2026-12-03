@@ -130,34 +130,22 @@ enum NutritionLabelManualEntryBuilder {
     }
 }
 
-struct MealPhotoDraft: Equatable, Identifiable {
-    let id: UUID
-    let itemIdentifier: String?
-    let filename: String
-    let createdAt: Date
-    let hasLocalPreview: Bool
+enum AIMealLoggingConsent: String {
+    case undecided, granted, denied
 
-    init(id: UUID = UUID(), itemIdentifier: String?, filename: String, createdAt: Date = Date(), hasLocalPreview: Bool) {
-        self.id = id
-        self.itemIdentifier = itemIdentifier
-        self.filename = filename
-        self.createdAt = createdAt
-        self.hasLocalPreview = hasLocalPreview
-    }
+    static let storageKey = "macroMesh.aiMealLoggingConsent"
+    static let disclosure = "When you use AI meal logging, MacroMesh sends your meal descriptions and relevant meal history and preferences to OpenAI to identify foods and portions. You can log with search, barcode, nutrition labels or Quick Add instead."
 
-    var storageStatus: String { "Local draft only" }
-
-    var accessibilityLabel: String {
-        "Meal photo \(filename) attached locally. Upload storage is deferred."
-    }
+    var canSend: Bool { self == .granted }
+    var shouldAsk: Bool { self == .undecided }
 }
 
 enum LogActionSheet: Identifiable {
     case foodSearch
     case barcode(prefersCamera: Bool)
     case quickAdd(barcode: String?)
-    case customFood(barcode: String?)
-    case photoFoundation
+    case customFood(barcode: String?, name: String? = nil)
+    case aiConsent
     case nutritionLabelFoundation
 
     var id: String {
@@ -165,8 +153,8 @@ enum LogActionSheet: Identifiable {
         case .foodSearch: return "food-search"
         case .barcode(let prefersCamera): return prefersCamera ? "barcode-camera" : "barcode-manual"
         case .quickAdd(let barcode): return "quick-add-\(barcode ?? "none")"
-        case .customFood(let barcode): return "custom-food-\(barcode ?? "none")"
-        case .photoFoundation: return "photo-foundation"
+        case .customFood(let barcode, let name): return "custom-food-\(barcode ?? name ?? "none")"
+        case .aiConsent: return "ai-consent"
         case .nutritionLabelFoundation: return "nutrition-label-foundation"
         }
     }
@@ -179,7 +167,6 @@ enum LogToolLaunch: String, CaseIterable, Equatable {
     case quickAdd
     case customFood
     case nutritionLabel
-    case photo
 
     var sheet: LogActionSheet {
         switch self {
@@ -189,14 +176,13 @@ enum LogToolLaunch: String, CaseIterable, Equatable {
         case .quickAdd: return .quickAdd(barcode: nil)
         case .customFood: return .customFood(barcode: nil)
         case .nutritionLabel: return .nutritionLabelFoundation
-        case .photo: return .photoFoundation
         }
     }
 }
 
 enum LogToolCatalog {
     static let foodToolTitles = ["Food Search", "Enter Barcode", "Quick Add", "Custom Food"]
-    static let cameraToolTitles = ["Scan Barcode", "Scan Label", "Attach Photo"]
+    static let cameraToolTitles = ["Scan Barcode", "Scan Label"]
     static var allTitles: [String] { foodToolTitles + cameraToolTitles }
 }
 
@@ -307,6 +293,7 @@ struct LogChatView: View {
     @State private var recentMeals: [ReusableMealSummary] = []
     @State private var quickActionMessage: String?
     @State private var activeSheet: LogActionSheet?
+    @AppStorage(AIMealLoggingConsent.storageKey) private var aiConsent = AIMealLoggingConsent.undecided
     @State private var dismissedSuggestionID: String?
 
     @State private var reviewItems: [MealItem] = []
@@ -388,7 +375,13 @@ struct LogChatView: View {
                     .onChange(of: isLoading) { _, _ in scrollToLatest(proxy) }
                     .onChange(of: showReviewCard) { _, _ in scrollToLatest(proxy) }
                     .safeAreaInset(edge: .bottom) {
-                        composer
+                        if aiConsent == .denied {
+                            Button("Log without AI") { activeSheet = .foodSearch }
+                                .buttonStyle(PrimaryCTAButtonStyle())
+                                .padding()
+                        } else {
+                            composer
+                        }
                     }
                 }
             }
@@ -412,6 +405,16 @@ struct LogChatView: View {
                         reviewSearchResult(result, assistantText: "Found \(result.name). Review the serving before saving.")
                     } onQuickAdd: {
                         activeSheet = .quickAdd(barcode: nil)
+                    } onCreateCustomFood: { name in
+                        activeSheet = .customFood(barcode: nil, name: name)
+                    } onScanLabel: {
+                        activeSheet = .nutritionLabelFoundation
+                    } onScanBarcode: {
+                        activeSheet = .barcode(prefersCamera: true)
+                    } onDescribeWithAI: { text in
+                        inputText = text
+                        activeSheet = nil
+                        mealInputFocused = true
                     }
                 case .barcode(let prefersCamera):
                     BarcodeLookupSheet(prefersCamera: prefersCamera) { result in
@@ -420,6 +423,8 @@ struct LogChatView: View {
                         activeSheet = .customFood(barcode: barcode)
                     } onQuickAdd: { barcode in
                         activeSheet = .quickAdd(barcode: barcode)
+                    } onScanLabel: {
+                        activeSheet = .nutritionLabelFoundation
                     } onDescribeWithAI: { barcode in
                         inputText = BarcodeLookupFallbackModel(barcode: barcode).aiDescriptionPrompt
                         mealInputFocused = true
@@ -436,15 +441,29 @@ struct LogChatView: View {
                             assistantText: "Manual Quick Add is ready. Review it before saving."
                         )
                     }
-                case .customFood(let barcode):
-                    CustomFoodEditorSheet(initialBarcode: barcode) { result in
+                case .customFood(let barcode, let name):
+                    CustomFoodEditorSheet(initialBarcode: barcode, initialName: name) { result in
                         reviewSearchResult(result, assistantText: "Custom food saved. Review it before adding to your log.")
                         loadReusableMeals()
                     }
-                case .photoFoundation:
-                    PhotoAttachmentFoundationSheet {
-                        activeSheet = .quickAdd(barcode: nil)
+                case .aiConsent:
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("Allow AI meal logging?")
+                            .font(.title2.bold())
+                        Text(AIMealLoggingConsent.disclosure)
+                        Link("Privacy policy", destination: AppConfig.privacyPolicyURL)
+                        Button("Allow AI logging") {
+                            aiConsent = .granted
+                            activeSheet = nil
+                        }
+                        .buttonStyle(PrimaryCTAButtonStyle())
+                        Button("Not now") {
+                            aiConsent = .denied
+                            activeSheet = nil
+                        }
+                        .buttonStyle(SecondaryCTAButtonStyle())
                     }
+                    .padding(24)
                 case .nutritionLabelFoundation:
                     NutritionLabelFoundationSheet { item in
                         beginReview(
@@ -516,9 +535,6 @@ struct LogChatView: View {
                 }
                 LogActionButton(title: LogToolCatalog.cameraToolTitles[1], icon: "doc.text.viewfinder") {
                     activeSheet = .nutritionLabelFoundation
-                }
-                LogActionButton(title: LogToolCatalog.cameraToolTitles[2], icon: "photo") {
-                    activeSheet = .photoFoundation
                 }
             }
         }
@@ -753,6 +769,11 @@ struct LogChatView: View {
         let isRetry = retryText != nil
         let trimmedInput = (retryText ?? inputText).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedInput.isEmpty else { return }
+        guard aiConsent.canSend else {
+            mealInputFocused = false
+            activeSheet = aiConsent.shouldAsk ? .aiConsent : .foodSearch
+            return
+        }
         guard !isLoading else {
             stabilityReporter.record(.duplicateSubmissionBlocked(screen: "Log"))
             return
@@ -761,7 +782,10 @@ struct LogChatView: View {
             error = sessionStore.state.isPreparingSession ? "MacroMesh is still setting up your guest session. Please try again in a moment." : "Your session needs attention before logging. Use the Today retry button, then send again."
             return
         }
-        let userMessage = trimmedInput
+        let userMessage = String(trimmedInput.prefix(1000))
+        if trimmedInput.count > 1000 {
+            messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "I’ll use the first 1,000 characters. You can send the rest separately."))
+        }
         if !isRetry {
             messages.append(MealAssistantTranscriptMessage(role: "user", text: userMessage))
         }
@@ -792,7 +816,7 @@ struct LogChatView: View {
         )
         let requestID = UUID()
         activeMealAssistantRequestID = requestID
-        BackendService.sendMealAssistant(request: req, requestID: requestID) { result in
+        BackendService.sendMealAssistant(request: req, consent: aiConsent, requestID: requestID) { result in
             DispatchQueue.main.async {
                 guard MealAssistantClientLogic.shouldApplyResponse(
                     requestID: requestID,
@@ -1212,6 +1236,11 @@ struct QuickRepeatMealButton: View {
 struct FoodSearchSheet: View {
     let onSelect: (FoodSearchResult) -> Void
     let onQuickAdd: () -> Void
+    let onCreateCustomFood: (String) -> Void
+    let onScanLabel: () -> Void
+    let onScanBarcode: () -> Void
+    let onDescribeWithAI: (String) -> Void
+    @AppStorage(AIMealLoggingConsent.storageKey) private var aiConsent = AIMealLoggingConsent.undecided
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var results: [FoodSearchResult] = []
@@ -1292,8 +1321,22 @@ struct FoodSearchSheet: View {
                         } else if results.isEmpty && errorMessage == nil {
                             FoodSearchEmptyState(
                                 title: "No matches found",
-                                message: "Try a more specific brand, restaurant, or serving."
+                                message: "Search again or add the food yourself."
                             )
+                            Button("Create custom food") { onCreateCustomFood(submittedQuery) }
+                                .buttonStyle(PrimaryCTAButtonStyle())
+                            Button("Scan nutrition label", action: onScanLabel)
+                                .buttonStyle(SecondaryCTAButtonStyle())
+                            if BarcodeCameraPermissionState.current != .unavailable {
+                                Button("Scan barcode", action: onScanBarcode)
+                                    .buttonStyle(SecondaryCTAButtonStyle())
+                            }
+                            if aiConsent.canSend {
+                                Button("Describe it to the assistant") { onDescribeWithAI(submittedQuery) }
+                                    .buttonStyle(SecondaryCTAButtonStyle())
+                            }
+                            Button("Quick add", action: onQuickAdd)
+                                .buttonStyle(SecondaryCTAButtonStyle())
                         }
                         ForEach(results) { result in
                             FoodSearchResultRow(result: result) {
@@ -1304,7 +1347,7 @@ struct FoodSearchSheet: View {
                     }
                 }
                 .accessibilityIdentifier("Food search results")
-                if results.isEmpty && !isLoading {
+                if results.isEmpty && !isLoading && (submittedQuery.isEmpty || errorMessage != nil) {
                     Button("Quick Add Calories/Macros") {
                         onQuickAdd()
                     }
@@ -1430,7 +1473,9 @@ struct BarcodeLookupSheet: View {
     let onFound: (FoodSearchResult) -> Void
     let onCreateCustomFood: (String) -> Void
     let onQuickAdd: (String) -> Void
+    let onScanLabel: () -> Void
     let onDescribeWithAI: (String) -> Void
+    @AppStorage(AIMealLoggingConsent.storageKey) private var aiConsent = AIMealLoggingConsent.undecided
     @Environment(\.dismiss) private var dismiss
     @State private var barcode = ""
     @State private var isLoading = false
@@ -1466,11 +1511,15 @@ struct BarcodeLookupSheet: View {
                             }
                             .buttonStyle(SecondaryCTAButtonStyle())
                         }
-                        Button("Describe with AI") {
-                            onDescribeWithAI(fallbackModel.normalizedBarcode)
+                        Button("Scan nutrition label", action: onScanLabel)
+                            .buttonStyle(SecondaryCTAButtonStyle())
+                        if aiConsent.canSend {
+                            Button("Describe with AI") {
+                                onDescribeWithAI(fallbackModel.normalizedBarcode)
+                            }
+                            .buttonStyle(SecondaryCTAButtonStyle())
+                            .accessibilityLabel("Describe barcode item with AI")
                         }
-                        .buttonStyle(SecondaryCTAButtonStyle())
-                        .accessibilityLabel("Describe barcode item with AI")
                     }
                 }
                 .padding(18)
@@ -1561,7 +1610,7 @@ struct BarcodeLookupSheet: View {
                         onFound(found)
                         dismiss()
                     } else {
-                        message = "No trusted barcode match yet. Create a custom food, quick add macros, or describe the package with AI."
+                        message = "We don’t have this barcode yet."
                     }
                 case .failure(let error):
                     message = RetryCopy.nonDestructiveFailure(action: "look up that barcode", error: error)
@@ -1746,6 +1795,7 @@ struct QuickAddSheet: View {
 
 struct CustomFoodEditorSheet: View {
     let initialBarcode: String?
+    let initialName: String?
     let onCreate: (FoodSearchResult) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
@@ -1791,6 +1841,7 @@ struct CustomFoodEditorSheet: View {
             .onAppear {
                 if barcode.isEmpty {
                     barcode = initialBarcode ?? ""
+                    name = initialName ?? ""
                 }
             }
             .toolbar {
@@ -1848,95 +1899,6 @@ struct CustomFoodEditorSheet: View {
                 case .failure(let failure):
                     error = RetryCopy.nonDestructiveFailure(action: "save that custom food", error: failure)
                 }
-            }
-        }
-    }
-}
-
-struct PhotoAttachmentFoundationSheet: View {
-    let onQuickAdd: () -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var selectedItem: PhotosPickerItem?
-    @State private var previewImage: UIImage?
-    @State private var draft: MealPhotoDraft?
-    @State private var message = "Attach a meal photo locally as a draft note. Backend photo upload/storage is not enabled in this build."
-
-    var body: some View {
-        NavigationView {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Meal photo attachments")
-                        .font(.title3.weight(.bold))
-                        .foregroundColor(MacroMeshTheme.text)
-                    Text(message)
-                        .font(.subheadline)
-                        .foregroundColor(MacroMeshTheme.muted)
-                    PhotosPicker(selection: $selectedItem, matching: .images, photoLibrary: .shared()) {
-                        Label("Choose Meal Photo", systemImage: "photo.on.rectangle")
-                    }
-                    .buttonStyle(PrimaryCTAButtonStyle())
-                    .accessibilityLabel("Choose meal photo")
-                    if let previewImage {
-                        Image(uiImage: previewImage)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 190)
-                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            .accessibilityLabel("Selected meal photo preview")
-                    }
-                    if let draft {
-                        AppCard(padding: 14) {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(draft.filename)
-                                    .font(.subheadline.weight(.bold))
-                                    .foregroundColor(MacroMeshTheme.text)
-                                Text(draft.storageStatus)
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundColor(MacroMeshTheme.orange)
-                                Text("This photo is not uploaded or attached to saved meals yet. Use it as a visual reference while entering calories/macros.")
-                                    .font(.caption)
-                                    .foregroundColor(MacroMeshTheme.muted)
-                            }
-                        }
-                        .accessibilityLabel(draft.accessibilityLabel)
-                    }
-                    Button("Add calories/macros manually") {
-                        onQuickAdd()
-                    }
-                    .buttonStyle(SecondaryCTAButtonStyle())
-                    Spacer(minLength: 20)
-                }
-                .padding(18)
-            }
-            .onChange(of: selectedItem) { _, item in
-                loadPhoto(item)
-            }
-            .navigationTitle("Meal Photo")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
-            }
-        }
-    }
-
-    private func loadPhoto(_ item: PhotosPickerItem?) {
-        guard let item else { return }
-        Task {
-            do {
-                guard let data = try await item.loadTransferable(type: Data.self),
-                      let image = UIImage(data: data) else {
-                    message = "That photo could not be loaded. Try another image or use Quick Add."
-                    return
-                }
-                previewImage = image
-                draft = MealPhotoDraft(
-                    itemIdentifier: item.itemIdentifier,
-                    filename: item.itemIdentifier ?? "Selected meal photo",
-                    hasLocalPreview: true
-                )
-                message = "Photo selected locally. Nothing is uploaded, analyzed, or saved until backend storage is added later."
-            } catch {
-                message = "That photo could not be loaded. Try another image or use Quick Add."
             }
         }
     }
