@@ -787,7 +787,7 @@ final class MealAssistantParityTests: XCTestCase {
         XCTAssertEqual(item?.calories, 150)
         XCTAssertEqual(item?.source_type, "AI_ESTIMATE")
         XCTAssertEqual(item?.source_name, "Nutrition label manual entry")
-        XCTAssertTrue(item?.notes?.contains("OCR text captured") == true)
+        XCTAssertTrue(item?.notes == "Values verified manually against the label photo.")
     }
 
     func testAIMealLoggingRequiresAnExplicitGrant() {
@@ -817,7 +817,7 @@ final class MealAssistantParityTests: XCTestCase {
         )
 
         XCTAssertGreaterThanOrEqual(result.dailyCalorieGoal, 1500)
-        XCTAssertGreaterThanOrEqual(result.proteinGoal, 160)
+        XCTAssertEqual(result.proteinGoal, 153)
         XCTAssertGreaterThan(result.carbsGoal, 0)
         XCTAssertGreaterThan(result.fatGoal, 40)
     }

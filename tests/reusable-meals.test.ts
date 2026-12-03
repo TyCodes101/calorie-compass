@@ -41,6 +41,17 @@ describe('reusable meal helpers', () => {
     expect(template.items[0]?.catalogFoodId).toBe('fairlife_protein_shake');
   });
 
+  it('stores one portion of a multi-serving recipe without rounding its nutrition', () => {
+    const template = buildReusableMealTemplateInput({
+      meal_type: 'dinner', confidence_score: 1, raw_text: 'Rice bowl', servings: 4,
+      items: [{
+        food_name: 'Rice', quantity: 2, unit: 'cups', calories: 409.5, protein: 8,
+        carbs: 88.4, fat: 1, fiber: 4, sugar: 2, sodium: 101,
+      }],
+    });
+    expect(template.items[0]).toMatchObject({ quantity: 0.5, calories: 102.375, protein: 2, sodium: 25.25 });
+  });
+
   it('builds a log-again draft from a stored meal record', () => {
     const draft = buildLoggerDraftFromMealRecord({
       id: 'meal_1',

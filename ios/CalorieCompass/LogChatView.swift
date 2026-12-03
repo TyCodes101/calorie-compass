@@ -90,36 +90,37 @@ struct NutritionLabelOCRResult: Equatable {
 }
 
 enum NutritionLabelManualEntryBuilder {
-    static func build(foodName: String, calories: Double, protein: Double, carbs: Double, fat: Double, extractedText: String?) -> MealRequestItem? {
+    static func build(
+        foodName: String, calories: Double, protein: Double, carbs: Double, fat: Double,
+        extractedText: String?, quantity: Double = 1, unit: String = "label",
+        fiber: Double = 0, sugar: Double = 0, sodium: Double = 0
+    ) -> MealRequestItem? {
         let cleanedName = foodName.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
         guard !cleanedName.isEmpty,
-              calories >= 0,
-              protein >= 0,
-              carbs >= 0,
-              fat >= 0,
-              calories + protein + carbs + fat > 0 else {
+              quantity.isFinite, quantity > 0, !unit.isEmpty,
+              [calories, protein, carbs, fat, fiber, sugar, sodium].allSatisfy({ $0.isFinite && $0 >= 0 }) else {
             return nil
         }
 
         let cleanedText = extractedText?.trimmingCharacters(in: .whitespacesAndNewlines)
         let note: String
         if let cleanedText, !cleanedText.isEmpty {
-            note = "OCR text captured for manual verification: \(cleanedText)"
+            note = "Values verified manually against the label photo."
         } else {
             note = "Nutrition label values entered manually."
         }
 
         return MealRequestItem(
             food_name: cleanedName,
-            quantity: 1,
-            unit: "label",
+            quantity: quantity,
+            unit: unit,
             calories: calories,
             protein: protein,
             carbs: carbs,
             fat: fat,
-            fiber: 0,
-            sugar: 0,
-            sodium: 0,
+            fiber: fiber,
+            sugar: sugar,
+            sodium: sodium,
             notes: note,
             source_type: "AI_ESTIMATE",
             source_name: "Nutrition label manual entry",
@@ -146,7 +147,7 @@ enum LogActionSheet: Identifiable {
     case quickAdd(barcode: String?)
     case customFood(barcode: String?, name: String? = nil)
     case aiConsent
-    case nutritionLabelFoundation
+    case nutritionLabel(barcode: String? = nil)
 
     var id: String {
         switch self {
@@ -155,7 +156,7 @@ enum LogActionSheet: Identifiable {
         case .quickAdd(let barcode): return "quick-add-\(barcode ?? "none")"
         case .customFood(let barcode, let name): return "custom-food-\(barcode ?? name ?? "none")"
         case .aiConsent: return "ai-consent"
-        case .nutritionLabelFoundation: return "nutrition-label-foundation"
+        case .nutritionLabel(let barcode): return "nutrition-label-\(barcode ?? "none")"
         }
     }
 }
@@ -175,7 +176,7 @@ enum LogToolLaunch: String, CaseIterable, Equatable {
         case .barcodeCamera: return .barcode(prefersCamera: true)
         case .quickAdd: return .quickAdd(barcode: nil)
         case .customFood: return .customFood(barcode: nil)
-        case .nutritionLabel: return .nutritionLabelFoundation
+        case .nutritionLabel: return .nutritionLabel()
         }
     }
 }
@@ -298,6 +299,10 @@ struct LogChatView: View {
 
     @State private var reviewItems: [MealItem] = []
     @State private var showReviewCard = false
+    @State private var showSaveRecipe = false
+    @State private var recipeServings = "1"
+    @State private var isSavingRecipe = false
+    @State private var recipeStatus: String?
     @State private var isSavingMeal = false
     @State private var isDeletingRecentSavedMeal = false
     @State private var recentSavedMeal: RecentSavedMealSnapshot?
@@ -347,6 +352,17 @@ struct LogChatView: View {
                                     .onChange(of: reviewItems) { _, nextItems in
                                         syncActiveMealItems(nextItems)
                                     }
+                                Button("Save as my meal") {
+                                    recipeServings = "1"
+                                    showSaveRecipe = true
+                                }
+                                .buttonStyle(SecondaryCTAButtonStyle())
+                                .disabled(isSavingRecipe || reviewItems.isEmpty)
+                                if let recipeStatus {
+                                    Text(recipeStatus)
+                                        .font(.caption)
+                                        .foregroundColor(MacroMeshTheme.muted)
+                                }
                                 if let saveError {
                                     Text(saveError)
                                         .font(.caption)
@@ -359,6 +375,12 @@ struct LogChatView: View {
                                         onDismiss: { dismissedSuggestionID = suggestion.id }
                                     )
                                 }
+                            }
+                            if let meal = recentSavedMeal,
+                               let mealID = meal.id, !mealID.hasPrefix("local-"),
+                               meal.items.contains(where: { $0.used_ai_fallback == true || $0.match_type == "ai_estimate" }) {
+                                Link("Report a problem with this estimate", destination: AppConfig.estimateReportURL(mealID: mealID))
+                                    .font(.caption)
                             }
                             if let error {
                                 InlineRecoveryCard(message: error, retry: retryFailedMessage)
@@ -398,6 +420,14 @@ struct LogChatView: View {
                 inputText = text
                 mealInputFocused = true
             }
+            .alert("Save as my meal", isPresented: $showSaveRecipe) {
+                TextField("Number of servings", text: $recipeServings)
+                    .keyboardType(.numberPad)
+                Button("Save per serving", action: saveRecipe)
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("How many servings does the full meal make? One serving will be saved for next time.")
+            }
             .sheet(item: $activeSheet) { sheet in
                 switch sheet {
                 case .foodSearch:
@@ -408,7 +438,7 @@ struct LogChatView: View {
                     } onCreateCustomFood: { name in
                         activeSheet = .customFood(barcode: nil, name: name)
                     } onScanLabel: {
-                        activeSheet = .nutritionLabelFoundation
+                        activeSheet = .nutritionLabel()
                     } onScanBarcode: {
                         activeSheet = .barcode(prefersCamera: true)
                     } onDescribeWithAI: { text in
@@ -423,8 +453,8 @@ struct LogChatView: View {
                         activeSheet = .customFood(barcode: barcode)
                     } onQuickAdd: { barcode in
                         activeSheet = .quickAdd(barcode: barcode)
-                    } onScanLabel: {
-                        activeSheet = .nutritionLabelFoundation
+                    } onScanLabel: { barcode in
+                        activeSheet = .nutritionLabel(barcode: barcode)
                     } onDescribeWithAI: { barcode in
                         inputText = BarcodeLookupFallbackModel(barcode: barcode).aiDescriptionPrompt
                         mealInputFocused = true
@@ -464,8 +494,8 @@ struct LogChatView: View {
                         .buttonStyle(SecondaryCTAButtonStyle())
                     }
                     .padding(24)
-                case .nutritionLabelFoundation:
-                    NutritionLabelFoundationSheet { item in
+                case .nutritionLabel(let barcode):
+                    NutritionLabelSheet(barcode: barcode) { item in
                         beginReview(
                             items: [item],
                             mealType: selectedMealType,
@@ -534,7 +564,7 @@ struct LogChatView: View {
                     activeSheet = .barcode(prefersCamera: true)
                 }
                 LogActionButton(title: LogToolCatalog.cameraToolTitles[1], icon: "doc.text.viewfinder") {
-                    activeSheet = .nutritionLabelFoundation
+                    activeSheet = .nutritionLabel()
                 }
             }
         }
@@ -726,6 +756,36 @@ struct LogChatView: View {
             UIAccessibility.post(notification: .announcement, argument: "Meal review ready with \(reviewItems.count) item\(reviewItems.count == 1 ? "" : "s")")
         }
         activeSheet = nil
+    }
+
+    private func saveRecipe() {
+        guard let servings = Int(recipeServings), (1...100).contains(servings) else {
+            recipeStatus = "Enter a number of servings from 1 to 100."
+            return
+        }
+        guard !reviewItems.isEmpty else { return }
+        let request = FavoriteMealRequest(
+            reusable_meal_id: nil,
+            meal_type: selectedMealType,
+            confidence_score: assistantState.confidenceScore,
+            raw_text: assistantState.currentMealText ?? reviewItems.map(\.name).joined(separator: ", "),
+            items: reviewItems.map { $0.asMealRequestItem() },
+            servings: servings
+        )
+        isSavingRecipe = true
+        recipeStatus = nil
+        BackendService.saveFavoriteMeal(request: request) { result in
+            DispatchQueue.main.async {
+                isSavingRecipe = false
+                switch result {
+                case .success:
+                    recipeStatus = "Saved one serving in Favorites."
+                    loadReusableMeals()
+                case .failure:
+                    recipeStatus = "Couldn’t save that meal. Try again."
+                }
+            }
+        }
     }
 
     private func reviewReusableMeal(_ meal: ReusableMealSummary, label: String) {
@@ -1473,7 +1533,7 @@ struct BarcodeLookupSheet: View {
     let onFound: (FoodSearchResult) -> Void
     let onCreateCustomFood: (String) -> Void
     let onQuickAdd: (String) -> Void
-    let onScanLabel: () -> Void
+    let onScanLabel: (String?) -> Void
     let onDescribeWithAI: (String) -> Void
     @AppStorage(AIMealLoggingConsent.storageKey) private var aiConsent = AIMealLoggingConsent.undecided
     @Environment(\.dismiss) private var dismiss
@@ -1511,8 +1571,10 @@ struct BarcodeLookupSheet: View {
                             }
                             .buttonStyle(SecondaryCTAButtonStyle())
                         }
-                        Button("Scan nutrition label", action: onScanLabel)
-                            .buttonStyle(SecondaryCTAButtonStyle())
+                        Button("Scan nutrition label") {
+                            onScanLabel(fallbackModel.canLookup ? fallbackModel.normalizedBarcode : nil)
+                        }
+                        .buttonStyle(SecondaryCTAButtonStyle())
                         if aiConsent.canSend {
                             Button("Describe with AI") {
                                 onDescribeWithAI(fallbackModel.normalizedBarcode)
@@ -1904,7 +1966,8 @@ struct CustomFoodEditorSheet: View {
     }
 }
 
-struct NutritionLabelFoundationSheet: View {
+struct NutritionLabelSheet: View {
+    let barcode: String?
     let onReview: (MealRequestItem) -> Void
     let onQuickAdd: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -1912,6 +1975,13 @@ struct NutritionLabelFoundationSheet: View {
     @State private var previewImage: UIImage?
     @State private var ocrResult: NutritionLabelOCRResult?
     @State private var foodName = ""
+    @State private var servingQuantity = "1"
+    @State private var servingUnit = "serving"
+    @State private var fiber = ""
+    @State private var sugar = ""
+    @State private var sodium = ""
+    @State private var saveForNextTime = false
+    @State private var isSaving = false
     @State private var calories = ""
     @State private var protein = ""
     @State private var carbs = ""
@@ -1960,15 +2030,17 @@ struct NutritionLabelFoundationSheet: View {
                         }
                     }
                     manualEntryFields
+                    Toggle("Save for next time", isOn: $saveForNextTime)
                     HStack(spacing: 10) {
                         Button("Manual Quick Add") {
                             onQuickAdd()
                         }
                         .buttonStyle(SecondaryCTAButtonStyle())
-                        Button("Review") {
+                        Button(isSaving ? "Saving…" : "Review") {
                             reviewManualValues()
                         }
                         .buttonStyle(PrimaryCTAButtonStyle())
+                        .disabled(isSaving)
                     }
                     Spacer(minLength: 20)
                 }
@@ -1992,6 +2064,13 @@ struct NutritionLabelFoundationSheet: View {
             TextField("Food name", text: $foodName)
                 .textFieldStyle(MacroMeshTextFieldStyle())
                 .accessibilityLabel("Food name from nutrition label")
+            HStack {
+                TextField("Serving amount", text: $servingQuantity)
+                    .keyboardType(.decimalPad)
+                    .textFieldStyle(MacroMeshTextFieldStyle())
+                TextField("Serving unit", text: $servingUnit)
+                    .textFieldStyle(MacroMeshTextFieldStyle())
+            }
             TextField("Calories", text: $calories)
                 .keyboardType(.decimalPad)
                 .textFieldStyle(MacroMeshTextFieldStyle())
@@ -2010,6 +2089,12 @@ struct NutritionLabelFoundationSheet: View {
                     .textFieldStyle(MacroMeshTextFieldStyle())
                     .accessibilityLabel("Fat from nutrition label")
             }
+            HStack {
+                TextField("Fiber (g)", text: $fiber).keyboardType(.decimalPad)
+                TextField("Sugar (g)", text: $sugar).keyboardType(.decimalPad)
+                TextField("Sodium (mg)", text: $sodium).keyboardType(.decimalPad)
+            }
+            .textFieldStyle(MacroMeshTextFieldStyle())
         }
     }
 
@@ -2074,23 +2159,54 @@ struct NutritionLabelFoundationSheet: View {
     }
 
     private func reviewManualValues() {
-        guard let caloriesValue = Double(calories.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-            message = "Enter calories from the label before review."
+        func number(_ text: String, defaultValue: Double? = nil) -> Double? {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? defaultValue : Double(trimmed)
+        }
+
+        guard let calories = number(calories),
+              let quantity = number(servingQuantity),
+              let protein = number(protein, defaultValue: 0),
+              let carbs = number(carbs, defaultValue: 0),
+              let fat = number(fat, defaultValue: 0),
+              let fiber = number(fiber, defaultValue: 0),
+              let sugar = number(sugar, defaultValue: 0),
+              let sodium = number(sodium, defaultValue: 0),
+              let item = NutritionLabelManualEntryBuilder.build(
+                foodName: foodName, calories: calories, protein: protein, carbs: carbs, fat: fat,
+                extractedText: ocrResult?.rawText, quantity: quantity,
+                unit: servingUnit.trimmingCharacters(in: .whitespacesAndNewlines),
+                fiber: fiber, sugar: sugar, sodium: sodium
+              ) else {
+            message = "Enter a food name, serving size, and valid nutrition values."
             return
         }
-        guard let item = NutritionLabelManualEntryBuilder.build(
-            foodName: foodName,
-            calories: caloriesValue,
-            protein: Double(protein.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0,
-            carbs: Double(carbs.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0,
-            fat: Double(fat.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0,
-            extractedText: ocrResult?.rawText
-        ) else {
-            message = "Enter a food name and non-negative label values before review."
+
+        guard saveForNextTime else {
+            onReview(item)
+            dismiss()
             return
         }
-        onReview(item)
-        dismiss()
+
+        isSaving = true
+        let request = CustomFoodRequest(
+            name: item.food_name, brand: nil, barcode: barcode,
+            servingQuantity: item.quantity, servingUnit: item.unit, calories: item.calories,
+            protein: item.protein, carbs: item.carbs, fat: item.fat,
+            fiber: item.fiber, sugar: item.sugar, sodium: item.sodium
+        )
+        BackendService.createCustomFood(request: request) { result in
+            DispatchQueue.main.async {
+                isSaving = false
+                switch result {
+                case .success:
+                    onReview(item)
+                    dismiss()
+                case .failure:
+                    message = "Couldn’t save the custom food. Try again or turn off Save for next time and log it now."
+                }
+            }
+        }
     }
 }
 

@@ -24,21 +24,26 @@ struct ContentView: View {
     @StateObject private var sessionStore = SessionStore()
     @State private var selectedTab: MainTab = .today
     @State private var showSessionPill = true
+    @State private var dataOwnerID: String?
 
     var body: some View {
         ZStack(alignment: .top) {
             MacroMeshScreen {
                 TabView(selection: $selectedTab) {
                     DashboardView()
+                        .id(dataOwnerID)
                         .tabItem { Label("Today", systemImage: "house") }
                         .tag(MainTab.today)
                     LogChatView()
+                        .id(dataOwnerID)
                         .tabItem { Label("Log", systemImage: "plus.bubble") }
                         .tag(MainTab.log)
                     HistoryView()
+                        .id(dataOwnerID)
                         .tabItem { Label("History", systemImage: "clock") }
                         .tag(MainTab.history)
                     ProgressScreenView()
+                        .id(dataOwnerID)
                         .tabItem { Label("Progress", systemImage: "chart.bar") }
                         .tag(MainTab.progress)
                     ProfileView()
@@ -68,7 +73,10 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .macroMeshPrefillLogText)) { _ in
             selectedTab = .log
         }
-        .onChange(of: sessionStore.state) { _, _ in
+        .onChange(of: sessionStore.state) { _, state in
+            if let userID = state.authSession.userId {
+                dataOwnerID = userID
+            }
             showSessionPill = true
         }
     }

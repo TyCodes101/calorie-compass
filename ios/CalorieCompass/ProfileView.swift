@@ -162,6 +162,11 @@ struct ProfileView: View {
                 loadProfile()
                 loadGrowthData()
             }
+            .onChange(of: sessionStore.state.authSession.userId) { _, userID in
+                guard userID != nil else { return }
+                loadProfile()
+                loadGrowthData()
+            }
             .scrollDismissesKeyboard(.interactively)
             .sheet(isPresented: $showGoalWizard) {
                 GoalSetupWizardSheet(profile: profile) { result in
@@ -1094,6 +1099,14 @@ struct ProfileEditorCard: View {
             ProfileNumberField(title: "Height", placeholder: "cm", value: intBinding(\.heightCm), keyboard: .numberPad)
             ProfileDecimalField(title: "Weight", placeholder: "lbs", value: doubleBinding(\.weightLbs))
             ProfileNumberField(title: "Daily calories", placeholder: "2000", value: intBinding(\.dailyCalorieGoal), keyboard: .numberPad)
+            if let calories = profile?.dailyCalorieGoal, calories < 1200 {
+                Text("MacroMesh uses a minimum goal of 1,200 calories.")
+                    .font(.footnote)
+                    .foregroundColor(MacroMeshTheme.muted)
+            }
+            Text("Targets are estimates, not medical advice. Talk to a professional if you’re pregnant, have a medical condition, or a history of disordered eating.")
+                .font(.footnote)
+                .foregroundColor(MacroMeshTheme.muted)
             ProfileNumberField(title: "Protein goal", placeholder: "120g", value: intBinding(\.proteinGoal), keyboard: .numberPad)
             ProfileTextField(title: "Preferences", placeholder: "High protein, vegetarian, etc.", text: textBinding(\.nutritionPreferences))
 

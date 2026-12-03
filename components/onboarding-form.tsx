@@ -157,6 +157,9 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-2 text-sm text-slate-600">
               <span>Daily calorie target</span>
+              {form.dailyCalorieGoal < 1200 && (
+                <span className="text-sm text-slate-600">MacroMesh uses a minimum goal of 1,200 calories.</span>
+              )}
               <input
                 type="number"
                 value={form.dailyCalorieGoal}
@@ -228,7 +231,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
           </div>
           <div className="rounded-[24px] border border-white bg-white/90 p-4 text-sm text-slate-600 shadow-sm">
             <p><span className="font-medium text-slate-900">Goal:</span> {goalOptions.find((option) => option.value === form.goal)?.label}</p>
-            <p className="mt-1"><span className="font-medium text-slate-900">Targets:</span> {form.dailyCalorieGoal} calories, {form.proteinGoal}g protein</p>
+            <p className="mt-1"><span className="font-medium text-slate-900">Targets:</span> {Math.max(1200, form.dailyCalorieGoal)} calories, {form.proteinGoal}g protein</p>
             {form.nutritionPreferences.trim() ? (
               <p className="mt-1"><span className="font-medium text-slate-900">Preferences:</span> {form.nutritionPreferences.trim()}</p>
             ) : null}

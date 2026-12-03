@@ -987,6 +987,7 @@ struct FavoriteMealRequest: Codable {
     let confidence_score: Double
     let raw_text: String?
     let items: [MealRequestItem]
+    var servings: Int? = nil
 }
 
 struct FavoriteMealMutationResponse: Codable, Equatable {
