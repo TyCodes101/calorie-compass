@@ -149,9 +149,15 @@ export function scaleNutritionItemOnce(item: ParsedFoodItem, request: ServingSca
   if (!result) return null;
 
   const factor = result.scaleFactor;
+  const usesImplicitServingCount = !result.requestedUnit && result.requestedQuantity !== 1;
+  const implicitServingUnit = isCountableServingUnit(item.unit) ? item.unit : 'serving';
   const displayQuantity = result.requestedUnit
     ? result.requestedQuantity
-    : Math.round(item.quantity * factor * 100) / 100;
+    : usesImplicitServingCount
+      ? result.requestedQuantity
+      : Math.round(item.quantity * factor * 100) / 100;
+  const displayUnit = result.requestedUnit
+    ?? (usesImplicitServingCount ? implicitServingUnit : item.unit);
   const providerUnit = result.providerServingUnit ?? item.unit;
   const providerWeightGrams = Number(request.providerServingWeightGrams);
   const basisType = providerUnit === 'g' && result.providerServingQuantity === 100
@@ -163,7 +169,7 @@ export function scaleNutritionItemOnce(item: ParsedFoodItem, request: ServingSca
   return {
     ...item,
     quantity: displayQuantity,
-    unit: result.requestedUnit ?? item.unit,
+    unit: displayUnit,
     calories: Math.round(item.calories * factor * 100) / 100,
     protein: Math.round(item.protein * factor * 100) / 100,
     carbs: Math.round(item.carbs * factor * 100) / 100,
@@ -172,7 +178,7 @@ export function scaleNutritionItemOnce(item: ParsedFoodItem, request: ServingSca
     sugar: Math.round(item.sugar * factor * 100) / 100,
     sodium: Math.round(item.sodium * factor * 100) / 100,
     userQuantity: result.requestedQuantity,
-    userUnit: result.requestedUnit ?? item.unit,
+    userUnit: displayUnit,
     nutrition_basis: {
       type: basisType,
       provider_quantity: result.providerServingQuantity,
