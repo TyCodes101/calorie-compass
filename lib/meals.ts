@@ -5,6 +5,7 @@ import { getPersistableCatalogFoodIds } from '@/lib/catalog-persistence';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
 import { upsertDailyLogForDate } from '@/lib/dashboard';
 import { startOfDayUtc } from '@/lib/date';
+import { getRequestToday } from '@/lib/request-day';
 import { sanitizeNumber, sumNutrition } from '@/lib/nutrition';
 import { logConnectionReady, logWriteFailure, logWriteStart, logWriteSuccess } from '@/lib/persistence';
 import { prisma } from '@/lib/prisma';
@@ -61,7 +62,8 @@ function buildStoredItemNotes(item: ParsedFoodItem) {
 }
 
 async function normalizeMealPayload(payload: SaveMealPayload) {
-  const date = startOfDayUtc(payload.date ?? new Date());
+  // Every save path (logger, assistant, edits) files the meal under the caller's own calendar day.
+  const date = startOfDayUtc(payload.date ?? await getRequestToday());
   const mealType = toMealType(payload.meal_type);
   const persistableCatalogFoodIds = await getPersistableCatalogFoodIds(payload.items.map((item) => item.catalog_food_id ?? null));
   const normalizedItems = payload.items.map((item) => ({

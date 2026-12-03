@@ -269,7 +269,7 @@ private struct HistoryWeeklySummary: Equatable {
         let cutoff = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date().addingTimeInterval(-7 * 86400)
         let calendar = Calendar.current
         let recent: [(MealResponse, Date)] = meals.compactMap { meal in
-            guard let date = DateParser.parseMealDate(meal.date ?? meal.createdAt) else { return nil }
+            guard let date = meal.localMealDate else { return nil }
             guard date >= cutoff else { return nil }
             return (meal, date)
         }
