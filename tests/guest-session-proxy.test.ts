@@ -24,4 +24,16 @@ describe('guest session proxy', () => {
     expect(response.cookies.get(guestSessionCookieName)).toBeUndefined();
     expect(response.headers.get('x-middleware-request-cookie')).toBeNull();
   });
+
+  it.each([
+    ['the iOS client header', { 'x-calorie-compass-client': 'ios' }],
+    ['a native Bearer token', { authorization: 'Bearer native-token' }],
+    ['the native session header', { 'x-calorie-compass-native-session': 'native-token' }],
+  ])('does not mint a cookie guest for requests with %s', (_label, headers) => {
+    const request = new NextRequest('https://example.test/api/session', { headers });
+    const response = proxy(request);
+
+    expect(response.cookies.get(guestSessionCookieName)).toBeUndefined();
+    expect(response.headers.get('x-middleware-request-cookie')).toBeNull();
+  });
 });
