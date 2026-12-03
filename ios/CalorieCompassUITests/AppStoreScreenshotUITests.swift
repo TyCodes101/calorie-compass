@@ -49,7 +49,7 @@ final class AppStoreScreenshotUITests: XCTestCase {
         app.tabBars.buttons["Today"].tap()
         // The notice reappears whenever the session state changes, so let the session settle first.
         sleep(4)
-        let dismissNotice = app.buttons["Dismiss session notice"].firstMatch
+        let dismissNotice = app.buttons["Dismiss session status"].firstMatch
         // The banner can come back after a session refresh, so keep dismissing until it stays gone.
         for _ in 0..<6 {
             guard dismissNotice.waitForExistence(timeout: 3) else { break }
