@@ -33,6 +33,24 @@ describe('App Review readiness', () => {
     expect(mocks.runMealAssistant).not.toHaveBeenCalled();
   });
 
+  it('declares the collected data and UserDefaults reason in a valid privacy plist', () => {
+    const manifest = readFileSync(resolve('ios/CalorieCompass/PrivacyInfo.xcprivacy'), 'utf8');
+    const document = new DOMParser().parseFromString(manifest, 'application/xml');
+    expect(document.querySelector('parsererror')).toBeNull();
+    expect(document.documentElement.tagName).toBe('plist');
+    const declarations = Array.from(document.querySelectorAll('key'), (key) => key.textContent);
+    expect(declarations).toEqual(expect.arrayContaining([
+      'NSPrivacyTracking', 'NSPrivacyTrackingDomains', 'NSPrivacyCollectedDataTypes',
+      'NSPrivacyAccessedAPITypes', 'NSPrivacyAccessedAPITypeReasons',
+    ]));
+    const dataTypes = Array.from(document.querySelectorAll('string'), (entry) => entry.textContent);
+    expect(dataTypes).toEqual(expect.arrayContaining([
+      'NSPrivacyCollectedDataTypeName', 'NSPrivacyCollectedDataTypeHealth',
+      'NSPrivacyCollectedDataTypeProductInteraction', 'NSPrivacyCollectedDataTypeOtherDiagnosticData',
+      'NSPrivacyAccessedAPICategoryUserDefaults', 'CA92.1',
+    ]));
+  });
+
   it('excludes unfinished feature copy from shipping Swift source', () => {
     const dir = resolve('ios/CalorieCompass');
     const banned = /"(?:[^"\\n]*)(?:TestFlight Beta|not enabled in this build|coming soon|before App Store account tooling)(?:[^"\\n]*)"/i;

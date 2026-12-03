@@ -18,8 +18,8 @@ const sections: { heading: string; body: React.ReactNode }[] = [
           macros you confirm, and when you logged them.
         </li>
         <li>
-          <strong>Profile and goals you enter:</strong> calorie and protein goals, and optionally age, height, weight,
-          activity level, and weight entries.
+          <strong>Profile and goals you enter:</strong> your display name, calorie and protein goals, and optionally
+          age, height, weight, activity level, and weight entries.
         </li>
         <li>
           <strong>Account details:</strong> if you choose Sign in with Apple, we receive a stable Apple user identifier
@@ -29,6 +29,10 @@ const sections: { heading: string; body: React.ReactNode }[] = [
         <li>
           <strong>Barcodes and photos:</strong> barcode numbers you scan are looked up to find the product. Photos you
           pick for label review stay on your device and are not uploaded.
+        </li>
+        <li>
+          <strong>Service logs:</strong> we record actions such as saving a meal and related technical errors to keep
+          the app working. Some records include the account or guest identifier.
         </li>
       </ul>
     ),
@@ -65,7 +69,8 @@ const sections: { heading: string; body: React.ReactNode }[] = [
           CalorieAPI) receive food search terms or barcode numbers only.
         </li>
         <li>
-          <strong>Vercel</strong> hosts the app and <strong>Neon</strong> hosts the database, both in the United States.
+          <strong>Vercel</strong> handles app requests and runtime logs. <strong>Neon</strong> stores account, guest,
+          profile, and food logging data. Both host this service in the United States.
         </li>
         <li>
           <strong>Apple</strong> handles Sign in with Apple if you use it.
