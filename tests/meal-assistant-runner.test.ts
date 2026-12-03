@@ -88,6 +88,57 @@ afterEach(() => {
 });
 
 describe('runMealAssistant', () => {
+  it('preserves a selected multi-unit product and its full serving basis through a weight correction and save', async () => {
+    const sticks = buildItem({
+      food_name: 'Mozzarella sticks', quantity: 2, unit: 'piece',
+      calories: 180, protein: 9, carbs: 14, fat: 10, fiber: 0, sugar: 0, sodium: 0,
+      sourceId: 'fixture-sticks', provider_used: 'synthetic-commercial',
+      nutrition_basis: {
+        type: 'per_unit', provider_quantity: 2, provider_unit: 'piece', provider_weight_grams: 60,
+        scale_factor: 1,
+        base_nutrition: { calories: 180, protein: 9, carbs: 14, fat: 10, fiber: 0, sugar: 0, sodium: 0 },
+      },
+    });
+    const other = buildItem({ food_name: 'Plain yogurt', calories: 100 });
+    const saveMeal = vi.fn().mockResolvedValue(undefined);
+    const resolveItemNutrition = vi.fn();
+    const edit = await runMealAssistant({
+      message: 'make the mozzarella sticks 30 g',
+      state: buildState({ currentMealItems: [sticks, other], currentMealText: 'Mozzarella sticks and plain yogurt' }),
+    }, {
+      classify: vi.fn().mockResolvedValue(buildDecision({
+        intent: 'quantity_change',
+        action: 'update_item_quantity',
+        operations: [{
+          action: 'update_item_quantity', target_item: sticks.food_name, target_item_index: 0,
+          items: [{ name: sticks.food_name, brand: null, quantity: 30, unit: 'g', modifiers: [], action: 'update' }],
+        }],
+      })),
+      resolveItemNutrition,
+      saveMeal,
+    });
+    expect(resolveItemNutrition).not.toHaveBeenCalled();
+    expect(saveMeal).not.toHaveBeenCalled();
+    expect(edit.meal.items).toHaveLength(2);
+    expect(edit.meal.items[0]).toMatchObject({
+      food_name: sticks.food_name, sourceId: sticks.sourceId, quantity: 30, unit: 'g',
+      calories: 90, protein: 4.5, carbs: 7, fat: 5,
+    });
+    expect(edit.meal.items[1]).toMatchObject({ food_name: other.food_name, calories: 100 });
+    expect(edit.meal.totals.calories).toBe(190);
+
+    const saved = await runMealAssistant({ message: 'save it', state: edit.next_state }, {
+      classify: vi.fn().mockResolvedValue(buildDecision({ intent: 'save_meal', should_save_meal: true })),
+      saveMeal,
+    });
+    expect(saved.next_state.saved).toBe(true);
+    expect(saveMeal).toHaveBeenCalledOnce();
+    expect(saveMeal.mock.calls[0]?.[0].items).toMatchObject([
+      { sourceId: sticks.sourceId, quantity: 30, unit: 'g', calories: 90 },
+      { food_name: other.food_name, calories: 100 },
+    ]);
+  });
+
   it('passes recent chat history into the assistant classifier for ChatGPT-style context', async () => {
     const classify = vi.fn().mockResolvedValue(
       buildDecision({
