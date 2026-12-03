@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { normalizeServingUnit, scaleFoodSearchItem } from '@/lib/food-scaling';
 import { getCatalogFoods, scaleCatalogFood } from '@/lib/nutrition/catalog';
-import { computeServingScaleFactor } from '@/lib/nutrition/scaling';
+import { computeServingScaleFactor, scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
 
 describe('serving scaling helpers', () => {
   it.each([
@@ -64,5 +64,52 @@ describe('serving scaling helpers', () => {
     expect(normalizeServingUnit('28.4 1 onz')).toBe('oz');
     expect(normalizeServingUnit('ounces')).toBe('oz');
     expect(normalizeServingUnit('grams')).toBe('g');
+  });
+
+  it('keeps a unitless product count as provider servings while scaling its gram basis', () => {
+    const providerItem = {
+      food_name: 'Cup Noodles',
+      quantity: 64,
+      unit: 'g',
+      calories: 290,
+      protein: 7,
+      carbs: 41,
+      fat: 11,
+      fiber: 1,
+      sugar: 2,
+      sodium: 1070,
+      is_trusted: true,
+      source_type: 'GENERIC_REFERENCE',
+      source_name: 'Provider fixture',
+      confidence_label: 'Matched',
+    } as const;
+    const scaled = scaleNutritionItemOnce(providerItem, {
+      requestedQuantity: 2,
+      requestedUnit: null,
+      providerServingQuantity: 64,
+      providerServingUnit: 'g',
+      providerServingWeightGrams: 64,
+    });
+
+    expect(scaled).toMatchObject({
+      quantity: 2,
+      unit: 'serving',
+      calories: 580,
+      userQuantity: 2,
+      userUnit: 'serving',
+      nutrition_basis: {
+        provider_quantity: 64,
+        provider_unit: 'g',
+        scale_factor: 2,
+      },
+    });
+
+    expect(scaleNutritionItemOnce(providerItem, {
+      requestedQuantity: 1,
+      requestedUnit: null,
+      providerServingQuantity: 64,
+      providerServingUnit: 'g',
+      providerServingWeightGrams: 64,
+    })).toMatchObject({ quantity: 64, unit: 'g', calories: 290 });
   });
 });

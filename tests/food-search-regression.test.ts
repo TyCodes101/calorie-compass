@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import type { ParsedFoodItem } from '@/lib/ai/types';
-import { searchFoodIntelligence } from '@/lib/food-intelligence/engine';
+import { resolveFoodIntelligenceItem, searchFoodIntelligence } from '@/lib/food-intelligence/engine';
 import { createFoodSearchDiagnostics, resetFoodSearchCaches } from '@/lib/food-search';
 import { NutritionProviderError } from '@/lib/nutrition/providers/providerHttp';
+import { buildProviderMealResponse } from '@/lib/nutrition/providers/providerNormalization';
 import type { NutritionLookupProvider } from '@/lib/nutrition/types';
 
 type FixtureFood = {
@@ -189,5 +190,67 @@ describe('food search production regressions', () => {
     });
 
     expect(result.results[0]).toMatchObject({ name: 'KitKat Milk Chocolate', providerId: 'fixture-database', estimated: false });
+  });
+
+  it('treats the number in 2 Cup Noodles as a product count, not two cups of generic noodles', async () => {
+    const provider: NutritionLookupProvider = {
+      id: 'counted-product-fixture',
+      lookup: vi.fn().mockResolvedValue(null),
+      searchCandidates: vi.fn(async ({ normalizedQuery, mealType }) => [
+        buildProviderMealResponse({
+          normalizedQuery,
+          mealType,
+          candidate: {
+            providerId: 'counted-product-fixture',
+            providerFoodId: 'cup-noodles-64g',
+            name: 'Cup Noodles',
+            servingQuantity: 64,
+            servingUnit: 'g',
+            servingWeightGrams: 64,
+            nutrition: { calories: 290, protein: 7, carbs: 41, fat: 11, fiber: 1, sugar: 2, sodium: 1070 },
+            sourceName: 'Controlled product fixture',
+            confidence: 0.9,
+          },
+        }),
+        buildProviderMealResponse({
+          normalizedQuery,
+          mealType,
+          candidate: {
+            providerId: 'counted-product-fixture',
+            providerFoodId: 'generic-noodles-cup',
+            name: 'Noodles, cooked',
+            servingQuantity: 1,
+            servingUnit: 'cup',
+            servingWeightGrams: 160,
+            nutrition: { calories: 219, protein: 7, carbs: 40, fat: 3, fiber: 2, sugar: 0, sodium: 378 },
+            sourceName: 'Controlled generic fixture',
+            confidence: 0.9,
+          },
+        }),
+      ].filter((candidate): candidate is NonNullable<typeof candidate> => Boolean(candidate))),
+    };
+
+    const dependencies = { search: { providers: [provider], catalogFoods: [], ai: noAi } };
+    const result = await searchFoodIntelligence({ query: '2 Cup Noodles', origin: 'search' }, dependencies);
+    const chat = await resolveFoodIntelligenceItem({ query: '2 Cup Noodles', origin: 'chat' }, dependencies);
+
+    expect(result.results[0]).toMatchObject({
+      name: 'Cup Noodles',
+      servingQuantity: 2,
+      servingUnit: 'serving',
+      calories: 580,
+      needsReview: false,
+    });
+    expect(result.results[0]?.items[0]?.nutrition_basis).toMatchObject({
+      provider_quantity: 64,
+      provider_unit: 'g',
+      scale_factor: 2,
+    });
+    expect(chat?.items[0]).toMatchObject({
+      food_name: 'Cup Noodles',
+      quantity: 2,
+      unit: 'serving',
+      calories: 580,
+    });
   });
 });
