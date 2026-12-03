@@ -66,7 +66,7 @@ export const simulatedUsers = [
     { text: '3 pancakes with syrup and 2 strips of bacon', items: [f('pancake', 250, 600), f('syrup', 50, 220), f('bacon', 70, 120)] },
   ] },
   { id: 'u015', who: 'keto dieter', meals: [
-    { text: '3 eggs fried in butter and avocado', items: [f('egg', 210, 330), f('butter', 30, 110), f('avocado', 110, 330)] },
+    { text: '3 eggs fried in butter and avocado', items: [f('egg', 210, 330), f('butter|fried egg', 30, 110), f('avocado', 110, 330)] },
     { text: 'string cheese', items: [f('string cheese|mozzarella', 70, 90)] },
   ] },
   { id: 'u016', who: 'student, cereal', meals: [
