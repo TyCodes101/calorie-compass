@@ -48,6 +48,12 @@ The frozen legacy report contains 1,000 rows, 143 distinct prompt strings, and 1
 
 The golden food scenarios explicitly cover four serving cues with different meanings: pack, large, unitless two, and ounces. The benchmark does not establish four independently verified conversions. Wrappers such as “one” do not require serving-field agreement. Five golden rows run assistant logic, six use lookup, and zero rows test the complete save-to-dashboard workflow. The separate food-world, conversation fuzz, assistant, restaurant, provider, serving, and state suites remain regression evidence. Their generated variants and mocks should not be summed into a headline accuracy rate.
 
+## Corpus v2 baseline
+
+Corpus v2 adds 280 frozen synthetic scenarios across identity, variant, preparation, brand, modifier, quantity, unit, basis, split, memory, outage, and plausibility risks. Each scenario injects at least one tempting adversarial candidate through the Food Intelligence provider seam. The test compares the selected item against an explicit expected state and records known baseline misses with `expected_fail` and a short reason. `npm run accuracy:v2` runs the semantic cases and a separate metamorphic suite with 60 seeds and text-only variants. Metamorphic results are not included in the semantic-case denominator.
+
+The initial development baseline and critical silent-error IDs are recorded in `docs/benchmarks/never-wrong-food-inventory.md`; full machine-readable reports are stored alongside it. These authored synthetic records test deterministic pipeline behavior. They do not measure live provider accuracy or independent holdout accuracy and have no interpretable population confidence interval. Remove an `expected_fail` flag as soon as its expected behavior passes; never change a frozen expectation just to make the score improve.
+
 ## Running the checks
 
 - Run `npm run accuracy:nutrition` for the pilot or `npm run accuracy:nutrition -- -t mass-sticks` for one case. Set `NUTRITION_CORPUS_REPORT` to an explicit JSON file path to write the full scored report. Focused runs leave reports alone.

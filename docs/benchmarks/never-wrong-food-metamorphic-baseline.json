@@ -1,0 +1,426 @@
+{
+  "seeds": 60,
+  "variants": 360,
+  "unstableSeeds": 19,
+  "unstableVariants": 39,
+  "cases": [
+    {
+      "id": "identity-01",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-02",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-03",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-04",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-05",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-06",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-07",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-08",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-09",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-10",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-11",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-12",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-13",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-14",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-15",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-16",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-17",
+      "variants": 6,
+      "failures": 2,
+      "failuresByVariant": [
+        "I had pumpkin",
+        "for lunch pumpkin"
+      ]
+    },
+    {
+      "id": "identity-18",
+      "variants": 6,
+      "failures": 2,
+      "failuresByVariant": [
+        "I had carrots",
+        "for lunch carrots"
+      ]
+    },
+    {
+      "id": "identity-19",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-20",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-21",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-22",
+      "variants": 6,
+      "failures": 2,
+      "failuresByVariant": [
+        "I had oats",
+        "for lunch oats"
+      ]
+    },
+    {
+      "id": "identity-23",
+      "variants": 6,
+      "failures": 2,
+      "failuresByVariant": [
+        "I had almonds 1 oz",
+        "for lunch almonds 1 oz"
+      ]
+    },
+    {
+      "id": "identity-24",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-25",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-26",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-27",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-28",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-29",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-30",
+      "variants": 6,
+      "failures": 3,
+      "failuresByVariant": [
+        "I had black beans",
+        "for lunch black beans",
+        "black beanx"
+      ]
+    },
+    {
+      "id": "identity-31",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-32",
+      "variants": 6,
+      "failures": 2,
+      "failuresByVariant": [
+        "I had mushrooms",
+        "for lunch mushrooms"
+      ]
+    },
+    {
+      "id": "identity-33",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-34",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-35",
+      "variants": 6,
+      "failures": 2,
+      "failuresByVariant": [
+        "I had grapes",
+        "for lunch grapes"
+      ]
+    },
+    {
+      "id": "identity-36",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "identity-37",
+      "variants": 6,
+      "failures": 2,
+      "failuresByVariant": [
+        "I had pork chop",
+        "for lunch pork chop"
+      ]
+    },
+    {
+      "id": "identity-38",
+      "variants": 6,
+      "failures": 2,
+      "failuresByVariant": [
+        "I had lentils",
+        "for lunch lentils"
+      ]
+    },
+    {
+      "id": "identity-39",
+      "variants": 6,
+      "failures": 2,
+      "failuresByVariant": [
+        "I had honey",
+        "for lunch honey"
+      ]
+    },
+    {
+      "id": "identity-40",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "variant-01",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "variant-02",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "variant-03",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "variant-04",
+      "variants": 6,
+      "failures": 2,
+      "failuresByVariant": [
+        "I had Sprite Zero",
+        "for lunch Sprite Zero"
+      ]
+    },
+    {
+      "id": "variant-05",
+      "variants": 6,
+      "failures": 2,
+      "failuresByVariant": [
+        "I had decaf latte grande with skim",
+        "for lunch decaf latte grande with skim"
+      ]
+    },
+    {
+      "id": "variant-06",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "variant-07",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "variant-08",
+      "variants": 6,
+      "failures": 2,
+      "failuresByVariant": [
+        "I had Greek yogurt plain",
+        "for lunch Greek yogurt plain"
+      ]
+    },
+    {
+      "id": "variant-09",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "variant-10",
+      "variants": 6,
+      "failures": 2,
+      "failuresByVariant": [
+        "I had skim milk",
+        "for lunch skim milk"
+      ]
+    },
+    {
+      "id": "variant-11",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "variant-12",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "variant-13",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "variant-14",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "variant-15",
+      "variants": 6,
+      "failures": 0,
+      "failuresByVariant": []
+    },
+    {
+      "id": "variant-16",
+      "variants": 6,
+      "failures": 2,
+      "failuresByVariant": [
+        "I had oat milk latte",
+        "for lunch oat milk latte"
+      ]
+    },
+    {
+      "id": "variant-17",
+      "variants": 6,
+      "failures": 2,
+      "failuresByVariant": [
+        "I had plain oatmeal",
+        "for lunch plain oatmeal"
+      ]
+    },
+    {
+      "id": "variant-18",
+      "variants": 6,
+      "failures": 2,
+      "failuresByVariant": [
+        "I had zero sugar Gatorade",
+        "for lunch zero sugar Gatorade"
+      ]
+    },
+    {
+      "id": "variant-19",
+      "variants": 6,
+      "failures": 2,
+      "failuresByVariant": [
+        "I had unsweetened tea",
+        "for lunch unsweetened tea"
+      ]
+    },
+    {
+      "id": "variant-20",
+      "variants": 6,
+      "failures": 2,
+      "failuresByVariant": [
+        "I had reduced-fat cheddar",
+        "for lunch reduced-fat cheddar"
+      ]
+    }
+  ]
+}
