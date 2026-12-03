@@ -16,6 +16,7 @@ export function memoryStore(maxKeys = 10_000): CounterStore {
   return {
     consume(window) {
       const previous = counters.get(window.key);
+      if (previous && previous.start > window.start) return false;
       const count = previous?.start === window.start ? previous.count : 0;
       if (count + window.cost > window.limit) return false;
       counters.delete(window.key);

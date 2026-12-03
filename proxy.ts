@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
 import { guestSessionCookieName } from '@/lib/auth-session';
-import { allowCookieMint } from '@/lib/rate-limit/cookie';
+import { cookieMintRetryAfter } from '@/lib/rate-limit/cookie';
 
 /**
  * The iOS app identifies itself with its own native session token (Bearer), created by POST /api/session/guest
@@ -21,11 +21,12 @@ export function proxy(request: NextRequest) {
     || request.cookies.get(guestSessionCookieName)?.value || isNativeClientRequest(request)) {
     return NextResponse.next();
   }
-  if (!allowCookieMint(request.headers)) {
+  const retryAfterSeconds = cookieMintRetryAfter(request.headers);
+  if (retryAfterSeconds) {
     if (!request.nextUrl.pathname.startsWith('/api/')) return NextResponse.next();
-    return NextResponse.json({ error: 'Too many new sessions. Try again in a moment.', retryAfterSeconds: 3600 }, {
+    return NextResponse.json({ error: 'Too many new sessions. Try again in a moment.', retryAfterSeconds }, {
       status: 429,
-      headers: { 'Retry-After': '3600', 'Cache-Control': 'no-store' },
+      headers: { 'Retry-After': String(retryAfterSeconds), 'Cache-Control': 'no-store' },
     });
   }
 
