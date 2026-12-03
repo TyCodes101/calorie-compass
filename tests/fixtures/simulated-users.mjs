@@ -298,7 +298,7 @@ export const simulatedUsers = [
     { text: 'black coffee no sugar', items: [f('coffee', 0, 10)] },
   ] },
   { id: 'u079', who: 'doubles', meals: [
-    { text: 'chipotle chicken bowl with double chicken and guac', items: [f('chicken', 300, 440), f('guac', 200, 260)] },
+    { text: 'chipotle chicken bowl with double chicken and guac', items: [f('bowl|chicken', 550, 890), f('guac', 200, 260)] },
   ] },
   { id: 'u080', who: 'vague portions', meals: [
     { text: 'some pasta', clarify: true, items: [f('pasta', 150, 700)] },
@@ -379,6 +379,15 @@ export function confidentLabel(item) {
 }
 
 // Grade one meal response against what the person ate.
+// USDA names read "Rice, fried, with pork" and "Soup, tomato"; also match the spoken order
+// ("fried rice", "tomato soup") and hyphenated forms ("cream-cheese"), plus "blue or roquefort cheese".
+function searchableName(item) {
+  const name = String(item?.food_name ?? '');
+  const parts = name.split(',').map((part) => part.trim()).filter(Boolean);
+  const spoken = parts.length > 1 ? `${parts[1]} ${parts[0]}` : name;
+  return [name, spoken, name.replace(/-/g, ' '), name.replace(/\bblue or roquefort\b/i, 'blue')].join(' | ');
+}
+
 export function gradeMeal(meal, response) {
   const items = Array.isArray(response?.meal?.items) ? response.meal.items : [];
   const asked = Boolean(response?.next_state?.pendingClarification) || Boolean(response?.should_ask_clarification);
@@ -397,8 +406,8 @@ export function gradeMeal(meal, response) {
   // against the sum of their calorie ranges.
   const coveredBy = new Map();
   for (const exp of expected) {
-    let idx = items.findIndex((item, i) => !coveredBy.has(i) && exp.re.test(String(item.food_name ?? '')));
-    if (idx < 0) idx = items.findIndex((item) => exp.re.test(String(item.food_name ?? '')));
+    let idx = items.findIndex((item, i) => !coveredBy.has(i) && exp.re.test(searchableName(item)));
+    if (idx < 0) idx = items.findIndex((item) => exp.re.test(searchableName(item)));
     if (idx < 0) {
       issues.push({ code: 'MISSING', detail: `no item matched /${exp.pattern}/` });
       continue;

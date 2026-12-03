@@ -156,3 +156,46 @@ describe('parser clarification policy', () => {
     expect(decision.items).toHaveLength(0);
   });
 });
+
+describe('findings from the live 100-user run', () => {
+  it('logs each parsed item from its estimate when no record is found, instead of one whole-phrase guess', async () => {
+    const items = await logWith('sweet potato and 2 chicken thighs', [
+      item('sweet potato', 1, 'medium', { grams: 130, calories: 112, protein: 2, carbs: 26, fat: 0 }),
+      item('chicken thigh', 2, 'piece', { grams: 220, calories: 360, protein: 44, carbs: 0, fat: 20 }),
+    ], {});
+
+    expect(items.map((logged) => logged.food_name)).toEqual(['Sweet Potato', 'Chicken Thigh']);
+    expect(items.map((logged) => Math.round(logged.calories))).toEqual([112, 360]);
+  });
+
+  it('does not add a regex-detected duplicate next to the parsed item', async () => {
+    const items = await logWith('can of coke', [
+      item('Soda', 1, 'can', { grams: 355, calories: 140, protein: 0, carbs: 39, fat: 0 }, 'Coca-Cola'),
+    ], {});
+    expect(items).toHaveLength(1);
+
+    const latte = await logWith('oat milk latte', [
+      item('oat milk latte', 1, 'cup', { grams: 355, calories: 130, protein: 3, carbs: 18, fat: 5 }),
+    ], {});
+    expect(latte.map((logged) => logged.food_name)).not.toContainEqual(expect.stringMatching(/oatmeal/i));
+  });
+
+  it('rejects a record whose portion is clearly off (a slice of toast at 42 kcal)', async () => {
+    const items = await logWith('a slice of whole wheat toast', [
+      item('whole wheat toast', 1, 'slice', { grams: 32, calories: 80, protein: 4, carbs: 14, fat: 1 }),
+    ], {
+      'whole wheat toast': createQaItem({ food_name: 'Whole Wheat Bread Toast', quantity: 1, unit: 'slice', calories: 42, protein: 2, carbs: 7, fat: 0.6 }),
+    });
+    expect(Math.round(items[0]!.calories)).toBe(80);
+    expect(items[0]!.source_type).toBe('AI_ESTIMATE');
+  });
+
+  it('rejects a record that adds a preparation the user never said', async () => {
+    const items = await logWith('2 cups of green beans', [
+      item('green beans', 2, 'cup', { grams: 250, calories: 85, protein: 5, carbs: 19, fat: 0 }),
+    ], {
+      'green beans': createQaItem({ food_name: 'Green beans, pickled', quantity: 200, unit: 'g', calories: 100, protein: 2, carbs: 20, fat: 0 }),
+    });
+    expect(items[0]!.food_name).not.toMatch(/pickled/i);
+  });
+});

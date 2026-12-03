@@ -4546,8 +4546,15 @@ function isBadGenericResolvedItem(item: ParsedFoodItem) {
   return genericFallbackNameRegex.test(item.food_name) || (item.source_type === 'AI_ESTIMATE' && item.calories === 520 && item.protein === 30 && item.carbs === 45 && item.fat === 20);
 }
 
-function hardenResolvedItems(args: { message: string; resolvedItems: ParsedFoodItem[] }) {
+function hardenResolvedItems(args: { message: string; resolvedItems: ParsedFoodItem[]; parserItemsAreComplete?: boolean }) {
   const { message, resolvedItems } = args;
+  // When the AI parser split the message and estimated every item, its item list is the source of truth.
+  // Regex detectors over the raw message only add duplicates then ("Coke" next to "Coca-Cola Soda",
+  // "Oatmeal" for an oat milk latte), so skip them.
+  if (args.parserItemsAreComplete && resolvedItems.length) {
+    const cleaned = resolvedItems.map((item) => repairSuspiciousExplicitGramItem(message, item));
+    return suppressNearDuplicateResolvedItems(dedupeParsedItems(applyUserModifiersToResolvedItems(message, cleaned)), message);
+  }
   const chipotleEstimate = detectChipotleBowlEstimate(message);
   const knownEstimates = detectKnownFoodEstimates(message);
   if (chipotleEstimate && (resolvedItems.length !== 1 || !/\bchipotle\b/i.test(resolvedItems[0]?.food_name ?? ''))) {
@@ -10068,9 +10075,20 @@ function buildModelEstimateItem(item: MealAssistantItem, reason: string): Parsed
 // Two calorie figures for the same portion "agree" when they are within 60 kcal or a 1.67x ratio.
 // Database records and a careful estimate land well inside that; a wrong food or a wrong serving basis does not.
 function caloriesAgree(a: number, b: number) {
-  if (Math.abs(a - b) <= 60) return true;
-  const low = Math.min(a, b);
-  return low > 0 && Math.max(a, b) / low <= 1.67;
+  // Within 30 kcal, or within 25% of the larger value. The live 100-user run showed a looser
+  // window kept records that were plainly the wrong portion (4 oz salmon at 311, a slice of toast at 42).
+  return Math.abs(a - b) <= Math.max(30, 0.25 * Math.max(a, b));
+}
+
+// Preparation words that change the food when the user never said them.
+const unrequestedPrepWords = ['pickled', 'glutinous', 'margarine', 'canned', 'dried', 'dehydrated', 'candied', 'breaded', 'battered', 'condensed', 'powder', 'powdered'];
+
+function recordAddsUnrequestedPrep(query: string, recordName: string) {
+  const queryText = query.toLowerCase();
+  const recordText = recordName.toLowerCase();
+  if (unrequestedPrepWords.some((word) => new RegExp(`\\b${word}\\b`).test(recordText) && !queryText.includes(word))) return true;
+  // Variety-pack records list several products ("WHOPPERS, KIT KAT, ROLO, ..."): not one food.
+  return recordText.split(',').length >= 5;
 }
 
 function rescaleToEstimatedWeight(resolved: ParsedFoodItem, grams: number): ParsedFoodItem | null {
@@ -10104,7 +10122,13 @@ function rescaleToEstimatedWeight(resolved: ParsedFoodItem, grams: number): Pars
  */
 function reconcileWithModelEstimate(item: MealAssistantItem, resolvedItems: ParsedFoodItem[]): ParsedFoodItem[] {
   const estimate = item.estimate;
-  if (!estimate || resolvedItems.length !== 1) return resolvedItems;
+  if (!estimate || !resolvedItems.length) return resolvedItems;
+  if (resolvedItems.length > 1) {
+    // The parser named one food; several records only stand if together they fit its portion.
+    const total = resolvedItems.reduce((sum, resolvedItem) => sum + resolvedItem.calories, 0);
+    if (caloriesAgree(total, estimate.calories)) return resolvedItems;
+    return [buildModelEstimateItem(item, 'The database split this into records that did not fit the portion, so this is an estimate.') ?? resolvedItems[0]];
+  }
   const [resolved] = resolvedItems;
 
   if (resolved.source_type === 'AI_ESTIMATE') {
@@ -10114,7 +10138,7 @@ function reconcileWithModelEstimate(item: MealAssistantItem, resolvedItems: Pars
   const cleanItem = removeInternalGuardrailModifiers(item);
   const query = [cleanItem.brand ?? '', cleanItem.name].filter(Boolean).join(' ');
   const identityProblems = foodIdentityViolations(query, resolved.food_name);
-  if (identityProblems.length) {
+  if (identityProblems.length || recordAddsUnrequestedPrep(query, resolved.food_name)) {
     return [buildModelEstimateItem(item, `The closest database record (${resolved.food_name}) was a different food, so this is an estimate.`) ?? resolved];
   }
 
@@ -10187,6 +10211,12 @@ async function resolveAssistantItemsWithClarification(
       : null) ?? forcedTrustedResponse;
     const response = trustedResponse?.items.length ? trustedResponse : await resolveItemNutrition({ item: resolverItem, mealType });
     if (response?.needs_clarification) {
+      // The parser already estimated this portion, so log that estimate instead of stopping to ask.
+      const modelEstimate = buildModelEstimateItem(item, 'Estimated from your description because the database needed more detail.');
+      if (modelEstimate) {
+        resolved.push(modelEstimate);
+        continue;
+      }
       if (options.fallbackOnItemClarification) {
         const fallback = buildGuardrailFallbackEstimate(item);
         if (fallback) {
@@ -10215,7 +10245,7 @@ async function resolveAssistantItemsWithClarification(
       }
 
       resolved.push(...repairedItems);
-    } else if (options.forceFoodItems) {
+    } else if (options.forceFoodItems || item.estimate) {
       const fallback = buildGuardrailFallbackEstimate(item);
       if (fallback) {
         resolved.push(fallback);
@@ -10226,6 +10256,7 @@ async function resolveAssistantItemsWithClarification(
   return {
     items: hardenResolvedItems({
       message,
+      parserItemsAreComplete: safeItems.length > 0 && safeItems.every((item) => Boolean(item.estimate)),
       resolvedItems: resolved.length ? resolved : [
         buildReviewableFallbackEstimate(message, safeItems),
       ].filter((item): item is ParsedFoodItem => Boolean(item)),
