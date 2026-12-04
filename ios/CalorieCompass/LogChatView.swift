@@ -422,16 +422,22 @@ struct LogChatView: View {
                             }
                         }
                     }
+                    .safeAreaInset(edge: .bottom, spacing: 0) { composer }
                     .safeAreaInset(edge: .bottom, spacing: 0) {
-                        VStack(spacing: 0) {
-                            composer
-                            if showReviewCard { reviewActions }
-                        }
+                        if showReviewCard { reviewActions }
                     }
                 }
             }
             .navigationTitle("Log")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if showReviewCard && dynamicTypeSize.isAccessibilitySize {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Cancel", action: discardActiveMeal)
+                            .disabled(isSavingMeal)
+                    }
+                }
+            }
             .scrollDismissesKeyboard(.interactively)
             .onAppear(perform: loadReusableMeals)
             .onChange(of: inputText) { _, value in if !value.isEmpty { showSetupExamples = false } }
@@ -593,9 +599,11 @@ struct LogChatView: View {
 
     private var reviewActions: some View {
         HStack(spacing: MacroMeshTokens.Space.sm) {
-            Button("Cancel", action: discardActiveMeal)
-                .buttonStyle(LogToolButtonStyle.secondary)
-                .disabled(isSavingMeal)
+            if !dynamicTypeSize.isAccessibilitySize {
+                Button("Cancel", action: discardActiveMeal)
+                    .buttonStyle(LogToolButtonStyle.secondary)
+                    .disabled(isSavingMeal)
+            }
             Button {
                 saveMeal(items: reviewItems)
             } label: {
@@ -631,7 +639,7 @@ struct LogChatView: View {
                         .textFieldStyle(.plain)
                         .font(dynamicTypeSize.isAccessibilitySize ? .footnote : .body)
                         .padding(.horizontal, MacroMeshTokens.Space.sm)
-                        .frame(minHeight: 44)
+                        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 44)
                         .background(MacroMeshTokens.surface, in: RoundedRectangle(cornerRadius: 16))
                         .disabled(isLoading || sessionStore.state.isActionBlocked)
                         .focused($mealInputFocused)
@@ -707,12 +715,19 @@ struct LogChatView: View {
                     .accessibilityLabel("Set meal type to \(mealType)")
                 }
             } label: {
-                ViewThatFits(in: .horizontal) {
-                    Label(selectedMealType.capitalized, systemImage: "fork.knife")
-                        .fixedSize(horizontal: true, vertical: false)
-                    Image(systemName: "fork.knife")
+                Group {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        Image(systemName: "fork.knife")
+                            .font(.system(size: 18, weight: .semibold))
+                    } else {
+                        ViewThatFits(in: .horizontal) {
+                            Label(selectedMealType.capitalized, systemImage: "fork.knife")
+                                .fixedSize(horizontal: true, vertical: false)
+                            Image(systemName: "fork.knife")
+                        }
+                        .font(.subheadline.weight(.semibold))
+                    }
                 }
-                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(MacroMeshTokens.accent)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())

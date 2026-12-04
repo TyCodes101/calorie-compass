@@ -361,6 +361,7 @@ struct FoodTrustPresentation: Equatable {
 
 struct FoodTrustBadge: View {
     let presentation: FoodTrustPresentation
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var tint: Color {
         presentation.tone == .review ? MacroMeshTokens.estimated : MacroMeshTokens.verified
@@ -374,7 +375,7 @@ struct FoodTrustBadge: View {
             .padding(.vertical, 4)
             .background(tint.opacity(0.11))
             .clipShape(Capsule())
-            .fixedSize(horizontal: true, vertical: false)
+            .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
     }
 }
 
