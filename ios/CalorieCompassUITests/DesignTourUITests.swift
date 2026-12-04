@@ -22,6 +22,7 @@ final class DesignTourUITests: XCTestCase {
         query.typeText("chicken")
         let result = app.staticTexts["Chicken bowl and yogurt"]
         XCTAssertTrue(result.waitForExistence(timeout: 10))
+        reveal(result, in: app)
         capture(app, "04-log-search")
         result.tap()
 
@@ -82,8 +83,20 @@ final class DesignTourUITests: XCTestCase {
 
     @MainActor
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<7 where !element.isHittable { app.swipeUp() }
-        XCTAssertTrue(element.isHittable)
+        let safeTop = app.frame.height * 0.16
+        let safeBottom = app.frame.height * 0.58
+        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.24))
+        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.56))
+        for _ in 0..<12 {
+            let position = element.exists ? element.frame.midY : safeBottom + 1
+            if position >= safeTop, position <= safeBottom, element.isHittable { return }
+            if position < safeTop {
+                upper.press(forDuration: 0.05, thenDragTo: lower)
+            } else {
+                lower.press(forDuration: 0.05, thenDragTo: upper)
+            }
+        }
+        XCTFail("Could not bring \(element) above the composer.")
     }
 
     @MainActor

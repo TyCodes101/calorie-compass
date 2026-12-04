@@ -281,6 +281,7 @@ enum LearnedMealSuggestionBuilder {
 }
 
 struct LogChatView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.requestReview) private var requestReview
     @AppStorage(OnboardingState.exampleKey) private var showSetupExamples = false
     @State private var reviewSource = MealUsageSource.chat
@@ -347,6 +348,9 @@ struct LogChatView: View {
                                 title: "Log a meal",
                                 subtitle: "Describe the meal naturally. Review every item before anything is saved."
                             )
+                            if dynamicTypeSize.isAccessibilitySize {
+                                NutritionDisclaimerView()
+                            }
                             if messages.isEmpty && !showReviewCard {
                                 if showSetupExamples && inputText.isEmpty && aiConsent != .denied {
                                     setupExamples
@@ -608,8 +612,18 @@ struct LogChatView: View {
 
     private var composer: some View {
         VStack(spacing: 10) {
-            mealTypeSelector
-            NutritionDisclaimerView()
+            if dynamicTypeSize.isAccessibilitySize {
+                Picker("Meal type", selection: Binding(get: { selectedMealType }, set: selectMealType)) {
+                    ForEach(["breakfast", "lunch", "dinner", "snack"], id: \.self) { mealType in
+                        Text(mealType.capitalized).tag(mealType)
+                    }
+                }
+                .pickerStyle(.menu)
+                .frame(minHeight: 44)
+            } else {
+                mealTypeSelector
+                NutritionDisclaimerView()
+            }
             HStack(spacing: 10) {
                 TextField(sessionStore.state.isPreparingSession ? "Setting up guest session…" : "Describe your meal", text: $inputText)
                     .textFieldStyle(MacroMeshTextFieldStyle())
@@ -655,13 +669,17 @@ struct LogChatView: View {
         .shadow(color: MacroMeshTheme.shadow.opacity(0.9), radius: 18, x: 0, y: -8)
     }
 
+    private func selectMealType(_ mealType: String) {
+        selectedMealType = mealType
+        assistantState = MealAssistantClientLogic.applyingMealType(mealType, to: assistantState)
+    }
+
     private var mealTypeSelector: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(["breakfast", "lunch", "dinner", "snack"], id: \.self) { mealType in
                     Button {
-                        selectedMealType = mealType
-                        assistantState = MealAssistantClientLogic.applyingMealType(mealType, to: assistantState)
+                        selectMealType(mealType)
                     } label: {
                         Text(mealType.capitalized)
                             .font(.subheadline.weight(.semibold))
