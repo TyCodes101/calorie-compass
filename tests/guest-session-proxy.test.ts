@@ -25,6 +25,19 @@ describe('guest session proxy', () => {
     expect(response.headers.get('x-middleware-request-cookie')).toBeNull();
   });
 
+  it('limits anonymous API cookie minting and returns the time to the next window', async () => {
+    const request = () => new NextRequest('https://example.test/api/food-search', {
+      headers: { 'x-forwarded-for': '192.0.2.199' },
+    });
+    for (let i = 0; i < 10; i++) expect(proxy(request()).status).toBe(200);
+    const denied = proxy(request());
+    expect(denied.status).toBe(429);
+    const body = await denied.json();
+    expect(body.retryAfterSeconds).toBeGreaterThan(0);
+    expect(body.retryAfterSeconds).toBeLessThanOrEqual(3600);
+    expect(denied.headers.get('Retry-After')).toBe(String(body.retryAfterSeconds));
+  });
+
   it.each([
     ['the iOS client header', { 'x-calorie-compass-client': 'ios' }],
     ['a native Bearer token', { authorization: 'Bearer native-token' }],

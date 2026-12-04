@@ -4,8 +4,11 @@ import { z } from 'zod';
 import { parsedFoodItemSchema } from '@/lib/ai/types';
 import { getCustomFoods } from '@/lib/custom-foods';
 import { revalidateFoodIntelligenceItems } from '@/lib/food-intelligence/engine';
-import { logWriteFailure } from '@/lib/persistence';
+import { apiFailure } from '@/lib/observability/log';
 import { getReusableMealLibrary } from '@/lib/reusable-meals';
+import { bodyErrorResponse, boundedJson, capFoodMatchText } from '@/lib/rate-limit/body';
+import { limits } from '@/lib/rate-limit/config';
+import { guardRoute } from '@/lib/rate-limit/route';
 
 const requestSchema = z.object({
   origin: z.enum(['favorite', 'history', 'suggestion']),
@@ -15,10 +18,14 @@ const requestSchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    const parsed = requestSchema.safeParse(await request.json());
+    const body = await boundedJson(request, limits.assistantBody);
+    capFoodMatchText(body);
+    const parsed = requestSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: 'That saved meal could not be prepared for review.' }, { status: 400 });
     }
+    const limited = await guardRoute(request, 'ai', 2 * parsed.data.items.length);
+    if (limited) return limited;
     const [customFoods, reusableMeals] = await Promise.all([
       getCustomFoods(),
       getReusableMealLibrary(),
@@ -30,7 +37,8 @@ export async function POST(request: Request) {
       recentMeals: reusableMeals.recentMeals,
     }));
   } catch (error) {
-    logWriteFailure('food-intelligence.revalidate.post', error);
-    return NextResponse.json({ error: 'That meal could not be refreshed right now. The original is still available.' }, { status: 500 });
+    const invalid = bodyErrorResponse(error);
+    if (invalid) return invalid;
+    return apiFailure('/api/food-intelligence/revalidate');
   }
 }

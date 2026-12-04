@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server';
+import { guardRoute } from '@/lib/rate-limit/route';
 
 import { deleteCustomFood } from '@/lib/custom-foods';
 import { isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
 
-export async function DELETE(_request: Request, context: { params: Promise<{ customFoodId: string }> }) {
+export async function DELETE(request: Request, context: { params: Promise<{ customFoodId: string }> }) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
   const { customFoodId } = await context.params;
 
   try {

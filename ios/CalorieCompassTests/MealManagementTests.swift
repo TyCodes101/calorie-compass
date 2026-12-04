@@ -4,6 +4,22 @@ import AVFoundation
 import XCTest
 @testable import CalorieCompass
 
+final class BackendRetryPolicyTests: XCTestCase {
+    func testLostSaveResponseUsesTheAlreadySavedMealOnRetry() {
+        let data = Data(#"{"error":"That meal was already saved.","duplicate":true,"mealId":"existing-meal"}"#.utf8)
+        XCTAssertEqual(BackendService.recoveredMealSave(status: 409, data: data, idempotencyKey: "review-id")?.existingMealId, "existing-meal")
+        XCTAssertNil(BackendService.recoveredMealSave(status: 409, data: data, idempotencyKey: nil))
+        XCTAssertNil(BackendService.recoveredMealSave(status: 503, data: data, idempotencyKey: "review-id"))
+    }
+
+    func testRetryOnlyAppliesToReadsAndTransientFailures() {
+        XCTAssertTrue(BackendRetryPolicy.shouldRetry(method: "GET", status: 503))
+        XCTAssertFalse(BackendRetryPolicy.shouldRetry(method: "GET", status: 429))
+        XCTAssertFalse(BackendRetryPolicy.shouldRetry(method: "POST", status: 503))
+        XCTAssertTrue(BackendRetryPolicy.shouldRetry(method: "GET", error: URLError(.networkConnectionLost)))
+        XCTAssertFalse(BackendRetryPolicy.shouldRetry(method: "POST", error: URLError(.notConnectedToInternet)))
+    }
+}
 final class MealManagementTests: XCTestCase {
     func testMealDraftBuildsBackendPatchPayload() {
         let meal = Self.sampleMeal()
@@ -758,7 +774,7 @@ final class MealAssistantParityTests: XCTestCase {
 
     func testLogToolCatalogShowsMFPAndCameraFoundationActionsTogether() {
         XCTAssertEqual(LogToolCatalog.foodToolTitles, ["Food Search", "Enter Barcode", "Quick Add", "Custom Food"])
-        XCTAssertEqual(LogToolCatalog.cameraToolTitles, ["Scan Barcode", "Scan Label", "Attach Photo"])
+        XCTAssertEqual(LogToolCatalog.cameraToolTitles, ["Scan Barcode", "Scan Label"])
         XCTAssertTrue(LogToolCatalog.allTitles.contains("Food Search"))
         XCTAssertTrue(LogToolCatalog.allTitles.contains("Scan Barcode"))
     }
@@ -787,20 +803,15 @@ final class MealAssistantParityTests: XCTestCase {
         XCTAssertEqual(item?.calories, 150)
         XCTAssertEqual(item?.source_type, "AI_ESTIMATE")
         XCTAssertEqual(item?.source_name, "Nutrition label manual entry")
-        XCTAssertTrue(item?.notes?.contains("OCR text captured") == true)
+        XCTAssertTrue(item?.notes == "Values verified manually against the label photo.")
     }
 
-    func testMealPhotoDraftTracksLocalOnlyAttachmentStatus() {
-        let draft = MealPhotoDraft(
-            itemIdentifier: "local-asset-1",
-            filename: "IMG_0001.jpg",
-            createdAt: Date(timeIntervalSince1970: 0),
-            hasLocalPreview: true
-        )
-
-        XCTAssertEqual(draft.storageStatus, "Local draft only")
-        XCTAssertEqual(draft.accessibilityLabel, "Meal photo IMG_0001.jpg attached locally. Upload storage is deferred.")
-        XCTAssertTrue(draft.hasLocalPreview)
+    func testAIMealLoggingRequiresAnExplicitGrant() {
+        XCTAssertTrue(AIMealLoggingConsent.undecided.shouldAsk)
+        XCTAssertFalse(AIMealLoggingConsent.undecided.canSend)
+        XCTAssertFalse(AIMealLoggingConsent.denied.shouldAsk)
+        XCTAssertFalse(AIMealLoggingConsent.denied.canSend)
+        XCTAssertTrue(AIMealLoggingConsent.granted.canSend)
     }
 
     func testQuickMealTypeSelectionUpdatesAssistantState() {
@@ -822,7 +833,7 @@ final class MealAssistantParityTests: XCTestCase {
         )
 
         XCTAssertGreaterThanOrEqual(result.dailyCalorieGoal, 1500)
-        XCTAssertGreaterThanOrEqual(result.proteinGoal, 160)
+        XCTAssertEqual(result.proteinGoal, 153)
         XCTAssertGreaterThan(result.carbsGoal, 0)
         XCTAssertGreaterThan(result.fatGoal, 40)
     }

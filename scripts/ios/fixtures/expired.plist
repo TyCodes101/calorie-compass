@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Entitlements</key>
+	<dict>
+		<key>application-identifier</key>
+		<string>ABCDE12345.com.tycodes.macromate</string>
+		<key>com.apple.developer.applesignin</key>
+		<array>
+			<string>Default</string>
+		</array>
+	</dict>
+	<key>ExpirationDate</key>
+	<date>2000-01-01T00:00:00Z</date>
+	<key>Name</key>
+	<string>Synthetic App Store Profile (expired)</string>
+	<key>TeamIdentifier</key>
+	<array>
+		<string>ABCDE12345</string>
+	</array>
+	<key>UUID</key>
+	<string>00000000-0000-4000-8000-000000000004</string>
+</dict>
+</plist>

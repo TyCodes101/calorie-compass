@@ -3,9 +3,12 @@ import { NextResponse } from 'next/server';
 import { normalizeBarcode } from '@/lib/barcode-lookup';
 import { getCustomFoods } from '@/lib/custom-foods';
 import { lookupBarcodeFoodIntelligence } from '@/lib/food-intelligence/engine';
-import { logWriteFailure } from '@/lib/persistence';
+import { apiFailure } from '@/lib/observability/log';
+import { guardRoute } from '@/lib/rate-limit/route';
 
 export async function GET(request: Request) {
+  const limited = await guardRoute(request, 'lookup');
+  if (limited) return limited;
   const rawBarcode = new URL(request.url).searchParams.get('barcode') ?? '';
   const barcode = normalizeBarcode(rawBarcode);
 
@@ -17,8 +20,7 @@ export async function GET(request: Request) {
     return NextResponse.json(await lookupBarcodeFoodIntelligence(barcode, {
       customFoods: await getCustomFoods(),
     }));
-  } catch (error) {
-    logWriteFailure('barcode-lookup.route.get', error);
-    return NextResponse.json({ barcode, found: false, result: null });
+  } catch {
+    return apiFailure('/api/barcode-lookup');
   }
 }

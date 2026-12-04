@@ -1,8 +1,10 @@
 'use client';
 
 import { RouteErrorState } from '@/components/route-error-state';
+import { useReportRenderError } from '@/lib/observability/client';
 
-export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function RouteError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useReportRenderError(error);
   return (
     <RouteErrorState
       title="We hit a loading issue"

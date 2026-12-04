@@ -99,7 +99,7 @@ struct ProgressScreenView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .lastTextBaseline, spacing: 10) {
                     Text(latestWeight.map { String(format: "%.1f", $0) } ?? "—")
-                        .font(.system(size: 44, weight: .bold, design: .rounded))
+                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
                         .foregroundColor(MacroMeshTheme.text)
                         .minimumScaleFactor(0.7)
                         .accessibilityLabel(latestWeight.map { "Current weight \(String(format: "%.1f", $0)) pounds" } ?? "Current weight not set")
@@ -107,7 +107,6 @@ struct ProgressScreenView: View {
                         .font(.headline)
                         .foregroundColor(MacroMeshTheme.muted)
                     Spacer()
-                    MacroMeshBadge(text: "TestFlight Beta", tone: .warning)
                         .accessibilityHidden(true)
                 }
 
@@ -237,7 +236,7 @@ private struct WeightTrendSummaryCard: View {
                             .font(.caption.weight(.semibold))
                             .foregroundColor(MacroMeshTheme.muted)
                         Text(currentWeightText)
-                            .font(.system(size: 32, weight: .bold, design: .rounded))
+                            .font(.system(.title, design: .rounded, weight: .bold))
                             .foregroundColor(MacroMeshTheme.text)
                     }
 
@@ -594,7 +593,7 @@ private struct WeightTrendChartCard: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(latestWeightText)
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
                     .foregroundColor(MacroMeshTheme.text)
                 Text("lbs")
                     .font(.headline.weight(.semibold))

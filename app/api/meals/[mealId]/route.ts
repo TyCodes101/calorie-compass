@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { guardRoute } from '@/lib/rate-limit/route';
 import { z } from 'zod';
 
 import { getDashboardData } from '@/lib/dashboard';
@@ -41,6 +42,8 @@ const patchSchema = z.object({
 });
 
 export async function PATCH(request: Request, context: { params: Promise<{ mealId: string }> }) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
   const { mealId } = await context.params;
 
   try {
@@ -65,7 +68,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ mealI
   }
 }
 
-export async function DELETE(_request: Request, context: { params: Promise<{ mealId: string }> }) {
+export async function DELETE(request: Request, context: { params: Promise<{ mealId: string }> }) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
   const { mealId } = await context.params;
 
   try {

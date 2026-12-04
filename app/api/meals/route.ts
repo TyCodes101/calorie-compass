@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { guardRoute } from '@/lib/rate-limit/route';
+import { startTiming } from '@/lib/observability/timing';
 import { z } from 'zod';
 
 import { getDashboardData } from '@/lib/dashboard';
@@ -80,6 +82,7 @@ const requestSchema = z.object({
 });
 
 export async function GET() {
+  const timing = startTiming('/api/meals');
   const traceId = createPersistenceTraceId('meal-history');
   let userId: string | null = null;
 
@@ -95,12 +98,12 @@ export async function GET() {
       return NextResponse.json({ meals: [] });
     }
 
-    const meals = await prisma.meal.findMany({
+    const meals = await timing.data(() => prisma.meal.findMany({
       where: { userId: user.id },
       include: { items: true },
       orderBy: { date: 'desc' },
       take: 50,
-    });
+    }));
 
     return NextResponse.json({ meals: meals.map(mapMealForNative) });
   } catch (error) {
@@ -114,10 +117,14 @@ export async function GET() {
       code: 'MEAL_HISTORY_LOAD_FAILED',
       traceId,
     }, { status: 500 });
+  } finally {
+    timing.finish();
   }
 }
 
 export async function POST(request: Request) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
   const traceId = createPersistenceTraceId('meal-save');
   let payload: z.infer<typeof requestSchema> | null = null;
 

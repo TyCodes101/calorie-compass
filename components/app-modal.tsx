@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 
 type AppModalProps = {
@@ -15,17 +15,30 @@ type AppModalProps = {
 export function AppModal({ open, title, description, children, footer, onClose }: AppModalProps) {
   const titleId = useId();
   const descriptionId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
+    const previouslyFocused = document.activeElement;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+    return () => {
+      if (typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
+      if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) previouslyFocused.focus();
+    };
+  }, [open]);
 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/35 px-4 py-4 backdrop-blur-sm sm:items-center" role="presentation">
-      <div
-        role="dialog"
-        aria-modal="true"
+    <dialog
+        ref={dialogRef}
+        onCancel={(event) => { event.preventDefault(); onClose(); }}
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
-        className="w-full max-w-md rounded-[28px] border border-slate-200 bg-white p-5 shadow-2xl"
+        className="fixed inset-x-0 bottom-4 mx-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-md rounded-[28px] border border-slate-200 bg-white p-5 shadow-2xl backdrop:bg-slate-950/35 backdrop:backdrop-blur-sm sm:inset-y-0 sm:my-auto"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -50,7 +63,6 @@ export function AppModal({ open, title, description, children, footer, onClose }
 
         {children ? <div className="mt-4">{children}</div> : null}
         {footer ? <div className="mt-5 flex flex-wrap justify-end gap-2">{footer}</div> : null}
-      </div>
-    </div>
+    </dialog>
   );
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { guardRoute } from '@/lib/rate-limit/route';
 import { z } from 'zod';
 
 import { getPersistenceErrorMessage, isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
@@ -34,6 +35,7 @@ const requestSchema = z.object({
   meal_type: z.enum(['breakfast', 'lunch', 'dinner', 'snack']),
   confidence_score: z.number().min(0).max(1),
   raw_text: z.string().nullable().optional(),
+  servings: z.number().int().min(1).max(100).optional(),
   items: z.array(parsedItemSchema).min(1),
 });
 
@@ -47,6 +49,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
   try {
     const body = await request.json();
     const payload = requestSchema.parse(body);

@@ -39,7 +39,10 @@ describe('copy yesterday button', () => {
     fireEvent.click(screen.getByRole('button', { name: /copy meals/i }));
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith('/api/meals/copy-yesterday', { method: 'POST' });
+      expect(fetchMock).toHaveBeenCalledWith('/api/meals/copy-yesterday', expect.objectContaining({
+        method: 'POST',
+        signal: expect.any(AbortSignal),
+      }));
     });
     expect(await screen.findByText(/copied 2 meals/i)).toBeInTheDocument();
     expect(refreshMock).toHaveBeenCalled();

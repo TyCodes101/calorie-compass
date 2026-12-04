@@ -115,7 +115,7 @@ describe('growth metrics helpers', () => {
 
     expect(targets.dailyCalorieGoal).toBeGreaterThanOrEqual(1500);
     expect(targets.dailyCalorieGoal).toBeLessThan(2600);
-    expect(targets.proteinGoal).toBeGreaterThanOrEqual(160);
+    expect(targets.proteinGoal).toBe(153);
     expect(targets.fatGoal).toBeGreaterThan(40);
     expect(targets.carbsGoal).toBeGreaterThan(0);
   });

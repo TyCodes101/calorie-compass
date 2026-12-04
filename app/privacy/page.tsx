@@ -18,8 +18,8 @@ const sections: { heading: string; body: React.ReactNode }[] = [
           macros you confirm, and when you logged them.
         </li>
         <li>
-          <strong>Profile and goals you enter:</strong> calorie and protein goals, and optionally age, height, weight,
-          activity level, and weight entries.
+          <strong>Profile and goals you enter:</strong> your display name, calorie and protein goals, and optionally
+          age, height, weight, activity level, and weight entries.
         </li>
         <li>
           <strong>Account details:</strong> if you choose Sign in with Apple, we receive a stable Apple user identifier
@@ -29,6 +29,14 @@ const sections: { heading: string; body: React.ReactNode }[] = [
         <li>
           <strong>Barcodes and photos:</strong> barcode numbers you scan are looked up to find the product. Photos you
           pick for label review stay on your device and are not uploaded.
+        </li>
+        <li>
+          <strong>Service logs:</strong> we record actions such as saving a meal and related technical errors to keep
+          the app working. Some records include the account or guest identifier.
+        </li>
+        <li>
+          <strong>Diagnostics:</strong> we use limited error and connection reports to keep MacroMesh working.
+          iPhone reports are optional under Profile → Privacy &amp; About. Reports omit meal text and account details.
         </li>
       </ul>
     ),
@@ -56,18 +64,23 @@ const sections: { heading: string; body: React.ReactNode }[] = [
     body: (
       <ul className="list-disc space-y-2 pl-5">
         <li>
-          <strong>OpenAI</strong> receives the meal text you type so it can be interpreted into foods and portions. It
-          does not receive your name, email, or account identifier.
+          <strong>OpenAI</strong> processes meal descriptions and relevant meal context to identify foods and portions.
+          On iOS, MacroMesh asks for permission before using AI meal logging. You can turn it off under Profile → AI meal
+          logging and continue to use food search, barcodes, nutrition labels, and Quick Add.
         </li>
         <li>
           <strong>Nutrition databases</strong> (USDA FoodData Central, FatSecret, Open Food Facts, UPC Database, and
           CalorieAPI) receive food search terms or barcode numbers only.
         </li>
         <li>
-          <strong>Vercel</strong> hosts the app and <strong>Neon</strong> hosts the database, both in the United States.
+          <strong>Vercel</strong> handles app requests and runtime logs. <strong>Neon</strong> stores account, guest,
+          profile, and food logging data. Both host this service in the United States.
         </li>
         <li>
           <strong>Apple</strong> handles Sign in with Apple if you use it.
+        </li>
+        <li>
+          <strong>Sentry</strong> processes error reports when monitoring is enabled.
         </li>
       </ul>
     ),
@@ -77,8 +90,9 @@ const sections: { heading: string; body: React.ReactNode }[] = [
     body: (
       <p>
         If you use Sign in with Apple, you can export your data or permanently delete your account from the Account section of Profile in the iOS app. Deleting your account
-        removes your meals, profile, weight entries, and sign-in links from our database. Anyone, including guests, can email us to
-        request either.
+        removes your meals, profile, weight entries, and sign-in links from our database. We attempt to revoke the Apple
+        sign-in token when one is available. Guests can use Profile → Delete my
+        data to remove the data tied to their session. Anyone can email us for help exporting or deleting their data.
       </p>
     ),
   },
@@ -86,7 +100,7 @@ const sections: { heading: string; body: React.ReactNode }[] = [
     heading: 'Retention',
     body: (
       <p>
-        We keep your data while your account or guest session is in use, and delete it when you delete your account.
+        We keep your data while your account or guest session is in use. You can delete it from Profile.
         Hosting providers may keep encrypted backups for a short period before they expire.
       </p>
     ),

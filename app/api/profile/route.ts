@@ -1,5 +1,6 @@
 import { ActivityLevel, GoalType } from '@prisma/client';
 import { NextResponse } from 'next/server';
+import { guardRoute } from '@/lib/rate-limit/route';
 import { z } from 'zod';
 
 import { getCurrentUserWithProfile } from '@/lib/current-user';
@@ -39,6 +40,11 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
+  if (process.env.DATABASE_URL && !await getCurrentUserWithProfile()) {
+    return NextResponse.json({ error: 'Start a guest session or sign in to save your profile.' }, { status: 401 });
+  }
   try {
     const body = await request.json();
     const payload = requestSchema.parse(body);
@@ -60,6 +66,11 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
+  if (process.env.DATABASE_URL && !await getCurrentUserWithProfile()) {
+    return NextResponse.json({ error: 'Start a guest session or sign in to save your profile.' }, { status: 401 });
+  }
   try {
     const body = await request.json();
     const patch = patchSchema.parse(body);

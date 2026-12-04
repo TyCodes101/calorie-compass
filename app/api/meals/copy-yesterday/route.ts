@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { guardRoute } from '@/lib/rate-limit/route';
 
 import { getDashboardData } from '@/lib/dashboard';
 import { addDaysUtc, startOfDayUtc } from '@/lib/date';
@@ -8,7 +9,9 @@ import { isFixtureMealRecord } from '@/lib/meal-display';
 import { logWriteFailure } from '@/lib/persistence';
 import { getRequestToday } from '@/lib/request-day';
 
-export async function POST() {
+export async function POST(request: Request) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
   try {
     const user = await getCurrentUserWithProfile();
 

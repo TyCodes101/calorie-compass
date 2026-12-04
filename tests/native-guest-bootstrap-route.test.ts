@@ -33,7 +33,7 @@ describe('native guest bootstrap route', () => {
       },
     });
 
-    const response = await POST();
+    const response = await POST(new Request('http://localhost/api/session/guest', { method: 'POST' }));
     const payload = await response.json();
 
     expect(response.status).toBe(200);
@@ -51,7 +51,7 @@ describe('native guest bootstrap route', () => {
   it('returns local guest bootstrap data when persistence is unavailable for tests/dev', async () => {
     hasDatabaseConnectionString.mockReturnValue(false);
 
-    const response = await POST();
+    const response = await POST(new Request('http://localhost/api/session/guest', { method: 'POST' }));
     const payload = await response.json();
 
     expect(response.status).toBe(200);

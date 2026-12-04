@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   headers: vi.fn(),
   getUserForNativeSessionToken: vi.fn(),
   userFindFirst: vi.fn(),
+  userFindUnique: vi.fn(),
   userUpsert: vi.fn(),
   userUpdate: vi.fn(),
   profileUpsert: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     user: {
       findFirst: mocks.userFindFirst,
+      findUnique: mocks.userFindUnique,
       upsert: mocks.userUpsert,
       update: mocks.userUpdate,
     },
@@ -32,14 +34,18 @@ vi.mock('@/lib/prisma', () => ({
 
 import { getCurrentUserId, getCurrentUserWithProfile } from '@/lib/current-user';
 
+const sessionId = '01234567-89ab-4def-89ab-012345678901';
+const sessionEmail = sessionId + '@guest.caloriecompass.local';
+
 describe('current-user isolation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv('DATABASE_URL', 'postgresql://configured-for-test');
     mocks.cookies.mockResolvedValue({ get: vi.fn(() => undefined) });
-    mocks.headers.mockResolvedValue({ get: vi.fn(() => null) });
+    mocks.headers.mockResolvedValue(new Headers({ 'x-forwarded-for': '192.0.2.127' }));
     mocks.getUserForNativeSessionToken.mockResolvedValue(null);
     mocks.userFindFirst.mockResolvedValue({ id: 'oldest-user' });
+    mocks.userFindUnique.mockResolvedValue(null);
     mocks.userUpsert.mockReset();
     mocks.userUpdate.mockReset();
   });
@@ -55,11 +61,11 @@ describe('current-user isolation', () => {
     const guest = {
       id: 'guest-user',
       name: 'Guest',
-      email: 'guest-session@guest.caloriecompass.local',
+      email: sessionEmail,
       demo: true,
     };
     mocks.cookies.mockResolvedValue({
-      get: vi.fn(() => ({ value: 'guest-session' })),
+      get: vi.fn(() => ({ value: sessionId })),
     });
     mocks.userUpsert.mockResolvedValue(guest);
     const profile = { id: 'guest-profile', userId: guest.id };
@@ -73,7 +79,7 @@ describe('current-user isolation', () => {
 
     expect(mocks.userUpsert).toHaveBeenCalledTimes(3);
     expect(mocks.userUpsert).toHaveBeenCalledWith(expect.objectContaining({
-      where: { email: 'guest-session@guest.caloriecompass.local' },
+      where: { email: sessionEmail },
       update: {},
     }));
     expect(mocks.userFindFirst).not.toHaveBeenCalled();
@@ -85,9 +91,9 @@ describe('current-user isolation', () => {
   });
 
   it('retries a guest upsert that lost a unique-constraint race instead of failing the request', async () => {
-    const guest = { id: 'guest-user', name: 'Guest', email: 'guest-session@guest.caloriecompass.local', demo: true };
+    const guest = { id: 'guest-user', name: 'Guest', email: sessionEmail, demo: true };
     const profile = { id: 'guest-profile', userId: guest.id };
-    mocks.cookies.mockResolvedValue({ get: vi.fn(() => ({ value: 'guest-session' })) });
+    mocks.cookies.mockResolvedValue({ get: vi.fn(() => ({ value: sessionId })) });
     const conflict = Object.assign(new Error('Unique constraint failed on the fields: (`email`)'), { code: 'P2002' });
     mocks.userUpsert.mockRejectedValueOnce(conflict).mockResolvedValue(guest);
     mocks.profileUpsert.mockRejectedValueOnce(Object.assign(new Error('conflict'), { code: 'P2002' })).mockResolvedValue(profile);
@@ -98,7 +104,7 @@ describe('current-user isolation', () => {
   });
 
   it('does not retry non-conflict database errors', async () => {
-    mocks.cookies.mockResolvedValue({ get: vi.fn(() => ({ value: 'guest-session' })) });
+    mocks.cookies.mockResolvedValue({ get: vi.fn(() => ({ value: sessionId })) });
     mocks.userUpsert.mockRejectedValue(Object.assign(new Error('db down'), { code: 'P1001' }));
 
     await expect(getCurrentUserId()).rejects.toThrow('db down');

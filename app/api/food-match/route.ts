@@ -1,6 +1,12 @@
 import OpenAI from 'openai';
 
 import { MACROMESH_SYSTEM_PROMPT } from './prompt';
+import { apiFailure, log } from '@/lib/observability/log';
+import { measuredCompletion } from '@/lib/observability/openai';
+import { BoundedBodyError, bodyErrorResponse, boundedJson, capFoodMatchText } from '@/lib/rate-limit/body';
+import { limits } from '@/lib/rate-limit/config';
+import { accountForLimit, aiLogIdentity, guardRoute } from '@/lib/rate-limit/route';
+import { getServerOpenAIApiKey } from '@/lib/ai/openaiConfig';
 
 const MAX_BATCH_SIZE = 15;
 
@@ -8,19 +14,7 @@ const model = process.env.OPENAI_FOOD_MATCH_MODEL ?? 'gpt-4o-mini';
 
 function getOpenAIClient(apiKey: string) {
   // Bounded so a slow upstream can't hold the function until Vercel kills it.
-  return new OpenAI({ apiKey, timeout: 20_000, maxRetries: 1 });
-}
-
-function sanitizedErrorSummary(error: unknown) {
-  if (typeof error === 'object' && error !== null) {
-    return {
-      name: error instanceof Error ? error.name : 'UnknownError',
-      status: 'status' in error ? Number((error as { status?: unknown }).status) || null : null,
-      code: 'code' in error ? String((error as { code?: unknown }).code) : null,
-    };
-  }
-
-  return { name: typeof error, status: null, code: null };
+  return new OpenAI({ apiKey, timeout: 20_000, maxRetries: 0 });
 }
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -112,16 +106,16 @@ function buildSafeNoMatch(reason: string): MatchResult {
 
 // ─── Core match call ──────────────────────────────────────────────────────────
 
-async function runMatch(payload: unknown): Promise<MatchResult | BatchResponse> {
+async function runMatch(payload: unknown, userHash: string | null): Promise<MatchResult | BatchResponse> {
   let rawOutput = "";
 
   try {
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) return buildSafeNoMatch('Missing OPENAI_API_KEY');
+    const apiKey = getServerOpenAIApiKey();
+    if (!apiKey) return buildSafeNoMatch('Food matching is currently unavailable.');
 
     const client = getOpenAIClient(apiKey);
 
-    const completion = await client.chat.completions.create({
+    const completion = await measuredCompletion('/api/food-match', model, userHash, () => client.chat.completions.create({
       model,
       temperature: 0,
       max_tokens: 1000,
@@ -136,7 +130,7 @@ async function runMatch(payload: unknown): Promise<MatchResult | BatchResponse> 
           content: JSON.stringify(payload),
         },
       ],
-    });
+    }));
 
     rawOutput = completion.choices[0]?.message?.content ?? '';
 
@@ -146,8 +140,8 @@ async function runMatch(payload: unknown): Promise<MatchResult | BatchResponse> 
       .trim();
 
     return JSON.parse(cleaned) as MatchResult | BatchResponse;
-  } catch (err) {
-    console.error("[food-match] runMatch error:", sanitizedErrorSummary(err));
+  } catch {
+    log.warn('food_match.result_unavailable', { route: '/api/food-match' });
     return buildSafeNoMatch("LLM output parse failure");
   }
 }
@@ -156,11 +150,20 @@ async function runMatch(payload: unknown): Promise<MatchResult | BatchResponse> 
 
 export async function POST(req: Request): Promise<Response> {
   try {
-    const payload = await req.json();
+    const input = await boundedJson(req, limits.foodMatchBody);
+    capFoodMatchText(input);
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      throw new BoundedBodyError(400, 'That food request was incomplete.');
+    }
+    const payload = input as { batch?: unknown[] };
+    if (Array.isArray(payload.batch) && payload.batch.length > MAX_BATCH_SIZE * 2) {
+      throw new BoundedBodyError(413, 'Send up to 30 foods at a time.');
+    }
+    const limited = await guardRoute(req, 'ai', Math.max(1, Math.ceil((payload.batch?.length ?? 0) / MAX_BATCH_SIZE)));
+    if (limited) return limited;
+    const userHash = aiLogIdentity(await accountForLimit(req));
 
-    const isBatch = Array.isArray(payload?.batch) && payload.batch.length > 0;
-
-    if (isBatch && payload.batch.length > MAX_BATCH_SIZE) {
+    if (Array.isArray(payload.batch) && payload.batch.length > MAX_BATCH_SIZE) {
       const chunks: unknown[][] = [];
       for (let i = 0; i < payload.batch.length; i += MAX_BATCH_SIZE) {
         chunks.push(payload.batch.slice(i, i + MAX_BATCH_SIZE));
@@ -170,7 +173,7 @@ export async function POST(req: Request): Promise<Response> {
 
       for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
         const chunkPayload = { ...payload, batch: chunks[chunkIndex] };
-        const chunkResult = await runMatch(chunkPayload);
+        const chunkResult = await runMatch(chunkPayload, userHash);
 
         const chunkResults: MatchResult[] =
           "results" in chunkResult
@@ -196,12 +199,9 @@ export async function POST(req: Request): Promise<Response> {
       return Response.json({ results: allResults });
     }
 
-    const result = await runMatch(payload);
+    const result = await runMatch(payload, userHash);
     return Response.json(result);
-  } catch (err) {
-    console.error("[food-match] route handler error:", sanitizedErrorSummary(err));
-    return Response.json(buildSafeNoMatch("Route handler error"), {
-      status: 500,
-    });
+  } catch (error) {
+    return bodyErrorResponse(error) ?? apiFailure('/api/food-match');
   }
 }

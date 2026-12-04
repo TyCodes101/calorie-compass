@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { rateIdentity } from '@/lib/rate-limit/identity';
 
 type SaveKind = 'meal' | 'favorite' | 'profile';
 
@@ -74,30 +75,37 @@ export function getPersistenceErrorMessage(kind: SaveKind) {
 
 export function logWriteStart(action: string, details: LogDetails = {}) {
   console.info(`[db] ${action}.start`, {
-    ...getDatabaseDebugInfo(),
-    ...details,
+    ...safeDetails(details),
   });
 }
 
 export function logWriteSuccess(action: string, details: LogDetails = {}) {
-  console.info(`[db] ${action}.success`, details);
+  console.info(`[db] ${action}.success`, safeDetails(details));
 }
 
 export function logConnectionReady(action: string, details: LogDetails = {}) {
   console.info(`[db] ${action}.connected`, {
-    ...getDatabaseDebugInfo(),
-    ...details,
+    ...safeDetails(details),
   });
 }
 
 export function logWriteFailure(action: string, error: unknown, details: LogDetails = {}) {
   console.error(`[db] ${action}.failure`, {
-    ...getDatabaseDebugInfo(),
-    ...details,
-    errorName: error instanceof Error ? error.name : 'UnknownError',
-    errorMessage: error instanceof Error ? error.message : String(error),
+    ...safeDetails(details),
+    errorName: error instanceof Error && /^(?:PrismaClient\w+Error|Error|TypeError|SyntaxError)$/.test(error.name) ? error.name : 'UnknownError',
     prismaCode: error instanceof Prisma.PrismaClientKnownRequestError ? error.code : null,
   });
+}
+
+function safeDetails(details: LogDetails) {
+  return Object.fromEntries(Object.entries(details).flatMap<[string, string | number | boolean]>(([key, value]) => {
+    if (typeof value === 'number' || typeof value === 'boolean') return [[key, value]];
+    if (key === 'userId' && typeof value === 'string') return [['userHash', rateIdentity(value).slice(0, 20)]];
+    if ((key === 'traceId' || key === 'stage') && typeof value === 'string' && /^[a-z.0-9-]{1,100}$/i.test(value)) {
+      return [[key, value]];
+    }
+    return [];
+  }));
 }
 
 export function isDatabaseWriteError(error: unknown) {

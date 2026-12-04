@@ -42,6 +42,7 @@ import { detectLoggerCommand } from '@/lib/logger-intent';
 import { type FavoriteMealSummary, type LoggerDraft } from '@/lib/reusable-meals';
 import { getConfidenceCopy, getItemSourceLabel, getItemTrustPresentation, summarizeParsedItems } from '@/lib/trust';
 import { useOnlineStatus } from '@/lib/use-online-status';
+import { appFetch, connectionCopy } from '@/lib/client-request';
 import {
   buildQuickFoodFromParsedItem,
   buildQuickListsExport,
@@ -910,6 +911,7 @@ export function MealLoggerClient({
   const trustSummary = useMemo(() => summarizeParsedItems(items), [items]);
   const confidence = getConfidenceCopy(confidenceScore);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const saveAttempt = useRef<{ draft: string; key: string } | null>(null);
   const feedEndRef = useRef<HTMLDivElement | null>(null);
   const favoritesImportRef = useRef<HTMLInputElement | null>(null);
   const templatesImportRef = useRef<HTMLInputElement | null>(null);
@@ -1215,6 +1217,7 @@ export function MealLoggerClient({
   }
 
   function resetDraft(options?: { preserveThread?: boolean }) {
+    saveAttempt.current = null;
     clearFeedback();
     setEntryMode('chat');
     setComposerText('');
@@ -1581,7 +1584,7 @@ export function MealLoggerClient({
     }
 
     try {
-      const response = await fetch('/api/meal-assistant', {
+      const response = await appFetch('/api/meal-assistant', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1609,8 +1612,8 @@ export function MealLoggerClient({
         compact: assistantResponse.meal.items.length === 0 && !assistantResponse.next_state.saved,
         tone: assistantResponse.next_state.saved ? 'success' : 'default',
       });
-    } catch {
-      setError('We could not update that meal right now. Please try again.');
+    } catch (error) {
+      setError(connectionCopy(error, 'We could not update that meal right now. Please try again.'));
       setErrorAction('parse');
     } finally {
       setLoading(false);
@@ -1659,7 +1662,7 @@ export function MealLoggerClient({
     }
 
     try {
-      const response = await fetch('/api/ai/parse-meal', {
+      const response = await appFetch('/api/ai/parse-meal', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1844,15 +1847,18 @@ export function MealLoggerClient({
     try {
       const endpoint = editingMealId ? `/api/meals/${editingMealId}` : '/api/meals';
       const method = editingMealId ? 'PATCH' : 'POST';
-      const response = await fetch(endpoint, {
+      const draft = { meal_type: mealType, confidence_score: confidenceScore,
+        raw_text: activePrompt, source_reusable_meal_id: sourceReusableMealId, items };
+      const signature = JSON.stringify(draft);
+      if (saveAttempt.current?.draft !== signature) {
+        saveAttempt.current = { draft: signature, key: crypto.randomUUID() };
+      }
+      const response = await appFetch(endpoint, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          meal_type: mealType,
-          confidence_score: confidenceScore,
-          raw_text: activePrompt,
-          source_reusable_meal_id: sourceReusableMealId,
-          items,
+          ...draft,
+          ...(editingMealId ? {} : { idempotency_key: saveAttempt.current.key }),
         }),
       });
 
@@ -1866,6 +1872,7 @@ export function MealLoggerClient({
       }
 
       await waitForAssistantBeat(180);
+      saveAttempt.current = null;
       const saveReply = editingMealId
         ? chooseClientPhrase(`save:update:${activePrompt}:${items.length}`, ['Saved the update.', 'Alright, that update is saved.', 'Done, I saved the changes.'])
         : chooseClientPhrase(`save:new:${activePrompt}:${items.length}`, ['Saved it. Want to log anything else?', 'All set, that one is logged.', 'Got it saved. Want to keep going?']);
@@ -1889,9 +1896,9 @@ export function MealLoggerClient({
       rememberMealLocally({ source: 'saved' });
       appendChatMessage('assistant', saveReply, { tone: 'success' });
       router.refresh();
-    } catch {
+    } catch (error) {
       setSaving(false);
-      setError('We couldn’t save your meal right now. Please try again.');
+      setError(connectionCopy(error, 'We couldn’t save your meal right now. Please try again.'));
       setErrorAction('save');
     }
   }
@@ -2901,6 +2908,7 @@ export function MealLoggerClient({
                   onChange={(event) => setComposerText(event.target.value)}
                   rows={1}
                   className="chat-composer-textarea"
+                  aria-label="Meal description"
                   placeholder={clarifyingQuestion ? 'Add the one detail that matters here' : items.length ? 'Add, remove, or correct anything' : 'Tell me what you ate'}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' && !event.shiftKey) {

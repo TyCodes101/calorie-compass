@@ -678,6 +678,7 @@ struct PostMealResponse: Codable {
     let dashboard: DashboardResponse?
     let localOnly: Bool?
     let error: String?
+    var existingMealId: String? = nil
 }
 
 struct MealResponse: Codable, Equatable, Identifiable {
@@ -987,6 +988,7 @@ struct FavoriteMealRequest: Codable {
     let confidence_score: Double
     let raw_text: String?
     let items: [MealRequestItem]
+    var servings: Int? = nil
 }
 
 struct FavoriteMealMutationResponse: Codable, Equatable {
@@ -1087,7 +1089,10 @@ enum GoalSetupCalculator {
         goal: String,
         activityLevel: String,
         ratePerWeekLbs: Double,
-        proteinPreference: ProteinPreference
+        proteinPreference: ProteinPreference,
+        age: Int? = nil,
+        heightCm: Double? = nil,
+        sex: String? = nil
     ) -> GoalTargets {
         let activityMultiplier: Double
         switch activityLevel {
@@ -1097,23 +1102,33 @@ enum GoalSetupCalculator {
         default: activityMultiplier = 15
         }
 
-        let boundedRate = min(max(ratePerWeekLbs, 0), 2)
-        let maintenance = weightLbs * activityMultiplier
+        let weightKg = weightLbs * 0.45359237
+        let boundedRate = min(max(ratePerWeekLbs, 0), weightLbs * 0.01)
+        let activityFactor = ["LOW": 1.375, "MODERATE": 1.55, "HIGH": 1.725, "VERY_HIGH": 1.9][activityLevel] ?? 1.55
+        let sexOffset: Double = sex == "MALE" ? 5 : (sex == "FEMALE" ? -161 : -78)
+        let maintenance: Double
+        if let age, age >= 18, let heightCm, heightCm > 0 {
+            maintenance = (10 * weightKg + 6.25 * heightCm - 5 * Double(age) + sexOffset) * activityFactor
+        } else {
+            maintenance = weightLbs * activityMultiplier
+        }
+        let deficitCap: Double = (age ?? 18) < 18 ? 0 : 500
         let targetDelta = goalWeightLbs.map { $0 - weightLbs }
         let shouldAdjustForGoal = targetDelta == nil ||
             (goal == "LOSE_WEIGHT" && (targetDelta ?? 0) < -0.5) ||
             (goal == "GAIN_MUSCLE" && (targetDelta ?? 0) > 0.5)
         let adjustment: Double
         switch goal {
-        case "LOSE_WEIGHT": adjustment = shouldAdjustForGoal ? -boundedRate * 500 : 0
-        case "GAIN_MUSCLE": adjustment = shouldAdjustForGoal ? boundedRate * 325 : 0
+        case "LOSE_WEIGHT": adjustment = shouldAdjustForGoal ? -min(boundedRate * 500, deficitCap) : 0
+        case "GAIN_MUSCLE": adjustment = shouldAdjustForGoal ? min(boundedRate * 325, 300) : 0
         default: adjustment = 0
         }
 
-        let dailyCalories = max(1500, Int((maintenance + adjustment).rounded()))
+        let dailyCalories = max(1200, Int((maintenance + adjustment).rounded()))
         let proteinPerPound = proteinPreference == .high || goal != "MAINTAIN" ? 0.9 : 0.75
-        let protein = Int((weightLbs * proteinPerPound).rounded())
-        let fat = max(45, Int(((Double(dailyCalories) * 0.25) / 9).rounded()))
+        let referenceWeight = min(weightLbs, max(0, goalWeightLbs ?? 0) > 0 ? (goalWeightLbs ?? weightLbs) : weightLbs)
+        let fat = Int(((Double(dailyCalories) * 0.25) / 9).rounded())
+        let protein = min(Int((referenceWeight * proteinPerPound).rounded()), Int(weightKg * 2.2), (dailyCalories - fat * 9) / 4)
         let carbs = max(0, Int(((Double(dailyCalories) - Double(protein * 4) - Double(fat * 9)) / 4).rounded()))
 
         return GoalTargets(dailyCalorieGoal: dailyCalories, proteinGoal: protein, carbsGoal: carbs, fatGoal: fat)
@@ -1310,33 +1325,54 @@ class BackendService {
     }
 
     @discardableResult
-    private static func perform<T: Decodable>(_ urlRequest: URLRequest, completion: @escaping (Result<T, Error>) -> Void) -> URLSessionDataTask {
-        let task = URLSession.shared.dataTask(with: urlRequest) { data, response, error in
-            if let error = error {
-                completion(.failure(mapTransportError(error)))
-                return
-            }
-            guard let httpResponse = response as? HTTPURLResponse else {
-                completion(.failure(BackendError.malformedResponse))
-                return
-            }
-            guard let data = data, !data.isEmpty else {
-                completion(.failure(BackendError.noData))
-                return
-            }
-            if !(200...299).contains(httpResponse.statusCode) {
-                completion(.failure(mapHTTPError(statusCode: httpResponse.statusCode, data: data)))
-                return
-            }
-            do {
-                let decoded = try JSONDecoder().decode(T.self, from: data)
-                completion(.success(decoded))
-            } catch {
-                completion(.failure(BackendError.malformedResponse))
+    private static func perform<T: Decodable>(
+        _ urlRequest: URLRequest,
+        recover: ((Int, Data) -> T?)? = nil,
+        completion: @escaping (Result<T, Error>) -> Void
+    ) -> Task<Void, Never> {
+        Task {
+            let path = urlRequest.url?.path ?? ""
+            for attempt in 0...1 {
+                if Task.isCancelled { return }
+                do {
+                    let (data, response) = try await URLSession.shared.data(for: urlRequest)
+                    if Task.isCancelled { return }
+                    guard let http = response as? HTTPURLResponse else {
+                        completion(.failure(BackendError.malformedResponse))
+                        return
+                    }
+                    if !(200...299).contains(http.statusCode) {
+                        if let recovered = recover?(http.statusCode, data) {
+                            completion(.success(recovered))
+                            return
+                        }
+                        if attempt == 0, BackendRetryPolicy.shouldRetry(method: urlRequest.httpMethod, status: http.statusCode) {
+                            try await Task.sleep(for: .milliseconds(Int.random(in: 150...350)))
+                            continue
+                        }
+                        if http.statusCode >= 500 { AppErrorReporter.shared.backendFailure(path: path, status: http.statusCode) }
+                        completion(.failure(mapHTTPError(statusCode: http.statusCode, data: data)))
+                        return
+                    }
+                    guard !data.isEmpty else {
+                        completion(.failure(BackendError.noData))
+                        return
+                    }
+                    do { completion(.success(try JSONDecoder().decode(T.self, from: data))) }
+                    catch { completion(.failure(BackendError.malformedResponse)) }
+                    return
+                } catch {
+                    if Task.isCancelled { return }
+                    if attempt == 0, BackendRetryPolicy.shouldRetry(method: urlRequest.httpMethod, error: error) {
+                        try? await Task.sleep(for: .milliseconds(Int.random(in: 150...350)))
+                        continue
+                    }
+                    AppErrorReporter.shared.backendFailure(path: path, status: 0)
+                    completion(.failure(mapTransportError(error)))
+                    return
+                }
             }
         }
-        task.resume()
-        return task
     }
 
     static func mapHTTPError(statusCode: Int, data: Data?) -> BackendError {
@@ -1382,6 +1418,9 @@ class BackendService {
         guard let url = components.url else { return nil }
         var request = URLRequest(url: url)
         request.httpMethod = method
+        request.timeoutInterval = 20
+        let consent = UserDefaults.standard.string(forKey: AIMealLoggingConsent.storageKey)
+        request.setValue(consent == AIMealLoggingConsent.granted.rawValue ? "granted" : "denied", forHTTPHeaderField: "X-MacroMesh-AI-Consent")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("ios", forHTTPHeaderField: "X-Calorie-Compass-Client")
         // Lets the server file meals under the user's own calendar day instead of the UTC day.
@@ -1441,6 +1480,14 @@ class BackendService {
         perform(urlRequest, completion: completion)
     }
 
+    static func deleteGuestData(completion: @escaping (Result<NativeAccountDeleteResponse, Error>) -> Void) {
+        guard let urlRequest = makeNativeAccountLifecycleRequest(path: "api/account/guest", method: "DELETE", token: nativeSessionTokenProvider()) else {
+            completion(.failure(BackendError.unauthorized))
+            return
+        }
+        perform(urlRequest, completion: completion)
+    }
+
     static func deleteNativeAccount(completion: @escaping (Result<NativeAccountDeleteResponse, Error>) -> Void) {
         guard let urlRequest = makeNativeAccountLifecycleRequest(path: "api/account/native/delete", method: "DELETE", token: nativeSessionTokenProvider()) else {
             completion(.failure(BackendError.unauthorized))
@@ -1451,11 +1498,13 @@ class BackendService {
 
     static func sendMealAssistant(
         request body: MealAssistantRequest,
+        consent: AIMealLoggingConsent,
         requestID: UUID = UUID(),
         completion: @escaping (Result<MealAssistantResponse, Error>) -> Void
     ) {
         guard var urlRequest = request(path: "api/meal-assistant", method: "POST") else { completion(.failure(BackendError.badURL)); return }
         urlRequest.setValue(requestID.uuidString, forHTTPHeaderField: "X-Request-ID")
+        urlRequest.setValue(consent.canSend ? "granted" : "denied", forHTTPHeaderField: "X-MacroMesh-AI-Consent")
         do { urlRequest.httpBody = try JSONEncoder().encode(body) } catch { completion(.failure(error)); return }
         perform(urlRequest, completion: completion)
     }
@@ -1463,7 +1512,16 @@ class BackendService {
     static func saveConfirmedMeal(request body: PostMealRequest, completion: @escaping (Result<PostMealResponse, Error>) -> Void) {
         guard var urlRequest = request(path: "api/meals", method: "POST") else { completion(.failure(BackendError.badURL)); return }
         do { urlRequest.httpBody = try JSONEncoder().encode(body) } catch { completion(.failure(error)); return }
-        perform(urlRequest, completion: completion)
+        perform(urlRequest, recover: { status, data in
+            recoveredMealSave(status: status, data: data, idempotencyKey: body.idempotency_key)
+        }, completion: completion)
+    }
+
+    static func recoveredMealSave(status: Int, data: Data, idempotencyKey: String?) -> PostMealResponse? {
+        guard status == 409, let idempotencyKey, !idempotencyKey.isEmpty,
+              let error = try? JSONDecoder().decode(APIErrorResponse.self, from: data),
+              error.duplicate == true, let id = error.mealId, !id.isEmpty else { return nil }
+        return PostMealResponse(meal: nil, dashboard: nil, localOnly: false, error: nil, existingMealId: id)
     }
 
     static func fetchReusableMeals(completion: @escaping (Result<ReusableMealsResponse, Error>) -> Void) {
@@ -1472,7 +1530,7 @@ class BackendService {
     }
 
     @discardableResult
-    static func searchFoods(query: String, completion: @escaping (Result<FoodSearchResponse, Error>) -> Void) -> URLSessionDataTask? {
+    static func searchFoods(query: String, completion: @escaping (Result<FoodSearchResponse, Error>) -> Void) -> Task<Void, Never>? {
         guard let urlRequest = request(path: "api/food-search", method: "GET", queryItems: [URLQueryItem(name: "q", value: query)]) else { completion(.failure(BackendError.badURL)); return nil }
         return perform(urlRequest, completion: completion)
     }
@@ -1608,4 +1666,6 @@ private struct CreateWeightEntryResponse: Codable {
 
 private struct APIErrorResponse: Codable {
     let error: String?
+    let duplicate: Bool?
+    let mealId: String?
 }

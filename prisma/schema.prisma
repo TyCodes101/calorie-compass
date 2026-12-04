@@ -39,6 +39,14 @@ enum CachedNutritionProvider {
   USDA_FDC
 }
 
+model RateLimitCounter {
+  key         String   @id
+  windowStart DateTime
+  count       Int
+
+  @@index([windowStart])
+}
+
 model User {
   id            String         @id @default(cuid())
   name          String
@@ -60,6 +68,7 @@ model UserAuthProvider {
   userId          String
   provider        String
   providerSubject String
+  appleRefreshToken String?
   email           String?
   emailVerified   Boolean?
   createdAt       DateTime @default(now())

@@ -8,6 +8,7 @@ import { TrustBadge } from '@/components/trust-badge';
 import { TrendChartPanel } from '@/components/trend-chart-panel';
 import { getDashboardData } from '@/lib/dashboard';
 import { CopyYesterdayButton } from '@/components/copy-yesterday-button';
+import { OfflineStatus } from '@/components/offline-status';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,6 +41,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     <>
       <DefaultStartScreenRedirect disabled={Boolean(saved || updated)} />
       <div className="app-page app-screen-wide flex min-w-0 flex-col gap-6 py-6 md:gap-7">
+        <OfflineStatus />
         {saved || updated ? (
           <section
             className={`app-card rounded-[24px] px-4 py-3 text-sm ${saved ? 'border-emerald-200 bg-emerald-50/92 text-emerald-800' : 'border-sky-200 bg-sky-50/92 text-sky-800'}`}
@@ -60,7 +62,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0 space-y-3">
                 <p className="app-section-label">Today</p>
-                <h2 className="text-[1.85rem] font-semibold tracking-[-0.03em] text-slate-950 md:text-[2rem]">Welcome back, {dashboard.user.name}</h2>
+                <h1 className="text-[1.85rem] font-semibold tracking-[-0.03em] text-slate-950 md:text-[2rem]">Welcome back, {dashboard.user.name}</h1>
                 <p className="max-w-2xl text-sm leading-6 text-slate-600">
                   <span className="font-semibold text-slate-950">{dashboard.dailySummary.title}.</span> {dashboard.dailySummary.description}
                 </p>
@@ -190,7 +192,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Current streak</p>
                 <p className="mt-2 text-lg font-semibold text-slate-950">{dashboard.streaks.currentStreakDays} days</p>
                 <p className="mt-1 text-xs leading-5 text-slate-500">{dashboard.streaks.milestone.message}</p>
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-200" aria-label="Streak milestone progress">
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-200" role="progressbar"
+                  aria-label="Streak milestone progress" aria-valuenow={dashboard.streaks.milestone.progressPercent}>
                   <div className="h-full rounded-full bg-teal-500" style={{ width: `${dashboard.streaks.milestone.progressPercent}%` }} />
                 </div>
                 <p className="mt-2 text-xs leading-5 text-slate-500">Longest: {dashboard.streaks.longestStreakDays} days</p>

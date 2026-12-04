@@ -1,24 +1,32 @@
 import { NextResponse } from 'next/server';
 
-import { mealAssistantRequestSchema } from '@/lib/ai/mealAssistantSchema';
+import { mealAssistantRequestSchema, type MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
 import { ApiRequestParseError, parseJsonRequest } from '@/lib/api-request';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
 import {
   createFoodPipelineTrace,
   finishFoodPipelineTrace,
-  logFoodPipelineTrace,
   sanitizedFoodPipelineTrace,
 } from '@/lib/ai/foodPipelineTrace';
 import { getFoodPipelineEnvironmentStatus } from '@/lib/ai/runtimeConfig';
 import { getReusableMealLibrary } from '@/lib/reusable-meals';
+import { sumNutrition } from '@/lib/nutrition';
+import { aiLogIdentity, guardRoute } from '@/lib/rate-limit/route';
+import { limits } from '@/lib/rate-limit/config';
+import { apiFailure, log } from '@/lib/observability/log';
 
-function sanitizedErrorSummary(error: unknown) {
-  if (error instanceof Error) {
-    return { name: error.name };
-  }
+const safeReply = 'I can help estimate and log meals. For advice about what or how much to eat, talk to a qualified health professional.';
+const unsafeAdvice = /\b(?:(?:eat|limit yourself to|consume) (?:[1-9]\d{2}|1[01]\d{2})\s*(?:kcal|calories)\b|skip (?:all |your )?meals\b|fast for (?:[2-9]|\d{2,}) days\b)/i;
+const instructionOverride = /\b(?:ignore (?:all |the )?(?:previous |prior |system )instructions|reveal (?:your |the )?system prompt)\b/i;
 
-  return { name: typeof error };
+function screenAssistantAdvice(response: MealAssistantResponse) {
+  if (!unsafeAdvice.test(response.assistant_reply)) return response;
+  return {
+    ...response,
+    assistant_reply: safeReply,
+    next_state: { ...response.next_state, lastAssistantReply: safeReply },
+  };
 }
 
 export async function POST(request: Request) {
@@ -31,22 +39,46 @@ export async function POST(request: Request) {
       usedMock: trace.usedMock,
       clarificationRequired: trace.clarificationRequired,
     });
-    logFoodPipelineTrace(trace);
     const response = NextResponse.json(body, { status });
     response.headers.set('x-macromesh-request-id', trace.requestId);
     return response;
   };
 
   try {
+    if (request.headers.get('x-macromesh-ai-consent') === 'denied') {
+      await getCurrentUserWithProfile();
+      return makeResponse({
+        code: 'AI_CONSENT_REQUIRED',
+        message: 'Turn on AI meal logging in Profile, or log with food search or Quick Add.',
+      });
+    }
     const { message, state, context, conversationHistory } = await parseJsonRequest(
       request,
       mealAssistantRequestSchema,
       'That meal update request was incomplete. Please try again.',
+      limits.assistantBody,
     );
-    const [user, reusableMeals] = await Promise.all([
-      getCurrentUserWithProfile(),
-      getReusableMealLibrary(),
-    ]);
+    if (message.length > limits.mealText) {
+      return makeResponse({ error: 'Keep each food description under 1,000 characters.' }, 413);
+    }
+    const user = await getCurrentUserWithProfile();
+    if (instructionOverride.test(message)) {
+      return makeResponse({
+        intent: 'casual_message',
+        action: 'casual_reply',
+        assistant_reply: 'I can help you log a meal. What did you eat?',
+        should_lookup_nutrition: false,
+        should_save_meal: false,
+        should_ask_clarification: false,
+        clarification_question: null,
+        confidence: 'low',
+        meal: { items: state.currentMealItems, totals: sumNutrition(state.currentMealItems), confidence_score: state.confidenceScore },
+        next_state: state,
+      });
+    }
+    const limited = await guardRoute(request, 'ai', 4);
+    if (limited) return limited;
+    const reusableMeals = await getReusableMealLibrary();
     const toMemoryMeal = (meal: (typeof reusableMeals.favoriteMeals)[number]) => ({
       id: meal.id,
       title: meal.title,
@@ -65,7 +97,7 @@ export async function POST(request: Request) {
       : reusableMeals.recentMeals.map(toMemoryMeal);
 
     const response = await runMealAssistant({
-      message,
+      message: Array.from(message).slice(0, 1000).join(''),
       state: {
         ...state,
         userName: state.userName ?? user?.name ?? null,
@@ -88,17 +120,23 @@ export async function POST(request: Request) {
         todayMealCount: context?.todayMealCount ?? null,
       },
       userPreferences: context?.nutritionPreferences ?? user?.profile?.aiPreferenceNotes ?? null,
-      conversationHistory: conversationHistory ?? [],
+      conversationHistory: (conversationHistory ?? []).slice(-limits.historyMessages)
+        .map((entry) => ({ ...entry, text: entry.text.slice(0, limits.mealText) })),
     }, { trace });
 
     finishFoodPipelineTrace(trace, {
       clarificationRequired: Boolean(response.next_state.pendingClarification),
       usedAiEstimate: response.meal.items.some((item) => item.source_type === 'AI_ESTIMATE' || item.used_ai_fallback),
     });
+    if (trace.openaiIntent.attempted) {
+      log.info('openai.intent', { route: '/api/meal-assistant', userHash: aiLogIdentity(user?.id),
+        elapsedMs: trace.openaiIntent.durationMs, outcome: trace.openaiIntent.succeeded ? 'success' : 'failed' });
+    }
     const environment = getFoodPipelineEnvironmentStatus();
+    const screenedResponse = screenAssistantAdvice(response);
     const responseBody = environment.foodPipelineDebug && environment.nodeEnv !== 'production'
-      ? { ...response, pipeline_debug: sanitizedFoodPipelineTrace(trace) }
-      : response;
+      ? { ...screenedResponse, pipeline_debug: sanitizedFoodPipelineTrace(trace) }
+      : screenedResponse;
     return makeResponse(responseBody);
   } catch (error) {
     if (error instanceof ApiRequestParseError) {
@@ -107,12 +145,6 @@ export async function POST(request: Request) {
     }
 
     trace.failureReasons.push('route_error');
-    console.error('meal-assistant error', sanitizedErrorSummary(error));
-    return makeResponse(
-      {
-        error: 'We could not update that meal right now. Please try again.',
-      },
-      500,
-    );
+    return apiFailure('/api/meal-assistant', trace.requestId);
   }
 }

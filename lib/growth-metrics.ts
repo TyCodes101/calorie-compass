@@ -230,7 +230,13 @@ export function calculateGoalTargets({
   activityLevel,
   ratePerWeekLbs = 0,
   proteinPreference = 'moderate',
+  age,
+  heightCm,
+  sex = 'UNSPECIFIED',
 }: {
+  age?: number | null;
+  heightCm?: number | null;
+  sex?: 'MALE' | 'FEMALE' | 'UNSPECIFIED';
   weightLbs: number;
   goalWeightLbs?: number | null;
   goal: GoalTypeValue;
@@ -244,8 +250,14 @@ export function calculateGoalTargets({
     HIGH: 17,
     VERY_HIGH: 19,
   }[activityLevel];
-  const maintenanceCalories = weightLbs * activityMultiplier;
-  const weeklyAdjustment = Math.min(Math.max(ratePerWeekLbs, 0), 2) * 500;
+  const weightKg = weightLbs * 0.45359237;
+  const activityFactor = { LOW: 1.375, MODERATE: 1.55, HIGH: 1.725, VERY_HIGH: 1.9 }[activityLevel];
+  const sexOffset = { MALE: 5, FEMALE: -161, UNSPECIFIED: -78 }[sex];
+  const maintenanceCalories = typeof age === 'number' && age >= 18 && heightCm && heightCm > 0
+    ? (10 * weightKg + 6.25 * heightCm - 5 * age + sexOffset) * activityFactor
+    : weightLbs * activityMultiplier;
+  const weeklyAdjustment = Math.min(Math.max(ratePerWeekLbs, 0), weightLbs * 0.01) * 500;
+  const deficitCap = typeof age === 'number' && age < 18 ? 0 : 500;
   const targetDelta = typeof goalWeightLbs === 'number' && Number.isFinite(goalWeightLbs) ? goalWeightLbs - weightLbs : null;
   const shouldAdjustForGoal =
     targetDelta === null ||
@@ -253,15 +265,20 @@ export function calculateGoalTargets({
     (goal === 'GAIN_MUSCLE' && targetDelta > 0.5);
   const directionAdjustment = shouldAdjustForGoal
     ? goal === 'LOSE_WEIGHT'
-      ? -weeklyAdjustment
+      ? -Math.min(weeklyAdjustment, deficitCap)
       : goal === 'GAIN_MUSCLE'
-        ? weeklyAdjustment * 0.65
+        ? Math.min(weeklyAdjustment * 0.65, 300)
         : 0
     : 0;
-  const dailyCalorieGoal = Math.max(1500, round(maintenanceCalories + directionAdjustment));
+  const dailyCalorieGoal = Math.max(1200, round(maintenanceCalories + directionAdjustment));
   const proteinPerPound = proteinPreference === 'high' || goal !== 'MAINTAIN' ? 0.9 : 0.75;
-  const proteinGoal = round(weightLbs * proteinPerPound);
-  const fatGoal = Math.max(45, round((dailyCalorieGoal * 0.25) / 9));
+  const referenceWeight = goalWeightLbs && goalWeightLbs > 0 ? Math.min(weightLbs, goalWeightLbs) : weightLbs;
+  const fatGoal = round((dailyCalorieGoal * 0.25) / 9);
+  const proteinGoal = Math.min(
+    round(referenceWeight * proteinPerPound),
+    Math.floor(weightKg * 2.2),
+    Math.floor((dailyCalorieGoal - fatGoal * 9) / 4),
+  );
   const carbsGoal = Math.max(0, round((dailyCalorieGoal - proteinGoal * 4 - fatGoal * 9) / 4));
 
   return {

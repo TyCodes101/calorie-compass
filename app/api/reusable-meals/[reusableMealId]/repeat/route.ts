@@ -4,12 +4,16 @@ import { getCustomFoods } from '@/lib/custom-foods';
 import { revalidateFoodIntelligenceItems } from '@/lib/food-intelligence/engine';
 import { isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
 import { repeatReusableMeal } from '@/lib/reusable-meals';
+import { guardRoute } from '@/lib/rate-limit/route';
 
-export async function POST(_request: Request, context: { params: Promise<{ reusableMealId: string }> }) {
+export async function POST(request: Request, context: { params: Promise<{ reusableMealId: string }> }) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
   const { reusableMealId } = await context.params;
 
   try {
     const reusableMeal = await repeatReusableMeal(reusableMealId);
+    const aiLimited = await guardRoute(request, 'ai', Math.max(1, 2 * (reusableMeal.items?.length ?? 0)));
     const review = await revalidateFoodIntelligenceItems({
       origin: 'favorite',
       mealType: reusableMeal.mealType,
@@ -17,7 +21,7 @@ export async function POST(_request: Request, context: { params: Promise<{ reusa
       customFoods: await getCustomFoods(),
       favoriteMeals: [reusableMeal],
       recentMeals: [],
-    });
+    }, aiLimited ? { search: { ai: { resolveQuery: () => null, rankCandidates: () => null } } } : undefined);
 
     return NextResponse.json({ review, saved: false });
   } catch (error) {

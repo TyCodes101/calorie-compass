@@ -2,6 +2,7 @@ import { ActivityLevel, GoalType } from '@prisma/client';
 
 import { getCurrentUserWithProfile } from '@/lib/current-user';
 import { logConnectionReady, logWriteFailure, logWriteStart, logWriteSuccess } from '@/lib/persistence';
+import { minimumDailyCalorieGoal } from '@/lib/profile-settings';
 import { prisma } from '@/lib/prisma';
 
 export type ProfileInput = {
@@ -17,6 +18,7 @@ export type ProfileInput = {
 };
 
 export async function saveProfile(input: ProfileInput) {
+  const dailyCalorieGoal = Math.max(minimumDailyCalorieGoal, input.dailyCalorieGoal);
   logWriteStart('profile.save', {
     nameLength: input.name.length,
     goal: input.goal,
@@ -43,7 +45,7 @@ export async function saveProfile(input: ProfileInput) {
               weightLbs: input.weightLbs,
               goal: input.goal,
               activityLevel: input.activityLevel,
-              dailyCalorieGoal: input.dailyCalorieGoal,
+              dailyCalorieGoal,
               proteinGoal: input.proteinGoal,
               aiPreferenceNotes: input.nutritionPreferences?.trim() || null,
             },
@@ -72,7 +74,7 @@ export async function saveProfile(input: ProfileInput) {
               weightLbs: input.weightLbs,
               goal: input.goal,
               activityLevel: input.activityLevel,
-              dailyCalorieGoal: input.dailyCalorieGoal,
+              dailyCalorieGoal,
               proteinGoal: input.proteinGoal,
               aiPreferenceNotes: input.nutritionPreferences?.trim() || null,
             },
@@ -82,7 +84,7 @@ export async function saveProfile(input: ProfileInput) {
               weightLbs: input.weightLbs,
               goal: input.goal,
               activityLevel: input.activityLevel,
-              dailyCalorieGoal: input.dailyCalorieGoal,
+              dailyCalorieGoal,
               proteinGoal: input.proteinGoal,
               aiPreferenceNotes: input.nutritionPreferences?.trim() || null,
             },

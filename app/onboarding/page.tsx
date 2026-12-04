@@ -19,6 +19,10 @@ export default async function OnboardingPage() {
             Start simple. These basics make the dashboard useful right away, and your first AI meal log is right on the other side.
           </p>
         </div>
+        <p className="mb-4 text-sm text-slate-600">
+          Targets are estimates, not medical advice. Talk to a professional if you’re pregnant, have a medical condition,
+          or a history of disordered eating.
+        </p>
         <OnboardingForm
           initial={{
             name: getPreferredUserName(user) ?? undefined,

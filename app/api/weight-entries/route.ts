@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { guardRoute } from '@/lib/rate-limit/route';
 import { z } from 'zod';
 
 import { getCurrentUserWithProfile, hasDatabaseConnectionString } from '@/lib/current-user';
@@ -6,6 +7,7 @@ import { startOfDayUtc } from '@/lib/date';
 import { summarizeWeightTrend } from '@/lib/growth-metrics';
 import { isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
 import { prisma } from '@/lib/prisma';
+import { getRequestToday } from '@/lib/request-day';
 
 const requestSchema = z.object({
   weightLbs: z.number().positive().max(1000),
@@ -45,6 +47,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
   try {
     const user = await getCurrentUserWithProfile();
     if (!user) {
@@ -59,7 +63,7 @@ export async function POST(request: Request) {
     const entry = await prisma.weightEntry.create({
       data: {
         userId: user.id,
-        date: startOfDayUtc(payload.date ?? new Date()),
+        date: startOfDayUtc(payload.date ?? await getRequestToday()),
         weightLbs: payload.weightLbs,
       },
     });

@@ -138,11 +138,13 @@ function verifiedEmailFromAppleIdentity(identity: VerifiedAppleIdentity) {
 
 export async function issueNativeSessionForAppleIdentity({
   identity,
+  appleRefreshToken,
   now = new Date(),
   tokenFactory = generateNativeSessionToken,
   client = nativeSessionPrisma,
 }: {
   identity: VerifiedAppleIdentity;
+  appleRefreshToken?: string;
   now?: Date;
   tokenFactory?: () => string;
   client?: NativeSessionPrisma;
@@ -165,6 +167,7 @@ export async function issueNativeSessionForAppleIdentity({
         providerSubject: identity.subject,
         email: verifiedEmail,
         emailVerified: identity.emailVerified,
+        ...(appleRefreshToken ? { appleRefreshToken } : {}),
         user: {
           create: {
             name: 'Apple User',
@@ -175,6 +178,7 @@ export async function issueNativeSessionForAppleIdentity({
       update: {
         email: verifiedEmail,
         emailVerified: identity.emailVerified,
+        ...(appleRefreshToken ? { appleRefreshToken } : {}),
       },
       include: {
         user: true,

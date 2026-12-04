@@ -30,6 +30,8 @@ type CurrentUserLike = {
   } | null;
 } | null;
 
+export const minimumDailyCalorieGoal = 1200;
+
 export const defaultProfileSettings: ProfileSettingsSnapshot = {
   name: 'Tyler',
   age: undefined,
@@ -50,7 +52,7 @@ export function buildProfileSettingsSnapshot(user: CurrentUserLike): ProfileSett
     weightLbs: user?.profile?.weightLbs ?? defaultProfileSettings.weightLbs,
     goal: user?.profile?.goal ?? defaultProfileSettings.goal,
     activityLevel: user?.profile?.activityLevel ?? defaultProfileSettings.activityLevel,
-    dailyCalorieGoal: user?.profile?.dailyCalorieGoal ?? defaultProfileSettings.dailyCalorieGoal,
+    dailyCalorieGoal: Math.max(minimumDailyCalorieGoal, user?.profile?.dailyCalorieGoal ?? defaultProfileSettings.dailyCalorieGoal),
     proteinGoal: user?.profile?.proteinGoal ?? defaultProfileSettings.proteinGoal,
     nutritionPreferences: user?.profile?.aiPreferenceNotes ?? defaultProfileSettings.nutritionPreferences,
   };
