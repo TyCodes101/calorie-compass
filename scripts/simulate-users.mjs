@@ -14,6 +14,9 @@ const only = process.env.SIM_ONLY?.split(',').map((id) => id.trim()).filter(Bool
 let cookie = '';
 
 async function postMeal(text) {
+  // Every simulated meal shares one guest, so the per-user AI limit can answer 429. Wait it out
+  // (Retry-After) instead of scoring the meal as an error; those waits are excluded from latency.
+  let rateLimitedMs = 0;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const response = await fetch(`${baseUrl}/api/meal-assistant`, {
@@ -30,8 +33,15 @@ async function postMeal(text) {
       });
       const setCookie = response.headers.get('set-cookie');
       if (setCookie && !cookie) cookie = setCookie.split(';')[0];
+      if (response.status === 429 && rateLimitedMs < 180_000) {
+        const waitMs = Math.min(65_000, Math.max(1, Number(response.headers.get('retry-after')) || 10) * 1000 + 250);
+        rateLimitedMs += waitMs;
+        await new Promise((resolve) => setTimeout(resolve, waitMs));
+        attempt -= 1;
+        continue;
+      }
       if (response.status >= 500 || response.status === 429) throw new Error(`status ${response.status}`);
-      return { status: response.status, body: await response.json() };
+      return { status: response.status, body: await response.json(), rateLimitedMs };
     } catch (error) {
       if (attempt === 2) return { status: 0, body: null, error: error instanceof Error ? error.message : 'failed' };
       await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
@@ -56,7 +66,7 @@ async function worker() {
     const job = jobs[cursor];
     cursor += 1;
     const started = Date.now();
-    const { status, body, error } = await postMeal(job.meal.text);
+    const { status, body, error, rateLimitedMs = 0 } = await postMeal(job.meal.text);
     const grade = body ? gradeMeal(job.meal, body) : { outcome: 'error', issues: [{ code: 'HTTP', detail: error ?? `status ${status}` }], items: [] };
     const record = {
       user: job.user.id,
@@ -65,7 +75,8 @@ async function worker() {
       text: job.meal.text,
       outcome: grade.outcome,
       issues: grade.issues,
-      ms: Date.now() - started,
+      ms: Date.now() - started - rateLimitedMs,
+      rateLimitedMs,
       reply: body?.assistant_reply?.slice(0, 160) ?? null,
       items: grade.items.map((item) => ({
         name: item.food_name,

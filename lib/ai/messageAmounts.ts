@@ -1,0 +1,105 @@
+// Small, deterministic fixes to a chat message before the meal pipeline reads it.
+
+// Food emoji and the words they stand for. Counts use the unit people mean
+// ("🍕🍕" is two slices, not two pizzas).
+const foodEmoji: Record<string, { one: string; many: string }> = {
+  '🍕': { one: 'slice of pizza', many: 'slices of pizza' },
+  '🍔': { one: 'hamburger', many: 'hamburgers' },
+  '🌭': { one: 'hot dog', many: 'hot dogs' },
+  '🌮': { one: 'taco', many: 'tacos' },
+  '🌯': { one: 'burrito', many: 'burritos' },
+  '🍟': { one: 'serving of french fries', many: 'servings of french fries' },
+  '🥚': { one: 'egg', many: 'eggs' },
+  '🍳': { one: 'fried egg', many: 'fried eggs' },
+  '🥓': { one: 'slice of bacon', many: 'slices of bacon' },
+  '🍌': { one: 'banana', many: 'bananas' },
+  '🍎': { one: 'apple', many: 'apples' },
+  '🍏': { one: 'green apple', many: 'green apples' },
+  '🍊': { one: 'orange', many: 'oranges' },
+  '🍐': { one: 'pear', many: 'pears' },
+  '🍑': { one: 'peach', many: 'peaches' },
+  '🍓': { one: 'strawberry', many: 'strawberries' },
+  '🍇': { one: 'cup of grapes', many: 'cups of grapes' },
+  '🥑': { one: 'avocado', many: 'avocados' },
+  '🥐': { one: 'croissant', many: 'croissants' },
+  '🥯': { one: 'bagel', many: 'bagels' },
+  '🍩': { one: 'donut', many: 'donuts' },
+  '🍪': { one: 'cookie', many: 'cookies' },
+  '🧁': { one: 'cupcake', many: 'cupcakes' },
+  '🍰': { one: 'slice of cake', many: 'slices of cake' },
+  '🥧': { one: 'slice of pie', many: 'slices of pie' },
+  '🍦': { one: 'soft serve ice cream cone', many: 'soft serve ice cream cones' },
+  '🍫': { one: 'chocolate bar', many: 'chocolate bars' },
+  '🥤': { one: 'soda', many: 'sodas' },
+  '🍺': { one: 'beer', many: 'beers' },
+  '🍷': { one: 'glass of wine', many: 'glasses of wine' },
+  '☕': { one: 'cup of coffee', many: 'cups of coffee' },
+  '🥛': { one: 'glass of milk', many: 'glasses of milk' },
+  '🍣': { one: 'piece of sushi', many: 'pieces of sushi' },
+  '🍙': { one: 'rice ball', many: 'rice balls' },
+  '🥟': { one: 'dumpling', many: 'dumplings' },
+  '🥨': { one: 'soft pretzel', many: 'soft pretzels' },
+  '🧇': { one: 'waffle', many: 'waffles' },
+  '🥞': { one: 'pancake', many: 'pancakes' },
+};
+
+const variationSelector = /️/g;
+const numberWords: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+
+// "🍕🍕" -> "2 slices of pizza", "3 🥚" -> "3 eggs", "x2 🌮" stays a count of two.
+export function expandFoodEmoji(message: string) {
+  if (!/\p{Extended_Pictographic}/u.test(message)) return message;
+  const text = message.replace(variationSelector, '');
+  const keys = Object.keys(foodEmoji).map((key) => key.replace(variationSelector, ''));
+  const run = new RegExp(`(?:(\\d+|${Object.keys(numberWords).join('|')})\\s*x?\\s*)?((?:${keys.join('|')})(?:\\s*(?:${keys.join('|')}))*)(?:\\s*x\\s*(\\d+))?`, 'giu');
+
+  const expanded = text.replace(run, (match, leadingCount: string | undefined, emojiRun: string, trailingCount: string | undefined) => {
+    const symbols = Array.from(emojiRun.replace(/\s+/g, ''));
+    const groups: Array<{ symbol: string; count: number }> = [];
+    for (const symbol of symbols) {
+      const last = groups.at(-1);
+      if (last?.symbol === symbol) last.count += 1;
+      else groups.push({ symbol, count: 1 });
+    }
+    const explicit = Number(trailingCount ?? (leadingCount ? (numberWords[leadingCount.toLowerCase()] ?? leadingCount) : NaN));
+    const phrases = groups.map(({ symbol, count }) => {
+      const names = foodEmoji[symbol] ?? foodEmoji[`${symbol}️`];
+      if (!names) return symbol;
+      // An explicit number applies when one kind of emoji is written once ("3 🥚", "🌮 x2").
+      const total = groups.length === 1 && count === 1 && Number.isFinite(explicit) && explicit > 0 ? explicit : count;
+      return `${total} ${total === 1 ? names.one : names.many}`;
+    });
+    const joined = phrases.length > 1 ? `${phrases.slice(0, -1).join(', ')} and ${phrases.at(-1)}` : phrases[0];
+    return ` ${joined} `;
+  });
+
+  return expanded.replace(/\s+/g, ' ').replace(/\s+([,.!?])/g, '$1').trim();
+}
+
+// Words after a zero that describe a product, not an amount ("0 calorie", "zero sugar").
+const zeroDescriptor = /^(?:%|percent|cal\b|cals?\b|calories?|kcal|sugar|carbs?|net|fat|g\b|grams?\s+(?:of\s+)?(?:sugar|fat|carbs?)|added)/;
+
+// A negative or zero amount in front of a food can't be logged as written.
+// Returns the question to ask, or null when every amount looks usable.
+export function invalidAmountQuestion(message: string): string | null {
+  const text = message.toLowerCase().replace(/[−–—]/g, '-');
+
+  // A dash after a number is a range ("2 - 3 eggs"), not a sign.
+  const negative = text.match(/(?<!\d\s*)(?:^|[\s,(:;])-\s*(\d+(?:\.\d+)?)\s*([a-z][a-z\s]{0,30})/);
+  if (negative) {
+    const amount = negative[1];
+    const food = negative[2].trim().split(/\s+(?:and|with|plus|,)\s+/)[0].trim();
+    return `I can't log a negative amount. Did you mean ${amount} ${food}?`;
+  }
+
+  // The word "zero" is an amount only right after a verb ("had zero cookies"); elsewhere it is
+  // usually part of a name ("Coke Zero and fries").
+  for (const match of text.matchAll(/(?:(?:^|[\s,(:;])(0+(?:\.0+)?)|(?:^|\b(?:had|ate|drank|eat|eaten)\s+)(zero))\s+([a-z][a-z\s]{0,30})/g)) {
+    const rest = match[3].trim();
+    if (zeroDescriptor.test(rest) || /^(?:and|with|or|plus)\b/.test(rest)) continue;
+    const food = rest.split(/\s+(?:and|with|plus|,)\s+/)[0].trim();
+    return `I can't log zero ${food}. How much did you have?`;
+  }
+
+  return null;
+}

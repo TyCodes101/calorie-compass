@@ -5,7 +5,8 @@
 // small differences between databases.
 //
 // item: [identity regex source, minKcal, maxKcal]
-// meal: { text, items, total?: [min, max], clarify?: true }
+// meal: { text, items, total?: [min, max], clarify?: true, mustAsk?: true, minItems?: n }
+// mustAsk: logging without a question is wrong. minItems: fewer logged items is wrong (a collapsed meal).
 
 const f = (pattern, min, max) => [pattern, min, max];
 
@@ -372,6 +373,20 @@ export const simulatedUsers = [
   { id: 'u100', who: 'holiday dinner', meals: [
     { text: 'turkey with stuffing and cranberry sauce', items: [f('turkey', 120, 350), f('stuffing', 150, 400), f('cranberry', 80, 220)] },
   ] },
+
+  // ---- Stress-test regressions (2026-12-04) -----------------------------------
+  { id: 'u101', who: 'thanksgiving plate, lists everything', meals: [
+    { text: 'thanksgiving dinner: turkey, mashed potatoes, gravy, stuffing, cranberry sauce, green bean casserole, sweet potato casserole, a dinner roll with butter, mac and cheese, and a slice of pumpkin pie',
+      minItems: 8,
+      items: [f('turkey', 100, 450), f('mashed potato', 100, 450), f('gravy', 10, 200), f('stuffing', 120, 550), f('cranberry', 40, 250), f('green bean', 60, 400), f('sweet potato', 120, 600), f('roll', 60, 400), f('mac|macaroni', 150, 650), f('pumpkin pie|pie', 180, 500)],
+      total: [1600, 4200] },
+  ] },
+  { id: 'u102', who: 'texts in emoji', meals: [
+    { text: '🍕🍕', items: [f('pizza', 450, 800)] },
+  ] },
+  { id: 'u103', who: 'typo with a minus sign', meals: [
+    { text: '-3 eggs', mustAsk: true, items: [f('egg', 150, 260)] },
+  ] },
 ];
 
 export function confidentLabel(item) {
@@ -395,7 +410,11 @@ export function gradeMeal(meal, response) {
   const issues = [];
 
   if (asked && items.length === 0) {
-    return { outcome: meal.clarify ? 'clarified_ok' : 'asked', issues: meal.clarify ? [] : [{ code: 'ASKED', detail: 'asked a question instead of logging' }], items };
+    const okToAsk = meal.clarify || meal.mustAsk;
+    return { outcome: okToAsk ? 'clarified_ok' : 'asked', issues: okToAsk ? [] : [{ code: 'ASKED', detail: 'asked a question instead of logging' }], items };
+  }
+  if (meal.mustAsk) {
+    return { outcome: 'wrong', issues: [{ code: 'SHOULD_ASK', detail: 'logged without asking about an impossible amount' }], items };
   }
   if (!items.length) {
     return { outcome: 'error', issues: [{ code: 'EMPTY', detail: 'no items logged' }], items };
@@ -440,7 +459,11 @@ export function gradeMeal(meal, response) {
     }
   }
 
-  const critical = issues.some((issue) => ['MISSING', 'PORTION_CONFIDENT', 'EXTRA_CONFIDENT'].includes(issue.code));
+  if (meal.minItems && items.length < meal.minItems) {
+    issues.push({ code: 'COLLAPSED', detail: `${items.length} item(s) logged, expected at least ${meal.minItems}` });
+  }
+
+  const critical = issues.some((issue) => ['MISSING', 'PORTION_CONFIDENT', 'EXTRA_CONFIDENT', 'COLLAPSED'].includes(issue.code));
   const soft = issues.length > 0;
   const allConfident = items.every(confidentLabel);
   return {

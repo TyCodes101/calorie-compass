@@ -7,9 +7,19 @@ const item = (food_name: string, calories: number, confidence_label = 'Matched',
 });
 
 describe('simulated users grader', () => {
-  it('covers 100 distinct people', () => {
-    expect(simulatedUsers).toHaveLength(100);
-    expect(new Set(simulatedUsers.map((user: { id: string }) => user.id)).size).toBe(100);
+  it('covers 103 distinct people', () => {
+    expect(simulatedUsers).toHaveLength(103);
+    expect(new Set(simulatedUsers.map((user: { id: string }) => user.id)).size).toBe(103);
+  });
+
+  it('fails a meal that should have prompted, and a multi-food meal collapsed into one item', () => {
+    const minus = { text: '-3 eggs', mustAsk: true, items: [['egg', 150, 260]] };
+    expect(gradeMeal(minus, { meal: { items: [item('Eggs', 210)] } }).outcome).toBe('wrong');
+    expect(gradeMeal(minus, { should_ask_clarification: true, meal: { items: [] } }).outcome).toBe('clarified_ok');
+    const plate = { text: 'turkey, stuffing and pie', minItems: 3, items: [['turkey|stuffing|pie', 300, 1500]] };
+    const collapsed = gradeMeal(plate, { meal: { items: [item('Turkey stuffing pie', 900)] } });
+    expect(collapsed.outcome).toBe('wrong');
+    expect(collapsed.issues.map((issue: { code: string }) => issue.code)).toContain('COLLAPSED');
   });
 
   it('passes the right food at a sane portion', () => {

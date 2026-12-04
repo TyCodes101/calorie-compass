@@ -158,6 +158,43 @@ describe('meal assistant decomposition-first flow', () => {
     })).toBe('1 serving Quest nacho chips');
   });
 
+  it('looks items up concurrently and keeps them in the order the user said them', async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const delays: Record<string, number> = { 'Grilled chicken breast': 30, 'Cooked white rice': 5, 'Steamed broccoli': 15 };
+    const resolver = vi.fn(async ({ item, mealType }: {
+      item: MealAssistantItem;
+      mealType: MealAssistantState['mealType'];
+    }) => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      const name = item.name === 'Chicken breast' ? 'Grilled chicken breast' : item.name === 'Rice' ? 'Cooked white rice' : 'Steamed broccoli';
+      await new Promise((resolve) => setTimeout(resolve, delays[name]));
+      inFlight -= 1;
+      return meal([qaItem(name, { quantity: 1, unit: 'cup' })], mealType);
+    });
+
+    const response = await runMealAssistant(
+      { message: 'chicken breast, rice and broccoli', state: buildState() },
+      {
+        classify: async () => decisionWithItems([
+          { name: 'Chicken breast', brand: null, quantity: 1, unit: 'cup', modifiers: [], action: 'add' },
+          { name: 'Rice', brand: null, quantity: 1, unit: 'cup', modifiers: [], action: 'add' },
+          { name: 'Broccoli', brand: null, quantity: 1, unit: 'cup', modifiers: [], action: 'add' },
+        ]),
+        resolveItemNutrition: resolver,
+      },
+    );
+
+    expect(resolver).toHaveBeenCalledTimes(3);
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(response.meal.items.map((item) => item.food_name)).toEqual([
+      'Grilled chicken breast',
+      'Cooked white rice',
+      'Steamed broccoli',
+    ]);
+  });
+
   it('does not pass internal guardrails to nutrition providers', async () => {
     const resolver = vi.fn(async ({ mealType }: {
       item: MealAssistantItem;
