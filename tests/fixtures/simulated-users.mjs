@@ -66,7 +66,7 @@ export const simulatedUsers = [
     { text: '3 pancakes with syrup and 2 strips of bacon', items: [f('pancake', 250, 600), f('syrup', 50, 220), f('bacon', 70, 120)] },
   ] },
   { id: 'u015', who: 'keto dieter', meals: [
-    { text: '3 eggs fried in butter and avocado', items: [f('egg', 210, 330), f('butter', 30, 110), f('avocado', 110, 330)] },
+    { text: '3 eggs fried in butter and avocado', items: [f('egg', 210, 330), f('butter|fried egg', 30, 110), f('avocado', 110, 330)] },
     { text: 'string cheese', items: [f('string cheese|mozzarella', 70, 90)] },
   ] },
   { id: 'u016', who: 'student, cereal', meals: [
@@ -95,7 +95,7 @@ export const simulatedUsers = [
     { text: 'baked salmon fillet with a sweet potato', items: [f('salmon', 230, 470), f('sweet potato', 90, 200)] },
   ] },
   { id: 'u023', who: 'italian family dinner', meals: [
-    { text: 'spaghetti with meat sauce', items: [f('spaghetti|pasta', 250, 700)] },
+    { text: 'spaghetti with meat sauce', items: [f('spaghetti|pasta', 150, 700), f('sauce|spaghetti|pasta', 0, 350)], total: [300, 800] },
     { text: 'glass of red wine', items: [f('wine', 110, 140)] },
   ] },
   { id: 'u024', who: 'steak night', meals: [

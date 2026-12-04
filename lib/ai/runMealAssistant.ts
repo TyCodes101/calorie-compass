@@ -10088,10 +10088,33 @@ function buildModelEstimateItem(item: MealAssistantItem, reason: string): Parsed
 
 // Two calorie figures for the same portion "agree" when they are within 60 kcal or a 1.67x ratio.
 // Database records and a careful estimate land well inside that; a wrong food or a wrong serving basis does not.
-function caloriesAgree(a: number, b: number) {
-  // Within 30 kcal, or within 25% of the larger value. The live 100-user run showed a looser
-  // window kept records that were plainly the wrong portion (4 oz salmon at 311, a slice of toast at 42).
-  return Math.abs(a - b) <= Math.max(30, 0.25 * Math.max(a, b));
+function caloriesAgree(a: number, b: number, strict = false) {
+  // Official restaurant and branded records: within 30 kcal or 25% of the larger value.
+  // Generic reference records (USDA "NFS" rows, per-100 g servings) drift more, so they must land
+  // within 20 kcal or 15%. The live runs kept toast at 42, 3 eggs at 264, tomato soup at 47 and a
+  // peanut butter sandwich at 458 under the looser window.
+  const [floor, ratio] = strict ? [20, 0.15] : [30, 0.25];
+  return Math.abs(a - b) <= Math.max(floor, ratio * Math.max(a, b));
+}
+
+function isGenericReferenceRecord(item: ParsedFoodItem) {
+  if (item.source_type === 'OFFICIAL_RESTAURANT' || item.confidence_label === 'Verified') return false;
+  return !['exact_barcode', 'exact_branded', 'exact_restaurant'].includes(item.match_type ?? '');
+}
+
+// USDA rows put the main food first ("Ravioli, meat-filled, with ... meat sauce"). When that head
+// food is not something the user said, the record is a different dish, unless the head is only a
+// category word ("Fish, salmon", "Soup, tomato").
+const usdaCategoryHeads = new Set(['fish', 'soup', 'soups', 'beverages', 'beverage', 'cereals', 'cereal', 'candies', 'cheese', 'snacks', 'spices', 'sauce', 'beef', 'pork', 'chicken', 'turkey', 'lamb', 'egg', 'eggs', 'bread', 'crackers', 'cookies', 'pasta', 'rice', 'nuts', 'seeds', 'fruit', 'vegetables', 'milk', 'yogurt', 'sandwich', 'pizza', 'potatoes', 'potato', 'babyfood', 'alcoholic', 'coffee', 'tea', 'juice', 'oil', 'salad', 'dressing', 'fast', 'restaurant']);
+
+function recordHeadIsDifferentFood(query: string, recordName: string) {
+  if (!recordName.includes(',')) return false;
+  const head = recordName.split(',')[0]!.toLowerCase().replace(/[^a-z ]+/g, ' ').trim();
+  const headWords = head.split(/\s+/).filter(Boolean);
+  if (!headWords.length || headWords.some((word) => usdaCategoryHeads.has(word))) return false;
+  const queryText = query.toLowerCase();
+  const stem = (word: string) => word.replace(/(?:es|s)$/, '');
+  return !headWords.some((word) => queryText.includes(stem(word)));
 }
 
 // Preparation words that change the food when the user never said them.
@@ -10152,14 +10175,15 @@ function reconcileWithModelEstimate(item: MealAssistantItem, resolvedItems: Pars
   const cleanItem = removeInternalGuardrailModifiers(item);
   const query = [cleanItem.brand ?? '', cleanItem.name].filter(Boolean).join(' ');
   const identityProblems = foodIdentityViolations(query, resolved.food_name);
-  if (identityProblems.length || recordAddsUnrequestedPrep(query, resolved.food_name)) {
+  if (identityProblems.length || recordAddsUnrequestedPrep(query, resolved.food_name) || recordHeadIsDifferentFood(query, resolved.food_name)) {
     return [buildModelEstimateItem(item, `The closest database record (${resolved.food_name}) was a different food, so this is an estimate.`) ?? resolved];
   }
 
-  if (caloriesAgree(resolved.calories, estimate.calories)) return resolvedItems;
+  const strict = isGenericReferenceRecord(resolved);
+  if (caloriesAgree(resolved.calories, estimate.calories, strict)) return resolvedItems;
 
   const rescaled = estimate.grams ? rescaleToEstimatedWeight(resolved, estimate.grams) : null;
-  if (rescaled && caloriesAgree(rescaled.calories, estimate.calories)) return [rescaled];
+  if (rescaled && caloriesAgree(rescaled.calories, estimate.calories, strict)) return [rescaled];
 
   return [buildModelEstimateItem(
     item,

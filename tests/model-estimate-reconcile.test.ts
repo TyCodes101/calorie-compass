@@ -221,3 +221,33 @@ describe('second live run findings', () => {
     expect(Math.round(items[0]!.calories)).toBe(1150);
   });
 });
+
+describe('third live run findings', () => {
+  it('holds generic reference records to a tighter window (3 eggs at 264)', async () => {
+    const items = await logWith('3 eggs', [
+      item('eggs', 3, 'large', { grams: 150, calories: 216, protein: 19, carbs: 1, fat: 15 }),
+    ], {
+      eggs: createQaItem({ food_name: 'eggs, whole, cooked, NS as to cooking method', quantity: 3, unit: 'egg', calories: 264, protein: 19, carbs: 2, fat: 20 }),
+    });
+    expect(Math.round(items[0]!.calories)).toBe(216);
+  });
+
+  it('rejects a record whose head food is a different dish (meat sauce → ravioli)', async () => {
+    const items = await logWith('spaghetti with meat sauce', [
+      item('meat sauce', 0.5, 'cup', { grams: 125, calories: 180, protein: 10, carbs: 10, fat: 10 }),
+    ], {
+      'meat sauce': createQaItem({ food_name: 'Ravioli, meat-filled, with tomato sauce or meat sauce', quantity: 0.5, unit: 'cup', calories: 185, protein: 8, carbs: 20, fat: 8 }),
+    });
+    expect(items[0]!.food_name).not.toMatch(/ravioli/i);
+  });
+
+  it('keeps a USDA row whose head is only a category word', async () => {
+    const items = await logWith('4 oz salmon', [
+      item('salmon', 4, 'oz', { grams: 113, calories: 233, protein: 25, carbs: 0, fat: 14 }),
+    ], {
+      salmon: createQaItem({ food_name: 'Fish, salmon, Atlantic, cooked', quantity: 4, unit: 'oz', calories: 233, protein: 25, carbs: 0, fat: 14 }),
+    });
+    expect(items[0]!.food_name).toMatch(/salmon/i);
+    expect(items[0]!.source_type).not.toBe('AI_ESTIMATE');
+  });
+});
