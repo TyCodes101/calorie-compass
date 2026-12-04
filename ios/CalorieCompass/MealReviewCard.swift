@@ -363,7 +363,7 @@ struct FoodTrustBadge: View {
     let presentation: FoodTrustPresentation
 
     private var tint: Color {
-        presentation.tone == .review ? MacroMeshTheme.orange : MacroMeshTheme.primary
+        presentation.tone == .review ? MacroMeshTokens.estimated : MacroMeshTokens.verified
     }
 
     var body: some View {

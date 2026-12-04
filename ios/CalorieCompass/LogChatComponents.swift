@@ -1,5 +1,48 @@
 import SwiftUI
 
+extension View {
+    func logToolSheetChrome(_ title: String) -> some View {
+        navigationTitle(title)
+            .toolbarTitleDisplayMode(.inline)
+            .tint(MacroMeshTokens.accent)
+            .background { MacroMeshTokens.groupedBackground.ignoresSafeArea() }
+    }
+}
+
+struct LogToolTextFieldStyle: TextFieldStyle {
+    func _body(configuration: TextField<Self._Label>) -> some View {
+        configuration
+            .font(.body)
+            .padding(.horizontal, MacroMeshTokens.Space.sm)
+            .frame(minHeight: 44)
+            .background(MacroMeshTokens.surface, in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium))
+    }
+}
+
+struct LogToolButtonStyle: ButtonStyle {
+    let prominent: Bool
+    @Environment(\.isEnabled) private var isEnabled
+
+    static let primary = Self(prominent: true)
+    static let secondary = Self(prominent: false)
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(prominent ? MacroMeshTokens.onAccent : MacroMeshTokens.accent)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, MacroMeshTokens.Space.xs)
+            .padding(.vertical, MacroMeshTokens.Space.xs)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(
+                (prominent ? MacroMeshTokens.accent : MacroMeshTokens.surface)
+                    .opacity(configuration.isPressed ? 0.7 : 1),
+                in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium)
+            )
+            .opacity(isEnabled ? 1 : 0.5)
+    }
+}
+
 struct LearnedMealSuggestionCard: View {
     let suggestion: LearnedMealSuggestion
     let onAdd: () -> Void
@@ -36,7 +79,8 @@ struct LearnedMealSuggestionCard: View {
                     Image(systemName: "xmark")
                         .font(.caption.weight(.bold))
                         .foregroundColor(MacroMeshTheme.muted)
-                        .frame(width: 32, height: 32)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel("Dismiss suggestion")
             }
@@ -44,17 +88,15 @@ struct LearnedMealSuggestionCard: View {
     }
 }
 
-struct PromptChip: View {
-    let text: String
+struct LogActionGlyph: View {
+    let icon: String
 
     var body: some View {
-        Text(text)
-            .font(.caption.weight(.medium))
-            .foregroundColor(MacroMeshTheme.primaryDark)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(MacroMeshTheme.cardSubtle)
-            .clipShape(Capsule())
+        Image(systemName: icon)
+            .font(.system(size: 18, weight: .semibold))
+            .foregroundStyle(MacroMeshTokens.accent)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
     }
 }
 
@@ -65,27 +107,10 @@ struct LogActionButton: View {
 
     var body: some View {
         Button(action: action) {
-            Label(title, systemImage: icon)
-                .font(.caption.weight(.semibold))
-                .foregroundColor(MacroMeshTheme.primaryDark)
-                .frame(maxWidth: .infinity, minHeight: 38)
-                .background(MacroMeshTheme.cardSubtle)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            LogActionGlyph(icon: icon)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
-    }
-}
-
-struct LogActionSectionHeader: View {
-    let title: String
-
-    var body: some View {
-        Text(title)
-            .font(.caption.weight(.semibold))
-            .foregroundColor(MacroMeshTheme.muted)
-            .textCase(.uppercase)
-            .tracking(0.8)
     }
 }
 
@@ -125,26 +150,28 @@ struct QuickRepeatMealButton: View {
     let meal: ReusableMealSummary
     let label: String
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .body) private var cardWidth: CGFloat = 144
 
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(label)
                     .font(.caption2.weight(.bold))
-                    .foregroundColor(MacroMeshTheme.primary)
+                    .foregroundStyle(MacroMeshTokens.accent)
                     .textCase(.uppercase)
                 Text(meal.title)
                     .font(.caption.weight(.semibold))
                     .foregroundColor(MacroMeshTheme.text)
-                    .lineLimit(2)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                 Text("\(meal.totalCalories.displayWhole) cal")
                     .font(.caption2)
                     .foregroundColor(MacroMeshTheme.muted)
             }
-            .frame(width: 144, alignment: .leading)
+            .frame(width: min(cardWidth, 320), alignment: .leading)
             .padding(10)
-            .background(MacroMeshTheme.cardSubtle)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(MacroMeshTokens.surface)
+            .clipShape(RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Review \(meal.title)")
@@ -158,31 +185,21 @@ struct ChatBubble: View {
     var isUser: Bool { role == "user" }
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 10) {
-            if isUser { Spacer(minLength: 44) }
-            VStack(alignment: isUser ? .trailing : .leading, spacing: 6) {
-                Text(isUser ? "You" : "MacroMesh")
-                    .font(.caption2.weight(.bold))
-                    .foregroundColor(MacroMeshTheme.muted)
-                Text(text)
-                    .font(.callout)
-                    .foregroundColor(isUser ? .white : MacroMeshTheme.text)
-                    .multilineTextAlignment(isUser ? .trailing : .leading)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 9)
-                    .background(isUser ? MacroMeshTheme.primary : MacroMeshTheme.card)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .stroke(isUser ? Color.clear : MacroMeshTheme.border, lineWidth: 1)
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .shadow(color: MacroMeshTheme.shadow.opacity(isUser ? 0.12 : 0.08), radius: 8, x: 0, y: 5)
-                    .frame(maxWidth: 300, alignment: isUser ? .trailing : .leading)
-                    .accessibilityLabel((isUser ? "You: " : "MacroMesh: ") + text)
-            }
-            if !isUser { Spacer(minLength: 44) }
+        HStack(spacing: 0) {
+            if isUser { Spacer(minLength: 24) }
+            Text(text)
+                .font(MacroMeshTokens.TypeStyle.callout)
+                .foregroundStyle(MacroMeshTokens.textPrimary)
+                .multilineTextAlignment(.leading)
+                .padding(.horizontal, MacroMeshTokens.Space.sm)
+                .padding(.vertical, MacroMeshTokens.Space.xs)
+                .background(
+                    isUser ? MacroMeshTokens.accent.opacity(0.12) : MacroMeshTokens.surface,
+                    in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium)
+                )
+                .accessibilityLabel((isUser ? "You: " : "MacroMesh: ") + text)
+            if !isUser { Spacer(minLength: 24) }
         }
-        .animation(.easeInOut(duration: 0.18), value: text)
     }
 }
 

@@ -29,7 +29,7 @@ struct FoodSearchSheet: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
                     TextField("Search foods", text: $query)
-                        .textFieldStyle(MacroMeshTextFieldStyle())
+                        .textFieldStyle(LogToolTextFieldStyle())
                         .submitLabel(.search)
                         .onSubmit(search)
                         .onChange(of: query) { _, newValue in
@@ -39,13 +39,13 @@ struct FoodSearchSheet: View {
                         .accessibilityLabel("Search foods")
                     Button(action: search) {
                         if isLoading {
-                            ProgressView().tint(.white)
+                            ProgressView().tint(MacroMeshTokens.onAccent)
                         } else {
                             Image(systemName: "magnifyingglass")
                                 .font(.headline.weight(.semibold))
                         }
                     }
-                    .buttonStyle(PrimaryCTAButtonStyle())
+                    .buttonStyle(LogToolButtonStyle.primary)
                     .frame(width: 54)
                     .disabled(!canSearch)
                     .accessibilityLabel("Search")
@@ -53,7 +53,7 @@ struct FoodSearchSheet: View {
                 if let message {
                     Text(message)
                         .font(.caption)
-                        .foregroundColor(MacroMeshTheme.muted)
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
                 }
                 if let clarificationQuestion {
                     Label(clarificationQuestion, systemImage: "questionmark.circle")
@@ -61,18 +61,17 @@ struct FoodSearchSheet: View {
                         .foregroundColor(MacroMeshTheme.primaryDark)
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(MacroMeshTheme.cardSubtle)
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(MacroMeshTokens.surface, in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium))
                 }
                 if let errorMessage {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(errorMessage)
                             .font(.caption)
-                            .foregroundColor(.red)
+                            .foregroundStyle(MacroMeshTokens.warning)
                         Button("Retry") {
                             retrySearch()
                         }
-                        .buttonStyle(SecondaryCTAButtonStyle())
+                        .buttonStyle(LogToolButtonStyle.secondary)
                     }
                 }
                 ScrollView {
@@ -80,7 +79,7 @@ struct FoodSearchSheet: View {
                         if isLoading {
                             ProgressView("Searching foods")
                                 .frame(maxWidth: .infinity, minHeight: 120)
-                                .foregroundColor(MacroMeshTheme.muted)
+                                .foregroundStyle(MacroMeshTokens.textSecondary)
                         } else if results.isEmpty && submittedQuery.isEmpty {
                             FoodSearchEmptyState(
                                 title: "Search verified foods",
@@ -92,19 +91,19 @@ struct FoodSearchSheet: View {
                                 message: "Search again or add the food yourself."
                             )
                             Button("Create custom food") { onCreateCustomFood(submittedQuery) }
-                                .buttonStyle(PrimaryCTAButtonStyle())
+                                .buttonStyle(LogToolButtonStyle.primary)
                             Button("Scan nutrition label", action: onScanLabel)
-                                .buttonStyle(SecondaryCTAButtonStyle())
+                                .buttonStyle(LogToolButtonStyle.secondary)
                             if BarcodeCameraPermissionState.current != .unavailable {
                                 Button("Scan barcode", action: onScanBarcode)
-                                    .buttonStyle(SecondaryCTAButtonStyle())
+                                    .buttonStyle(LogToolButtonStyle.secondary)
                             }
                             if aiConsent.canSend {
                                 Button("Describe it to the assistant") { onDescribeWithAI(submittedQuery) }
-                                    .buttonStyle(SecondaryCTAButtonStyle())
+                                    .buttonStyle(LogToolButtonStyle.secondary)
                             }
                             Button("Quick add", action: onQuickAdd)
-                                .buttonStyle(SecondaryCTAButtonStyle())
+                                .buttonStyle(LogToolButtonStyle.secondary)
                         }
                         ForEach(results) { result in
                             FoodSearchResultRow(result: result) {
@@ -119,11 +118,11 @@ struct FoodSearchSheet: View {
                     Button("Quick Add Calories/Macros") {
                         onQuickAdd()
                     }
-                    .buttonStyle(SecondaryCTAButtonStyle())
+                    .buttonStyle(LogToolButtonStyle.secondary)
                 }
             }
             .padding(18)
-            .navigationTitle("Food Search")
+            .logToolSheetChrome("Food Search")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
             }
@@ -224,66 +223,64 @@ struct FoodSearchEmptyState: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
-                .foregroundColor(MacroMeshTheme.text)
+                .foregroundStyle(MacroMeshTokens.textPrimary)
             Text(message)
                 .font(.caption)
-                .foregroundColor(MacroMeshTheme.muted)
+                .foregroundStyle(MacroMeshTokens.textSecondary)
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
-        .background(MacroMeshTheme.cardSubtle)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(MacroMeshTokens.surface, in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusLarge))
     }
 }
 
 struct FoodSearchResultRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let result: FoodSearchResult
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(alignment: .top, spacing: 12) {
-                FoodAvatar(name: result.name)
+                if !dynamicTypeSize.isAccessibilitySize { FoodAvatar(name: result.name) }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(result.name)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundColor(MacroMeshTheme.text)
-                        .lineLimit(2)
+                        .foregroundStyle(MacroMeshTokens.textPrimary)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                     if let subtitle {
                         Text(subtitle)
                             .font(.caption)
-                            .foregroundColor(MacroMeshTheme.muted)
-                            .lineLimit(1)
+                            .foregroundStyle(MacroMeshTokens.textSecondary)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                     }
                     Text("\(result.servingQuantity.cleanServingQuantity) \(result.servingUnit) | \(result.calories.displayWhole) cal")
                         .font(.caption)
-                        .foregroundColor(MacroMeshTheme.muted)
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
                     HStack(spacing: 6) {
                         FoodTrustBadge(presentation: trustPresentation)
                     }
                     Text(trustPresentation.explanation)
                         .font(.caption2)
-                        .foregroundColor(MacroMeshTheme.muted)
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("\(result.protein.displayWhole)g protein | \(result.carbs.displayWhole)g carbs | \(result.fat.displayWhole)g fat")
                         .font(.caption2)
-                        .foregroundColor(MacroMeshTheme.muted)
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
                     if let reason = result.reason, !reason.isEmpty {
                         Text(reason)
                             .font(.caption2)
-                            .foregroundColor(MacroMeshTheme.muted)
+                            .foregroundStyle(MacroMeshTokens.textSecondary)
                             .lineLimit(2)
                     }
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .foregroundColor(MacroMeshTheme.muted)
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(result.estimated ? MacroMeshTheme.cardSubtle : MacroMeshTheme.card)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(MacroMeshTheme.border, lineWidth: 1))
+            .background(MacroMeshTokens.surface, in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusLarge))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityText)

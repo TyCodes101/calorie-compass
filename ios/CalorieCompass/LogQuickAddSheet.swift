@@ -27,16 +27,17 @@ struct QuickAddSheet: View {
                     Section("Barcode") {
                         Text(barcode)
                             .font(.caption)
-                            .foregroundColor(MacroMeshTheme.muted)
+                            .foregroundStyle(MacroMeshTokens.textSecondary)
                     }
                 }
                 if let error {
                     Text(error)
                         .font(.caption)
-                        .foregroundColor(.red)
+                        .foregroundStyle(MacroMeshTokens.warning)
                 }
             }
-            .navigationTitle("Quick Add")
+            .scrollContentBackground(.hidden)
+            .logToolSheetChrome("Quick Add")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -108,10 +109,11 @@ struct CustomFoodEditorSheet: View {
                 if let error {
                     Text(error)
                         .font(.caption)
-                        .foregroundColor(.red)
+                        .foregroundStyle(MacroMeshTokens.warning)
                 }
             }
-            .navigationTitle("Custom Food")
+            .scrollContentBackground(.hidden)
+            .logToolSheetChrome("Custom Food")
             .onAppear {
                 if barcode.isEmpty {
                     barcode = initialBarcode ?? ""

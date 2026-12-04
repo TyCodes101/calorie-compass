@@ -8,6 +8,7 @@ struct NutritionLabelSheet: View {
     let onReview: (MealRequestItem) -> Void
     let onQuickAdd: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var selectedItem: PhotosPickerItem?
     @State private var previewImage: UIImage?
     @State private var ocrResult: NutritionLabelOCRResult?
@@ -26,20 +27,26 @@ struct NutritionLabelSheet: View {
     @State private var message = "Choose a nutrition label photo. MacroMesh extracts text only; you verify and enter the nutrition values."
     @State private var isProcessing = false
 
+    private var fieldLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: MacroMeshTokens.Space.xs))
+            : AnyLayout(HStackLayout(spacing: MacroMeshTokens.Space.xs))
+    }
+
     var body: some View {
         NavigationView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Nutrition label scan")
                         .font(.title3.weight(.bold))
-                        .foregroundColor(MacroMeshTheme.text)
+                        .foregroundStyle(MacroMeshTokens.textPrimary)
                     Text(message)
                         .font(.subheadline)
-                        .foregroundColor(MacroMeshTheme.muted)
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
                     PhotosPicker(selection: $selectedItem, matching: .images, photoLibrary: .shared()) {
                         Label("Choose Label Photo", systemImage: "doc.text.viewfinder")
                     }
-                    .buttonStyle(PrimaryCTAButtonStyle())
+                    .buttonStyle(LogToolButtonStyle.primary)
                     .accessibilityLabel("Choose nutrition label photo")
                     if isProcessing {
                         AssistantTypingCard()
@@ -54,29 +61,29 @@ struct NutritionLabelSheet: View {
                             .accessibilityLabel("Selected nutrition label photo preview")
                     }
                     if let ocrResult, ocrResult.hasUsableText {
-                        AppCard(padding: 14) {
+                        MMCard(padding: 14) {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("Extracted text")
                                     .font(.subheadline.weight(.bold))
-                                    .foregroundColor(MacroMeshTheme.text)
+                                    .foregroundStyle(MacroMeshTokens.textPrimary)
                                 Text(ocrResult.rawText)
                                     .font(.caption)
-                                    .foregroundColor(MacroMeshTheme.muted)
+                                    .foregroundStyle(MacroMeshTokens.textSecondary)
                                     .textSelection(.enabled)
                             }
                         }
                     }
                     manualEntryFields
                     Toggle("Save for next time", isOn: $saveForNextTime)
-                    HStack(spacing: 10) {
+                    fieldLayout {
                         Button("Manual Quick Add") {
                             onQuickAdd()
                         }
-                        .buttonStyle(SecondaryCTAButtonStyle())
+                        .buttonStyle(LogToolButtonStyle.secondary)
                         Button(isSaving ? "Saving…" : "Review") {
                             reviewManualValues()
                         }
-                        .buttonStyle(PrimaryCTAButtonStyle())
+                        .buttonStyle(LogToolButtonStyle.primary)
                         .disabled(isSaving)
                     }
                     Spacer(minLength: 20)
@@ -86,7 +93,7 @@ struct NutritionLabelSheet: View {
             .onChange(of: selectedItem) { _, item in
                 loadLabelPhoto(item)
             }
-            .navigationTitle("Scan Label")
+            .logToolSheetChrome("Scan Label")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
             }
@@ -97,41 +104,41 @@ struct NutritionLabelSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Enter verified values")
                 .font(.caption.weight(.semibold))
-                .foregroundColor(MacroMeshTheme.muted)
+                .foregroundStyle(MacroMeshTokens.textSecondary)
             TextField("Food name", text: $foodName)
-                .textFieldStyle(MacroMeshTextFieldStyle())
+                .textFieldStyle(LogToolTextFieldStyle())
                 .accessibilityLabel("Food name from nutrition label")
-            HStack {
+            fieldLayout {
                 TextField("Serving amount", text: $servingQuantity)
                     .keyboardType(.decimalPad)
-                    .textFieldStyle(MacroMeshTextFieldStyle())
+                    .textFieldStyle(LogToolTextFieldStyle())
                 TextField("Serving unit", text: $servingUnit)
-                    .textFieldStyle(MacroMeshTextFieldStyle())
+                    .textFieldStyle(LogToolTextFieldStyle())
             }
             TextField("Calories", text: $calories)
                 .keyboardType(.decimalPad)
-                .textFieldStyle(MacroMeshTextFieldStyle())
+                .textFieldStyle(LogToolTextFieldStyle())
                 .accessibilityLabel("Calories from nutrition label")
-            HStack(spacing: 8) {
+            fieldLayout {
                 TextField("Protein", text: $protein)
                     .keyboardType(.decimalPad)
-                    .textFieldStyle(MacroMeshTextFieldStyle())
+                    .textFieldStyle(LogToolTextFieldStyle())
                     .accessibilityLabel("Protein from nutrition label")
                 TextField("Carbs", text: $carbs)
                     .keyboardType(.decimalPad)
-                    .textFieldStyle(MacroMeshTextFieldStyle())
+                    .textFieldStyle(LogToolTextFieldStyle())
                     .accessibilityLabel("Carbs from nutrition label")
                 TextField("Fat", text: $fat)
                     .keyboardType(.decimalPad)
-                    .textFieldStyle(MacroMeshTextFieldStyle())
+                    .textFieldStyle(LogToolTextFieldStyle())
                     .accessibilityLabel("Fat from nutrition label")
             }
-            HStack {
+            fieldLayout {
                 TextField("Fiber (g)", text: $fiber).keyboardType(.decimalPad)
                 TextField("Sugar (g)", text: $sugar).keyboardType(.decimalPad)
                 TextField("Sodium (mg)", text: $sodium).keyboardType(.decimalPad)
             }
-            .textFieldStyle(MacroMeshTextFieldStyle())
+            .textFieldStyle(LogToolTextFieldStyle())
         }
     }
 

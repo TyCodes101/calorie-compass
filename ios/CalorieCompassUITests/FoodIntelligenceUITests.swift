@@ -92,8 +92,11 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["2 eggs and toast"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.tabBars.buttons["Log"].isSelected)
 
+        let tools = app.buttons["More food tools"]
+        XCTAssertTrue(tools.waitForExistence(timeout: 5))
+        tools.tap()
         let quickAdd = app.buttons["Quick Add"]
-        for _ in 0..<5 where !quickAdd.isHittable { app.swipeUp() }
+        XCTAssertTrue(quickAdd.isHittable)
         quickAdd.tap()
         let calories = app.textFields["Calories required"]
         XCTAssertTrue(calories.waitForExistence(timeout: 5))

@@ -11,11 +11,18 @@ struct BarcodeLookupSheet: View {
     let onDescribeWithAI: (String) -> Void
     @AppStorage(AIMealLoggingConsent.storageKey) private var aiConsent = AIMealLoggingConsent.undecided
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var barcode = ""
     @State private var isLoading = false
     @State private var permissionState = BarcodeCameraPermissionState.current
     @State private var isScannerVisible = false
     @State private var message = "Scan a package barcode or enter UPC/EAN digits manually."
+
+    private var fieldLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: MacroMeshTokens.Space.xs))
+            : AnyLayout(HStackLayout(spacing: MacroMeshTokens.Space.xs))
+    }
 
     var body: some View {
         NavigationView {
@@ -24,43 +31,43 @@ struct BarcodeLookupSheet: View {
                     scannerPermissionCard
                     Text(message)
                         .font(.caption)
-                        .foregroundColor(MacroMeshTheme.muted)
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
                     TextField("Barcode digits", text: $barcode)
                         .keyboardType(.numberPad)
-                        .textFieldStyle(MacroMeshTextFieldStyle())
+                        .textFieldStyle(LogToolTextFieldStyle())
                         .accessibilityLabel("Barcode digits")
                     Button(action: lookup) {
-                        if isLoading { ProgressView().tint(.white) } else { Label("Look Up Barcode", systemImage: "barcode") }
+                        if isLoading { ProgressView().tint(MacroMeshTokens.onAccent) } else { Label("Look Up Barcode", systemImage: "barcode") }
                     }
-                    .buttonStyle(PrimaryCTAButtonStyle())
+                    .buttonStyle(LogToolButtonStyle.primary)
                     .disabled(isLoading || !fallbackModel.canLookup)
                     VStack(spacing: 10) {
-                        HStack(spacing: 10) {
+                        fieldLayout {
                             Button("Create Custom") {
                                 onCreateCustomFood(fallbackModel.normalizedBarcode)
                             }
-                            .buttonStyle(SecondaryCTAButtonStyle())
+                            .buttonStyle(LogToolButtonStyle.secondary)
                             Button("Quick Add") {
                                 onQuickAdd(fallbackModel.normalizedBarcode)
                             }
-                            .buttonStyle(SecondaryCTAButtonStyle())
+                            .buttonStyle(LogToolButtonStyle.secondary)
                         }
                         Button("Scan nutrition label") {
                             onScanLabel(fallbackModel.canLookup ? fallbackModel.normalizedBarcode : nil)
                         }
-                        .buttonStyle(SecondaryCTAButtonStyle())
+                        .buttonStyle(LogToolButtonStyle.secondary)
                         if aiConsent.canSend {
                             Button("Describe with AI") {
                                 onDescribeWithAI(fallbackModel.normalizedBarcode)
                             }
-                            .buttonStyle(SecondaryCTAButtonStyle())
+                            .buttonStyle(LogToolButtonStyle.secondary)
                             .accessibilityLabel("Describe barcode item with AI")
                         }
                     }
                 }
                 .padding(18)
             }
-            .navigationTitle(prefersCamera ? "Scan Barcode" : "Enter Barcode")
+            .logToolSheetChrome(prefersCamera ? "Scan Barcode" : "Enter Barcode")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
             }
@@ -79,7 +86,7 @@ struct BarcodeLookupSheet: View {
 
     @ViewBuilder
     private var scannerPermissionCard: some View {
-        AppCard(padding: 14) {
+        MMCard(padding: 14) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
                     Image(systemName: permissionState.allowsScanning ? "barcode.viewfinder" : "camera.fill")
@@ -91,10 +98,10 @@ struct BarcodeLookupSheet: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Camera barcode scanner")
                             .font(.subheadline.weight(.bold))
-                            .foregroundColor(MacroMeshTheme.text)
+                            .foregroundStyle(MacroMeshTokens.textPrimary)
                         Text(permissionState.permissionCopy)
                             .font(.caption)
-                            .foregroundColor(MacroMeshTheme.muted)
+                            .foregroundStyle(MacroMeshTokens.textSecondary)
                     }
                 }
                 if permissionState.allowsScanning && isScannerVisible {
@@ -110,7 +117,7 @@ struct BarcodeLookupSheet: View {
                 Button(permissionState.allowsScanning ? (isScannerVisible ? "Hide Camera" : "Open Camera") : "Enable Camera Scanner") {
                     handleCameraButton()
                 }
-                .buttonStyle(SecondaryCTAButtonStyle())
+                .buttonStyle(LogToolButtonStyle.secondary)
                 .disabled(permissionState == .denied || permissionState == .restricted || permissionState == .unavailable)
             }
         }

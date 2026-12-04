@@ -14,7 +14,8 @@ final class DesignTourUITests: XCTestCase {
         capture(app, "03-log-idle")
 
         let search = app.buttons["Food Search"]
-        reveal(search, in: app)
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        XCTAssertTrue(search.isHittable)
         search.tap()
         let query = app.textFields["Search foods"]
         XCTAssertTrue(query.waitForExistence(timeout: 10))
@@ -56,6 +57,33 @@ final class DesignTourUITests: XCTestCase {
         launch(app, scenario: "setup")
         XCTAssertTrue(app.buttons["Get started"].waitForExistence(timeout: 10))
         capture(app, "10-first-run")
+    }
+
+    @MainActor
+    func testLogSupportingTools() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        launch(app, scenario: "empty")
+        app.tabBars.buttons["Log"].tap()
+        XCTAssertTrue(app.navigationBars["Log"].waitForExistence(timeout: 10))
+
+        for (tool, title, dismissal, name) in [
+            ("Scan Barcode", "Scan Barcode", "Close", "13-log-barcode"),
+            ("Scan Label", "Scan Label", "Close", "14-log-nutrition-label"),
+            ("Enter Barcode", "Enter Barcode", "Close", "15-log-enter-barcode"),
+            ("Quick Add", "Quick Add", "Cancel", "16-log-quick-add"),
+            ("Custom Food", "Custom Food", "Cancel", "17-log-custom-food")
+        ] {
+            if ["Enter Barcode", "Quick Add", "Custom Food"].contains(tool) {
+                app.buttons["More food tools"].tap()
+            }
+            app.buttons[tool].tap()
+            let bar = app.navigationBars[title]
+            XCTAssertTrue(bar.waitForExistence(timeout: 10))
+            capture(app, name)
+            bar.buttons[dismissal].tap()
+            XCTAssertTrue(app.navigationBars["Log"].waitForExistence(timeout: 10))
+        }
     }
 
     @MainActor

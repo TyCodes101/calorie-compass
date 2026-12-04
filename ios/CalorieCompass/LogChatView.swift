@@ -288,6 +288,7 @@ struct LogChatView: View {
     @State private var initialReviewItems: [MealRequestItem] = []
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var messages: [MealAssistantTranscriptMessage] = []
     @State private var inputText = ""
     @State private var isLoading = false
@@ -338,25 +339,19 @@ struct LogChatView: View {
 
     var body: some View {
         NavigationView {
-            MacroMeshScreen {
+            ZStack {
+                MacroMeshTokens.groupedBackground.ignoresSafeArea()
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 14) {
                             OfflineStatusBanner()
-                            MacroMeshGradientHeader(
-                                eyebrow: "MacroMesh",
-                                title: "Log a meal",
-                                subtitle: "Describe the meal naturally. Review every item before anything is saved."
-                            )
-                            if dynamicTypeSize.isAccessibilitySize {
-                                NutritionDisclaimerView()
-                            }
                             if messages.isEmpty && !showReviewCard {
                                 if showSetupExamples && inputText.isEmpty && aiConsent != .denied {
                                     setupExamples
                                 }
-                                introCard
+                                logStart
                             }
+                            NutritionDisclaimerView()
                             ForEach(Array(messages.enumerated()), id: \.offset) { _, msg in
                                 ChatBubble(role: msg.role, text: msg.text)
                             }
@@ -411,15 +406,7 @@ struct LogChatView: View {
                     .onChange(of: messages.count) { _, _ in scrollToLatest(proxy) }
                     .onChange(of: isLoading) { _, _ in scrollToLatest(proxy) }
                     .onChange(of: showReviewCard) { _, _ in scrollToLatest(proxy) }
-                    .safeAreaInset(edge: .bottom) {
-                        if aiConsent == .denied {
-                            Button("Log without AI") { activeSheet = .foodSearch }
-                                .buttonStyle(PrimaryCTAButtonStyle())
-                                .padding()
-                        } else {
-                            composer
-                        }
-                    }
+                    .safeAreaInset(edge: .bottom, spacing: 0) { composer }
                 }
             }
             .navigationTitle("Log")
@@ -532,61 +519,20 @@ struct LogChatView: View {
         }
     }
 
-    private var introCard: some View {
-        AppCard(padding: 18) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Conversational logging")
-                    .font(.caption.weight(.bold))
-                    .foregroundColor(MacroMeshTheme.primary)
-                    .textCase(.uppercase)
-                    .tracking(1.1)
-                Text("What did you eat?")
-                    .font(.title.weight(.bold))
-                    .foregroundColor(MacroMeshTheme.text)
-                Text(sessionStore.state.isPreparingSession ? "Setting up your guest session. You can type now and send in a moment." : "Describe a meal naturally. MacroMesh estimates nutrition, then asks you to review before anything is saved.")
-                    .font(.subheadline)
-                    .foregroundColor(MacroMeshTheme.muted)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Try a natural phrase")
-                        .font(.caption.weight(.semibold))
-                        .foregroundColor(MacroMeshTheme.muted)
-                    PromptChip(text: "Chipotle bowl with double chicken")
-                    PromptChip(text: "Quest BBQ protein chips")
-                    PromptChip(text: "Protein shake and banana")
-                }
-                logActionGrid
-                quickRepeatSection
+    private var logStart: some View {
+        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.md) {
+            VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xs) {
+                Text("Log a meal")
+                    .font(MacroMeshTokens.TypeStyle.title)
+                    .foregroundStyle(MacroMeshTokens.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Text(sessionStore.state.isPreparingSession
+                     ? "Setting up your guest session. You can type now and send in a moment."
+                     : "Review each item before saving.")
+                    .font(MacroMeshTokens.TypeStyle.callout)
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
             }
-        }
-    }
-
-    private var logActionGrid: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            LogActionSectionHeader(title: "Food tools")
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                LogActionButton(title: LogToolCatalog.foodToolTitles[0], icon: "magnifyingglass") {
-                    activeSheet = .foodSearch
-                }
-                LogActionButton(title: LogToolCatalog.foodToolTitles[1], icon: "barcode") {
-                    activeSheet = .barcode(prefersCamera: false)
-                }
-                LogActionButton(title: LogToolCatalog.foodToolTitles[2], icon: "plus.circle.fill") {
-                    activeSheet = .quickAdd(barcode: nil)
-                }
-                LogActionButton(title: LogToolCatalog.foodToolTitles[3], icon: "fork.knife.circle.fill") {
-                    activeSheet = .customFood(barcode: nil)
-                }
-            }
-            LogActionSectionHeader(title: "Camera tools")
-                .padding(.top, 4)
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                LogActionButton(title: LogToolCatalog.cameraToolTitles[0], icon: "barcode.viewfinder") {
-                    activeSheet = .barcode(prefersCamera: true)
-                }
-                LogActionButton(title: LogToolCatalog.cameraToolTitles[1], icon: "doc.text.viewfinder") {
-                    activeSheet = .nutritionLabel()
-                }
-            }
+            quickRepeatSection
         }
     }
 
@@ -611,95 +557,136 @@ struct LogChatView: View {
     }
 
     private var composer: some View {
-        VStack(spacing: 10) {
-            if dynamicTypeSize.isAccessibilitySize {
-                Picker("Meal type", selection: Binding(get: { selectedMealType }, set: selectMealType)) {
-                    ForEach(["breakfast", "lunch", "dinner", "snack"], id: \.self) { mealType in
-                        Text(mealType.capitalized).tag(mealType)
-                    }
-                }
-                .pickerStyle(.menu)
-                .frame(minHeight: 44)
+        VStack(spacing: MacroMeshTokens.Space.xxs) {
+            composerTools
+            if aiConsent == .denied {
+                Button("Log without AI") { activeSheet = .foodSearch }
+                    .buttonStyle(PrimaryCTAButtonStyle())
             } else {
-                mealTypeSelector
-                NutritionDisclaimerView()
-            }
-            HStack(spacing: 10) {
-                TextField(sessionStore.state.isPreparingSession ? "Setting up guest session…" : "Describe your meal", text: $inputText)
-                    .textFieldStyle(MacroMeshTextFieldStyle())
-                    .disabled(isLoading || sessionStore.state.isActionBlocked)
-                    .focused($mealInputFocused)
-                    .submitLabel(.send)
-                    .onSubmit { sendMessage() }
-                    .accessibilityLabel("Meal description")
-                Button { sendMessage() } label: {
-                    if isLoading {
-                        ProgressView().tint(.white)
-                    } else {
-                        Image(systemName: "arrow.up")
-                            .font(.headline.weight(.bold))
+                HStack(spacing: MacroMeshTokens.Space.xs) {
+                    TextField(sessionStore.state.isPreparingSession ? "Setting up guest session…" : "Describe what you ate", text: $inputText)
+                        .textFieldStyle(.plain)
+                        .font(dynamicTypeSize.isAccessibilitySize ? .footnote : .body)
+                        .padding(.horizontal, MacroMeshTokens.Space.sm)
+                        .frame(minHeight: 44)
+                        .background(MacroMeshTokens.surface, in: RoundedRectangle(cornerRadius: 16))
+                        .disabled(isLoading || sessionStore.state.isActionBlocked)
+                        .focused($mealInputFocused)
+                        .submitLabel(.send)
+                        .onSubmit { sendMessage() }
+                        .accessibilityLabel("Meal description")
+
+                    Button { sendMessage() } label: {
+                        Group {
+                            if isLoading {
+                                ProgressView().tint(MacroMeshTokens.onAccent)
+                            } else {
+                                Image(systemName: "arrow.up")
+                                    .font(.headline.weight(.bold))
+                            }
+                        }
+                        .frame(width: 44, height: 44)
+                        .foregroundStyle(MacroMeshTokens.onAccent)
+                        .background(MacroMeshTokens.accent, in: Circle())
+                        .opacity(composerSendDisabled ? 0.4 : 1)
                     }
+                    .buttonStyle(.plain)
+                    .disabled(composerSendDisabled)
+                    .accessibilityLabel("Send meal description")
                 }
-                .frame(width: 46, height: 46)
-                .background((isLoading || sessionStore.state.isActionBlocked || inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) ? MacroMeshTheme.primary.opacity(0.35) : MacroMeshTheme.primary)
-                .foregroundColor(.white)
-                .clipShape(Circle())
-                .disabled(isLoading || sessionStore.state.isActionBlocked || inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .accessibilityLabel("Send meal description")
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
-        .padding(.bottom, 12)
-        .background(.regularMaterial)
-        .background(
+        .padding(.horizontal, MacroMeshTokens.Space.sm)
+        .padding(.bottom, MacroMeshTokens.Space.xs)
+        .background { composerSurface }
+        .padding(.horizontal, MacroMeshTokens.Space.xs)
+        .padding(.vertical, MacroMeshTokens.Space.xxs)
+        .background {
+            if dynamicTypeSize.isAccessibilitySize || reduceTransparency { MacroMeshTokens.groupedBackground }
+        }
+        .background {
             GeometryReader { proxy in
-                Color.clear
-                    .preference(key: ComposerHeightPreferenceKey.self, value: proxy.size.height)
+                Color.clear.preference(key: ComposerHeightPreferenceKey.self, value: proxy.size.height)
             }
-        )
-        .onPreferenceChange(ComposerHeightPreferenceKey.self) { height in
-            composerHeight = height
         }
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(MacroMeshTheme.border)
-                .frame(height: 1)
+        .onPreferenceChange(ComposerHeightPreferenceKey.self) { composerHeight = $0 }
+    }
+
+    private var composerSendDisabled: Bool {
+        isLoading || sessionStore.state.isActionBlocked || inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    @ViewBuilder
+    private var composerSurface: some View {
+        let shape = RoundedRectangle(cornerRadius: MacroMeshTokens.radiusLarge)
+        if dynamicTypeSize.isAccessibilitySize || reduceTransparency {
+            shape.fill(MacroMeshTokens.surface)
+        } else if #available(iOS 26, *) {
+            Color.clear.glassEffect(.regular, in: shape)
+        } else {
+            shape.fill(.regularMaterial)
         }
-        .shadow(color: MacroMeshTheme.shadow.opacity(0.9), radius: 18, x: 0, y: -8)
+    }
+
+    private var composerTools: some View {
+        HStack(spacing: 0) {
+            Menu {
+                ForEach(["breakfast", "lunch", "dinner", "snack"], id: \.self) { mealType in
+                    Button {
+                        selectMealType(mealType)
+                    } label: {
+                        if mealType == selectedMealType {
+                            Label(mealType.capitalized, systemImage: "checkmark")
+                        } else {
+                            Text(mealType.capitalized)
+                        }
+                    }
+                    .accessibilityLabel("Set meal type to \(mealType)")
+                }
+            } label: {
+                ViewThatFits(in: .horizontal) {
+                    Label(selectedMealType.capitalized, systemImage: "fork.knife")
+                        .fixedSize(horizontal: true, vertical: false)
+                    Image(systemName: "fork.knife")
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(MacroMeshTokens.accent)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Meal type")
+            .accessibilityValue(selectedMealType.capitalized)
+
+            Spacer(minLength: 0)
+            LogActionButton(title: LogToolCatalog.foodToolTitles[0], icon: "magnifyingglass") {
+                activeSheet = .foodSearch
+            }
+            LogActionButton(title: LogToolCatalog.cameraToolTitles[0], icon: "barcode.viewfinder") {
+                activeSheet = .barcode(prefersCamera: true)
+            }
+            LogActionButton(title: LogToolCatalog.cameraToolTitles[1], icon: "camera") {
+                activeSheet = .nutritionLabel()
+            }
+            Menu {
+                Button(LogToolCatalog.foodToolTitles[1], systemImage: "barcode") {
+                    activeSheet = .barcode(prefersCamera: false)
+                }
+                Button(LogToolCatalog.foodToolTitles[2], systemImage: "plus.circle") {
+                    activeSheet = .quickAdd(barcode: nil)
+                }
+                Button(LogToolCatalog.foodToolTitles[3], systemImage: "fork.knife") {
+                    activeSheet = .customFood(barcode: nil)
+                }
+            } label: {
+                LogActionGlyph(icon: "ellipsis")
+            }
+            .accessibilityLabel("More food tools")
+        }
     }
 
     private func selectMealType(_ mealType: String) {
         selectedMealType = mealType
         assistantState = MealAssistantClientLogic.applyingMealType(mealType, to: assistantState)
-    }
-
-    private var mealTypeSelector: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(["breakfast", "lunch", "dinner", "snack"], id: \.self) { mealType in
-                    Button {
-                        selectMealType(mealType)
-                    } label: {
-                        Text(mealType.capitalized)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.86)
-                            .frame(minWidth: 76)
-                            .padding(.vertical, 9)
-                            .background(selectedMealType == mealType ? MacroMeshTheme.primary : MacroMeshTheme.card.opacity(0.82))
-                            .foregroundColor(selectedMealType == mealType ? .white : MacroMeshTheme.primaryDark)
-                            .clipShape(Capsule())
-                            .overlay(
-                                Capsule()
-                                    .stroke(selectedMealType == mealType ? Color.clear : MacroMeshTheme.border, lineWidth: 1)
-                            )
-                    }
-                    .accessibilityLabel("Set meal type to \(mealType)")
-                }
-            }
-            .padding(.vertical, 2)
-        }
     }
 
     private var quickRepeatSection: some View {
