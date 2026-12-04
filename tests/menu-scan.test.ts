@@ -213,7 +213,8 @@ describe('menu scan limits and cost', () => {
   it('estimates vision cost from token usage', () => {
     expect(estimateVisionCostUsd('gpt-4.1-mini', 3000, 1500)).toBeCloseTo(0.0036, 6);
     expect(estimateVisionCostUsd('gpt-4.1-mini-2025-04-14', 1_000_000, 0)).toBe(0.4);
-    expect(estimateVisionCostUsd('unknown-model', 1000, 1000)).toBeNull();
+    // Unknown models are priced at the most expensive known rate, so spend can't hide.
+    expect(estimateVisionCostUsd('unknown-model', 1_000_000, 0)).toBe(2.5);
     expect(estimateVisionCostUsd('gpt-4.1-mini', null, 10)).toBeNull();
   });
 

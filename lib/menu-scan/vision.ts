@@ -3,25 +3,18 @@ import OpenAI from 'openai';
 import { getServerOpenAIApiKey } from '@/lib/ai/openaiConfig';
 import { log } from '@/lib/observability/log';
 import { measuredCompletion } from '@/lib/observability/openai';
+import { estimateCostUsd } from '@/lib/observability/openai-usage';
 
 export const MENU_SCAN_ROUTE = '/api/menu-scan';
-
-/** USD per 1M tokens. Image tokens are billed as input tokens and are included in prompt_tokens. */
-const pricing: Record<string, { input: number; output: number }> = {
-  'gpt-4.1-mini': { input: 0.4, output: 1.6 },
-  'gpt-4.1': { input: 2, output: 8 },
-  'gpt-4o-mini': { input: 0.15, output: 0.6 },
-  'gpt-4o': { input: 2.5, output: 10 },
-};
 
 export function menuScanModel(env: Record<string, string | undefined> = process.env) {
   return env.OPENAI_MENU_SCAN_MODEL?.trim() || 'gpt-4.1-mini';
 }
 
-export function estimateVisionCostUsd(model: string, inputTokens: number | null | undefined, outputTokens: number | null | undefined) {
-  const price = pricing[model] ?? pricing[model.replace(/-\d{4}-\d{2}-\d{2}$/, '')];
-  if (!price || inputTokens == null || outputTokens == null) return null;
-  return Math.round(((inputTokens * price.input + outputTokens * price.output) / 1_000_000) * 1_000_000) / 1_000_000;
+/** Per-route cost for menu scans, priced with the app's shared OpenAI price table. */
+export function estimateVisionCostUsd(model: string, inputTokens: number | null | undefined, outputTokens: number | null | undefined, cachedInputTokens = 0) {
+  if (inputTokens == null || outputTokens == null) return null;
+  return Number(estimateCostUsd({ model, inputTokens, cachedInputTokens, outputTokens }).toFixed(6));
 }
 
 export const MENU_SYSTEM_PROMPT = [
@@ -63,13 +56,16 @@ export async function readMenuPhoto(input: { imageBase64: string; mimeType: stri
 
   const inputTokens = completion.usage?.prompt_tokens ?? null;
   const outputTokens = completion.usage?.completion_tokens ?? null;
+  const cachedInputTokens = completion.usage?.prompt_tokens_details?.cached_tokens ?? 0;
+  // The global OpenAI tracker (instrumentation.ts) already counts this call toward the daily spend alert.
+  // This event adds the route, so menu scan spend can be read on its own.
   log.info('menu_scan.vision_cost', {
     route: MENU_SCAN_ROUTE,
     model,
     userHash: input.userHash,
     inputTokens,
     outputTokens,
-    estimatedCostUsd: estimateVisionCostUsd(model, inputTokens, outputTokens),
+    estimatedCostUsd: estimateVisionCostUsd(model, inputTokens, outputTokens, cachedInputTokens),
   });
 
   return completion.choices[0]?.message?.content ?? null;
