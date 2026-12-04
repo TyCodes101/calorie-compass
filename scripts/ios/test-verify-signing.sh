@@ -19,5 +19,6 @@ check() {
 
 check good 0 'Present: com.apple.developer.applesignin'
 check missing-applesignin 1 'Missing: com.apple.developer.applesignin'
+check missing-healthkit 1 'Missing: com.apple.developer.healthkit'
 check wrong-bundle 1 'different app or Apple team'
 check expired 1 'has expired'
