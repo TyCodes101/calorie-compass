@@ -134,6 +134,7 @@ struct GoalSetupDraft {
 enum GoalSetupField: Hashable { case name, age, height, inches, weight, goalWeight }
 
 struct GoalAboutFields: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Binding var draft: GoalSetupDraft
     var keyboardField: FocusState<GoalSetupField?>.Binding
 
@@ -143,10 +144,24 @@ struct GoalAboutFields: View {
             if draft.isUnderage {
                 Text("MacroMesh is for ages 13 and up. You can close setup at any time.")
             } else {
-                Picker("Sex for calorie estimate", selection: $draft.sex) {
-                    Text("Prefer not to say").tag("NEUTRAL")
-                    Text("Female").tag("FEMALE")
-                    Text("Male").tag("MALE")
+                if dynamicTypeSize.isAccessibilitySize {
+                    Menu {
+                        sexPicker
+                    } label: {
+                        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
+                            Text("Sex for calorie estimate")
+                                .foregroundStyle(MacroMeshTokens.textPrimary)
+                            Text(sexLabel)
+                                .foregroundStyle(MacroMeshTokens.accent)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Sex for calorie estimate")
+                    .accessibilityValue(sexLabel)
+                } else {
+                    sexPicker
                 }
                 input(draft.metric ? "Height (cm)" : "Height (feet)", text: $draft.height, field: .height, type: draft.metric ? .decimalPad : .numberPad)
                 if !draft.metric { input("Height (inches)", text: $draft.inches, field: .inches, type: .decimalPad) }
@@ -161,6 +176,22 @@ struct GoalAboutFields: View {
         } footer: {
             Text("Age, height, weight and activity help estimate your daily energy needs. Edit them anytime in Profile. Your answer for sex stays on this device.")
                 .foregroundStyle(DesignTokens.readableSecondary)
+        }
+    }
+
+    private var sexPicker: some View {
+        Picker("Sex for calorie estimate", selection: $draft.sex) {
+            Text("Prefer not to say").tag("NEUTRAL")
+            Text("Female").tag("FEMALE")
+            Text("Male").tag("MALE")
+        }
+    }
+
+    private var sexLabel: String {
+        switch draft.sex {
+        case "FEMALE": "Female"
+        case "MALE": "Male"
+        default: "Prefer not to say"
         }
     }
 
@@ -240,6 +271,7 @@ struct FirstRunSetup: View {
     @State private var draft: GoalSetupDraft
     @State private var saving = false
     @State private var saveError: String?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @FocusState private var keyboardField: GoalSetupField?
 
@@ -254,6 +286,13 @@ struct FirstRunSetup: View {
     var body: some View {
         NavigationStack {
             Form {
+                if dynamicTypeSize.isAccessibilitySize {
+                    Section {
+                        setupProgress
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                }
                 switch step {
                 case .welcome:
                     Section {
@@ -279,7 +318,7 @@ struct FirstRunSetup: View {
             }
             .id(step)
             .safeAreaInset(edge: .top, spacing: 0) {
-                if keyboardField == nil { setupProgress }
+                if !dynamicTypeSize.isAccessibilitySize, keyboardField == nil { setupProgress }
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(step.title)

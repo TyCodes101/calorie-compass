@@ -219,7 +219,13 @@ final class OnboardingUITests: XCTestCase {
     @MainActor
     private func enter(_ value: String, in field: String, app: XCUIApplication) {
         let textField = app.textFields[field]
-        for _ in 0..<5 where !textField.isHittable { app.swipeUp() }
+        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.59))
+        for _ in 0..<5 where !textField.isHittable {
+            let (start, end) = textField.exists && textField.frame.midY < app.frame.height * 0.2
+                ? (upper, lower) : (lower, upper)
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
         XCTAssertTrue(textField.exists)
         textField.tap()
         // At the largest text size the form is still settling after the swipe, so the first tap can land

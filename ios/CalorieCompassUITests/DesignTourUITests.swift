@@ -130,8 +130,14 @@ final class DesignTourUITests: XCTestCase {
         let actionsAreReady = fileActions.waitForExistence(timeout: 10)
         if !actionsAreReady { capture(app, "account-export-share-failure") }
         XCTAssertTrue(actionsAreReady, "Expected the share sheet to show Save to Files or its More group.")
-        if fileActions.identifier == "actionGroupCell" { fileActions.tap() }
-        XCTAssertTrue(saveToFiles.waitForExistence(timeout: max(0, deadline.timeIntervalSinceNow)))
+        if fileActions.identifier == "actionGroupCell" {
+            // The largest-text cell includes space to the right of the More control.
+            let moreControl = fileActions.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
+            moreControl.tap()
+        }
+        let saveActionExists = saveToFiles.waitForExistence(timeout: max(0, deadline.timeIntervalSinceNow))
+        if !saveActionExists { capture(app, "account-export-save-action-failure") }
+        XCTAssertTrue(saveActionExists)
         capture(app, "12-account-export-share")
     }
 
