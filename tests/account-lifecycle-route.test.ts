@@ -11,7 +11,7 @@ const prismaMocks = vi.hoisted(() => {
   const tx = {
     user: {
       findUnique: vi.fn(),
-      delete: vi.fn(),
+      deleteMany: vi.fn(),
     },
     userProfile: {
       findUnique: vi.fn(),
@@ -139,6 +139,7 @@ describe('native account lifecycle routes', () => {
       model.deleteMany.mockResolvedValue({ count: 1 });
     }
     prismaMocks.tx.nativeSession.updateMany.mockResolvedValue({ count: 1 });
+    prismaMocks.tx.user.deleteMany.mockResolvedValue({ count: 1 });
     const response = await deleteGuestData(request('/api/account/guest?userId=guest-b', {
       method: 'DELETE',
       headers: authHeaders(),
@@ -146,8 +147,44 @@ describe('native account lifecycle routes', () => {
     expect(response.status).toBe(200);
     expect((await response.json()).code).toBe('GUEST_DATA_DELETED');
     expect(prismaMocks.tx.meal.deleteMany).toHaveBeenCalledWith({ where: { userId: 'guest-a' } });
-    expect(prismaMocks.tx.user.delete).toHaveBeenCalledWith({ where: guest });
+    expect(prismaMocks.tx.user.deleteMany).toHaveBeenCalledWith({ where: guest });
     expect(apple.revokeRefreshToken).not.toHaveBeenCalled();
+  });
+
+  it('deletes an app guest, which has no email', async () => {
+    // Guests created by POST /api/session/guest (every iOS guest) have email null. Prisma's unique-input
+    // `delete` rejects `email: null`, which made "Delete my data" fail for all of them.
+    const guest = { id: 'guest-ios', email: null, demo: true };
+    prismaMocks.prisma.nativeSession.findUnique.mockResolvedValue(activeSession({ userId: guest.id, user: guest }));
+    prismaMocks.tx.user.findUnique.mockResolvedValue(guest);
+    for (const model of [prismaMocks.tx.reusableMeal, prismaMocks.tx.meal, prismaMocks.tx.dailyLog,
+      prismaMocks.tx.weightEntry, prismaMocks.tx.userProfile, prismaMocks.tx.userAuthProvider]) {
+      model.deleteMany.mockResolvedValue({ count: 0 });
+    }
+    prismaMocks.tx.nativeSession.updateMany.mockResolvedValue({ count: 1 });
+    prismaMocks.tx.user.deleteMany.mockResolvedValue({ count: 1 });
+
+    const response = await deleteGuestData(request('/api/account/guest', { method: 'DELETE', headers: authHeaders() }));
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).code).toBe('GUEST_DATA_DELETED');
+    expect(prismaMocks.tx.user.deleteMany).toHaveBeenCalledWith({ where: { id: 'guest-ios', demo: true, email: null } });
+  });
+
+  it('fails the guest deletion when the guest row changed underneath it', async () => {
+    const guest = { id: 'guest-ios', email: null, demo: true };
+    prismaMocks.prisma.nativeSession.findUnique.mockResolvedValue(activeSession({ userId: guest.id, user: guest }));
+    prismaMocks.tx.user.findUnique.mockResolvedValue(guest);
+    for (const model of [prismaMocks.tx.reusableMeal, prismaMocks.tx.meal, prismaMocks.tx.dailyLog,
+      prismaMocks.tx.weightEntry, prismaMocks.tx.userProfile, prismaMocks.tx.userAuthProvider]) {
+      model.deleteMany.mockResolvedValue({ count: 0 });
+    }
+    prismaMocks.tx.nativeSession.updateMany.mockResolvedValue({ count: 1 });
+    prismaMocks.tx.user.deleteMany.mockResolvedValue({ count: 0 });
+
+    const response = await deleteGuestData(request('/api/account/guest', { method: 'DELETE', headers: authHeaders() }));
+
+    expect(response.status).toBe(500);
   });
 
   it('refuses signed-in accounts at the guest endpoint', async () => {
@@ -389,7 +426,7 @@ describe('native account lifecycle routes', () => {
     prismaMocks.tx.weightEntry.deleteMany.mockResolvedValue({ count: 1 });
     prismaMocks.tx.userAuthProvider.deleteMany.mockResolvedValue({ count: 1 });
     prismaMocks.tx.nativeSession.updateMany.mockResolvedValue({ count: 2 });
-    prismaMocks.tx.user.delete.mockResolvedValue({ id: 'account-user-1' });
+    prismaMocks.tx.user.deleteMany.mockResolvedValue({ count: 1 });
 
     const response = await deleteNativeAccount(request('/api/account/native/delete', { method: 'DELETE', headers: authHeaders() }));
     const payload = await response.json();
@@ -412,7 +449,7 @@ describe('native account lifecycle routes', () => {
       where: { userId: 'account-user-1', revokedAt: null },
       data: { revokedAt: new Date('2026-05-27T12:00:00.000Z') },
     });
-    expect(prismaMocks.tx.user.delete).toHaveBeenCalledWith({
+    expect(prismaMocks.tx.user.deleteMany).toHaveBeenCalledWith({
       where: { id: 'account-user-1' },
     });
   });

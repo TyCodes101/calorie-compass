@@ -28,7 +28,7 @@ export function OnboardingForm({ initial }: { initial?: OnboardingInitial }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState({
-    name: initial?.name ?? 'Tyler',
+    name: initial?.name ?? '',
     age: initial?.age ?? 20,
     heightCm: initial?.heightCm ?? 180,
     weightLbs: initial?.weightLbs ?? 182,

@@ -2044,7 +2044,9 @@ function repairSuspiciousExplicitGramItem(message: string, item: ParsedFoodItem)
   }
 
   const calories = Number(item.calories || 0);
-  const caloriesAreImplausiblyScaled = calories >= 5_000 || calories > gramQuantity * 15;
+  // Nothing edible tops about 9 kcal per gram, so only more than that means the grams were multiplied twice.
+  // A big total alone is not a sign: "1 kg of butter" really is about 7,200 kcal, and used to be cut to 7.
+  const caloriesAreImplausiblyScaled = calories > gramQuantity * 15;
   if (!caloriesAreImplausiblyScaled) {
     return item;
   }

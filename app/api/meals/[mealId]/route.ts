@@ -4,8 +4,10 @@ import { boundedJson, bodyErrorResponse } from '@/lib/rate-limit/body';
 import { limits } from '@/lib/rate-limit/config';
 import { z } from 'zod';
 
+import { isValidLogDateInput } from '@/lib/date';
+
 import { getDashboardData } from '@/lib/dashboard';
-import { deleteSavedMeal, MealNotFoundError, updateSavedMeal } from '@/lib/meals';
+import { deleteSavedMeal, MealNotFoundError, NoCurrentUserError, updateSavedMeal } from '@/lib/meals';
 import { normalizeNutritionVerificationLabel, nutritionVerificationLabels } from '@/lib/nutrition/verification';
 import { getPersistenceErrorMessage, isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
 
@@ -38,7 +40,7 @@ const patchSchema = z.object({
   confidence_score: z.number().min(0).max(1),
   raw_text: z.string().nullable().optional(),
   notes: z.string().nullable().optional(),
-  date: z.string().optional(),
+  date: z.string().refine(isValidLogDateInput).optional(),
   source_reusable_meal_id: z.string().nullable().optional(),
   items: z.array(parsedItemSchema).min(1).max(limits.mealItems),
 });
@@ -59,6 +61,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ mealI
     const bodyError = bodyErrorResponse(error);
     if (bodyError) return bodyError;
     logWriteFailure('meal.route.patch', error, { mealId });
+
+    if (error instanceof NoCurrentUserError) {
+      return NextResponse.json({ error: 'Your session ended. Reopen the app to keep logging.', code: 'SESSION_REQUIRED' }, { status: 401 });
+    }
 
     if (error instanceof MealNotFoundError) {
       return NextResponse.json({ error: 'That meal is no longer in your history. Pull to refresh.', code: 'MEAL_NOT_FOUND' }, { status: 404 });
@@ -88,6 +94,10 @@ export async function DELETE(request: Request, context: { params: Promise<{ meal
     return NextResponse.json({ deleted, dashboard });
   } catch (error) {
     logWriteFailure('meal.route.delete', error, { mealId });
+
+    if (error instanceof NoCurrentUserError) {
+      return NextResponse.json({ error: 'Your session ended. Reopen the app to keep logging.', code: 'SESSION_REQUIRED' }, { status: 401 });
+    }
 
     if (error instanceof MealNotFoundError) {
       return NextResponse.json({ error: 'That meal is no longer in your history. Pull to refresh.', code: 'MEAL_NOT_FOUND' }, { status: 404 });

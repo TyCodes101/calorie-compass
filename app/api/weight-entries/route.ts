@@ -5,7 +5,7 @@ import { limits } from '@/lib/rate-limit/config';
 import { z } from 'zod';
 
 import { getCurrentUserWithProfile, hasDatabaseConnectionString } from '@/lib/current-user';
-import { startOfDayUtc } from '@/lib/date';
+import { isValidLogDateInput, startOfDayUtc } from '@/lib/date';
 import { summarizeWeightTrend } from '@/lib/growth-metrics';
 import { isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
 import { prisma } from '@/lib/prisma';
@@ -13,7 +13,7 @@ import { getRequestToday } from '@/lib/request-day';
 
 const requestSchema = z.object({
   weightLbs: z.number().positive().max(1000),
-  date: z.string().optional(),
+  date: z.string().refine(isValidLogDateInput).optional(),
 });
 
 function mapEntry(entry: { id: string; date: Date; weightLbs: number }) {
