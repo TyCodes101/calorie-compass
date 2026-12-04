@@ -18,9 +18,11 @@ extension Notification.Name {
     static let macroMeshOpenLogTab = Notification.Name("macroMeshOpenLogTab")
     static let macroMeshOpenLogTool = Notification.Name("macroMeshOpenLogTool")
     static let macroMeshPrefillLogText = Notification.Name("macroMeshPrefillLogText")
+    static let macroMeshReminderOpened = Notification.Name("macroMeshReminderOpened")
 }
 
 struct ContentView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var sessionStore = SessionStore()
     @State private var selectedTab: MainTab = .today
     @State private var showSessionPill = true
@@ -63,6 +65,17 @@ struct ContentView: View {
         .onAppear {
             configureTabBarAppearance()
             sessionStore.refresh()
+            openReminder()
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { MealReminderScheduler.shared.refreshMeals() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .macroMeshReminderOpened)) { _ in openReminder() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+            MealReminderScheduler.shared.refreshMeals()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .calorieCompassMealsDidChange)) { _ in
+            MealReminderScheduler.shared.refreshMeals()
         }
         .onReceive(NotificationCenter.default.publisher(for: .macroMeshOpenLogTab)) { _ in
             selectedTab = .log
@@ -78,6 +91,16 @@ struct ContentView: View {
                 dataOwnerID = userID
             }
             showSessionPill = true
+        }
+    }
+
+    private func openReminder() {
+        guard let slot = MealReminderScheduler.shared.takeDestination() else { return }
+        if slot == .weighIn {
+            selectedTab = .profile
+        } else {
+            selectedTab = .log
+            NotificationCenter.default.post(name: .macroMeshOpenLogTab, object: nil)
         }
     }
 

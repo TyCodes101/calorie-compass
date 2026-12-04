@@ -1138,6 +1138,7 @@ struct LogChatView: View {
                     messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "Saved. Ready for the next one?"))
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     UIAccessibility.post(notification: .announcement, argument: "Meal saved")
+                    if response.meal != nil { MealReminderScheduler.shared.didSave(type: req.meal_type) }
                     NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
                     loadReusableMeals()
                 case .failure(let err):

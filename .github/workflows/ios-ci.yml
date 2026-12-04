@@ -11,6 +11,7 @@ on:
   pull_request:
     branches:
       - main
+      - codex/release-candidate
       - feature/ios-phase3-profile
       - feature/ios-phase3-meal-management
       - feature/ios-phase4b-native-auth

@@ -1479,6 +1479,7 @@ struct AccountSignInEntryPoint: View {
                 switch result {
                 case .success:
                     authService.clearLocalSessionAfterAccountDeletion()
+                    MealReminderScheduler.shared.reset()
                     interactionState = .success(isGuest ? "Your guest data was deleted." : "Your account was deleted. Guest mode is available.")
                     onSessionChanged()
                 case .failure(let error):

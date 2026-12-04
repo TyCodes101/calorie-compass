@@ -3,6 +3,96 @@
 import XCTest
 @testable import CalorieCompass
 import SwiftUI
+import UserNotifications
+
+@MainActor
+private final class FakeMealNotificationCenter: MealNotificationCenter {
+    var status: UNAuthorizationStatus = .authorized
+    var requests = [String: UNNotificationRequest]()
+    var removed = [String]()
+    var prompts = 0
+    func authorization() async -> UNAuthorizationStatus { status }
+    func requestPermission() async throws -> Bool { prompts += 1; status = .denied; return false }
+    func pendingIDs() async -> [String] { Array(requests.keys) }
+    func remove(_ ids: [String]) {
+        removed += ids
+        for id in ids { requests.removeValue(forKey: id) }
+    }
+    func add(_ request: UNNotificationRequest) async throws { requests[request.identifier] = request }
+}
+
+final class MealReminderTests: XCTestCase {
+    @MainActor
+    func testSevenDaysEachAndMondayWithoutRepeats() {
+        let calendar = self.calendar("UTC")
+        let requests = MealReminderScheduler.requests(settings: MealReminderSettings(enabled: Set(ReminderSlot.allCases)),
+            meals: [], now: date(2, calendar: calendar), calendar: calendar)
+        XCTAssertEqual(requests.count, 22)
+        XCTAssertEqual(Set(requests.map(\.identifier)).count, 22)
+        XCTAssertTrue(requests.allSatisfy { $0.trigger?.repeats == false })
+        XCTAssertTrue(requests.contains { $0.identifier == "macromesh.meal.weighIn.2026-12-07" })
+        XCTAssertTrue(MealReminderScheduler.requests(settings: MealReminderSettings(), meals: [],
+            now: date(2, calendar: calendar), calendar: calendar).isEmpty)
+    }
+
+    @MainActor
+    func testPastSlotsAndCoveredSlotsAreSkippedOnlyToday() {
+        let calendar = self.calendar("UTC")
+        let settings = MealReminderSettings(enabled: Set(ReminderSlot.meals))
+        let now = date(9, calendar: calendar)
+        let breakfast = ReminderMeal(type: nil, loggedAt: now)
+        let lunch = ReminderMeal(type: "lunch", loggedAt: now)
+        let snack = ReminderMeal(type: "snack", loggedAt: now)
+        func ids(_ meals: [ReminderMeal]) -> [String] {
+            MealReminderScheduler.requests(settings: settings, meals: meals, now: now, calendar: calendar).map(\.identifier)
+        }
+        XCTAssertFalse(ids([]).contains("macromesh.meal.breakfast.2026-12-05"))
+        XCTAssertEqual(MealReminderScheduler.coveredSlots(meals: [breakfast, lunch], now: now, calendar: calendar), [.breakfast, .lunch])
+        XCTAssertFalse(ids([lunch]).contains("macromesh.meal.lunch.2026-12-05"))
+        XCTAssertTrue(ids([lunch]).contains("macromesh.meal.lunch.2026-12-06"))
+        XCTAssertEqual(ids([breakfast, lunch, snack]).count, 18)
+    }
+
+    @MainActor
+    func testTimeZoneRebuildAndDeniedAccess() async {
+        let defaults = UserDefaults(suiteName: "reminder-tests-\(UUID())")!
+        let center = FakeMealNotificationCenter()
+        let scheduler = MealReminderScheduler(center: center, defaults: defaults)
+        center.status = .notDetermined
+        await scheduler.setEnabled(true, for: .lunch)
+        XCTAssertEqual(center.prompts, 1)
+        XCTAssertTrue(scheduler.settings.enabled.isEmpty)
+        XCTAssertTrue(center.requests.isEmpty)
+
+        let utc = calendar("UTC")
+        let west = calendar("America/Los_Angeles")
+        let now = date(2, calendar: utc)
+        defaults.set(try? JSONEncoder().encode(MealReminderSettings(enabled: [.lunch])), forKey: MealReminderSettings.key)
+        center.status = .authorized
+        let enabled = MealReminderScheduler(center: center, defaults: defaults)
+        await enabled.reschedule(now: now, calendar: utc)
+        let initialIDs = Set(center.requests.keys)
+        XCTAssertEqual(initialIDs.count, 7)
+        await enabled.reschedule(now: now, calendar: west)
+        XCTAssertTrue(initialIDs.isSubset(of: Set(center.removed)))
+        let trigger = center.requests.values.first?.trigger as? UNCalendarNotificationTrigger
+        XCTAssertEqual(trigger?.dateComponents.timeZone, west.timeZone)
+        center.status = .denied
+        await enabled.reschedule(now: now, calendar: west)
+        XCTAssertTrue(center.requests.isEmpty)
+        XCTAssertTrue(enabled.settings.enabled.isEmpty)
+    }
+
+    private func calendar(_ zone: String) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: zone)!
+        return calendar
+    }
+
+    private func date(_ hour: Int, calendar: Calendar) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: 5, hour: hour))!
+    }
+}
 
 final class ProfileViewTests: XCTestCase {
     func testProfileDataDecodesBackendPayload() throws {
