@@ -113,15 +113,17 @@ final class DesignTourUITests: XCTestCase {
         export.tap()
 
         let saveToFiles = app.descendants(matching: .any).matching(identifier: "Save to Files").firstMatch
-        let moreActions = app.cells.matching(identifier: "actionGroupCell")
-            .matching(NSPredicate(format: "label == %@", "More")).firstMatch
         let deadline = Date().addingTimeInterval(10)
-        // The system can group the file actions under More at accessibility sizes.
-        let actionsReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            saveToFiles.exists || moreActions.isHittable
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [actionsReady], timeout: deadline.timeIntervalSinceNow), .completed)
-        if !saveToFiles.exists { moreActions.tap() }
+        if ProcessInfo.processInfo.environment["MACROMESH_TOUR_CONTENT_SIZE"] != nil {
+            // The system can group the file actions under More at accessibility sizes.
+            let moreActions = app.cells.matching(identifier: "actionGroupCell")
+                .matching(NSPredicate(format: "label == %@", "More")).firstMatch
+            let actionsReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                saveToFiles.exists || moreActions.exists
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [actionsReady], timeout: deadline.timeIntervalSinceNow), .completed)
+            if !saveToFiles.exists { moreActions.tap() }
+        }
         XCTAssertTrue(saveToFiles.waitForExistence(timeout: max(0, deadline.timeIntervalSinceNow)))
         capture(app, "12-account-export-share")
     }
