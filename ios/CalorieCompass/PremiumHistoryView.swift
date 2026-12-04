@@ -177,32 +177,43 @@ struct PremiumHistoryView: View {
             HStack(spacing: 4) {
                 ForEach(dates, id: \.self) { date in
                     let hasMeals = visibleDates.contains(date)
-                    let dateText = hasMeals ? MacroMeshTokens.textPrimary : MacroMeshTokens.textSecondary
-                    Button {
-                        onSelect(date)
-                    } label: {
-                        VStack(spacing: MacroMeshTokens.Space.xxs) {
-                            Text(date, format: .dateTime.weekday(.abbreviated))
-                                .font(.caption2)
-                            Text(date, format: .dateTime.day())
-                                .font(MacroMeshTokens.TypeStyle.numeric)
+                    let dayLabel = date.formatted(.dateTime.weekday(.wide).month(.wide).day())
+                    if hasMeals {
+                        Button {
+                            onSelect(date)
+                        } label: {
+                            weekDayTile(date, isToday: date == today, hasMeals: true)
                         }
-                        .foregroundStyle(date == today ? MacroMeshTokens.onAccent : dateText)
-                        .padding(.horizontal, 4)
-                        .frame(minWidth: 44, minHeight: 52)
-                        .background(date == today ? MacroMeshTokens.accent : MacroMeshTokens.surface,
-                                    in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium))
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(dayLabel)
+                        .accessibilityHint("Jumps to meals on this date")
+                    } else {
+                        weekDayTile(date, isToday: date == today, hasMeals: false)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(dayLabel)
+                            .accessibilityValue("No meals in this view")
                     }
-                    .buttonStyle(.plain)
-                    .disabled(!hasMeals)
-                    .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).month(.wide).day()))
-                    .accessibilityHint(hasMeals ? "Jumps to meals on this date" : "No meals in this view")
                 }
             }
         }
         .defaultScrollAnchor(.trailing)
         .scrollIndicators(dynamicTypeSize.isAccessibilitySize ? .automatic : .hidden)
         .accessibilityLabel("Last seven days")
+    }
+
+    private func weekDayTile(_ date: Date, isToday: Bool, hasMeals: Bool) -> some View {
+        let dateText = hasMeals ? MacroMeshTokens.textPrimary : MacroMeshTokens.textSecondary
+        let fill = isToday ? MacroMeshTokens.accent : MacroMeshTokens.surface
+        return VStack(spacing: MacroMeshTokens.Space.xxs) {
+            Text(date, format: .dateTime.weekday(.abbreviated))
+                .font(.caption2)
+            Text(date, format: .dateTime.day())
+                .font(MacroMeshTokens.TypeStyle.numeric)
+        }
+        .foregroundStyle(isToday ? MacroMeshTokens.onAccent : dateText)
+        .padding(.horizontal, 4)
+        .frame(minWidth: 44, minHeight: 52)
+        .background(fill, in: RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium))
     }
 
     @ViewBuilder

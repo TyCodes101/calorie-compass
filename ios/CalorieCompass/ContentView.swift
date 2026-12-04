@@ -85,7 +85,7 @@ struct ContentView: View {
                         .tabItem { Label("Profile", systemImage: "person") }
                         .tag(MainTab.profile)
                 }
-                .tint(MacroMeshTheme.primary)
+                .tint(MacroMeshTokens.accent)
             }
 
         }
@@ -265,8 +265,8 @@ struct ContentView: View {
                 ? UIColor.white.withAlphaComponent(0.08)
                 : UIColor.black.withAlphaComponent(0.08)
         }
-        appearance.stackedLayoutAppearance.selected.iconColor = UIColor(red: 0.08, green: 0.57, blue: 0.34, alpha: 1)
-        appearance.stackedLayoutAppearance.selected.titleTextAttributes = [.foregroundColor: UIColor(red: 0.08, green: 0.57, blue: 0.34, alpha: 1)]
+        appearance.stackedLayoutAppearance.selected.iconColor = MacroMeshTokens.accentUIColor
+        appearance.stackedLayoutAppearance.selected.titleTextAttributes = [.foregroundColor: MacroMeshTokens.accentUIColor]
         appearance.stackedLayoutAppearance.normal.iconColor = .secondaryLabel
         appearance.stackedLayoutAppearance.normal.titleTextAttributes = [.foregroundColor: UIColor.secondaryLabel]
         UITabBar.appearance().standardAppearance = appearance

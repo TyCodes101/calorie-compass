@@ -23,10 +23,12 @@ enum MacroMeshTokens {
         light: UIColor(red: 0.08, green: 0.57, blue: 0.34, alpha: 1),
         dark: UIColor(red: 0.32, green: 0.94, blue: 0.48, alpha: 1)
     )
-    static let primaryDark = adaptive(
-        light: UIColor(red: 0.04, green: 0.30, blue: 0.18, alpha: 1),
-        dark: UIColor(red: 0.55, green: 1.0, blue: 0.68, alpha: 1)
-    )
+    static let accentUIColor = UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.55, green: 1.0, blue: 0.68, alpha: 1)
+            : UIColor(red: 0.04, green: 0.30, blue: 0.18, alpha: 1)
+    }
+    static let primaryDark = Color(uiColor: accentUIColor)
     static let teal = Color(red: 0.02, green: 0.86, blue: 0.72)
     static let cyan = Color(red: 0.13, green: 0.72, blue: 0.82)
     static let orange = adaptive(

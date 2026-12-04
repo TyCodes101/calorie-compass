@@ -414,11 +414,16 @@ private struct WeightTrendChartCard: View {
             AxisMarks(values: axisDates) { value in
                 AxisGridLine().foregroundStyle(.clear)
                 AxisTick().foregroundStyle(.clear)
-                AxisValueLabel {
+                AxisValueLabel(
+                    centered: false,
+                    anchor: dynamicTypeSize.isAccessibilitySize ? .top : nil,
+                    collisionResolution: dynamicTypeSize.isAccessibilitySize ? .disabled : .automatic
+                ) {
                     if let date = value.as(Date.self) {
                         Text(Self.axisDateFormatter.string(from: date))
                             .font(.caption2)
-                            .foregroundColor(MacroMeshTokens.textSecondary)
+                            .foregroundStyle(MacroMeshTokens.textSecondary)
+                            .fixedSize(horizontal: dynamicTypeSize.isAccessibilitySize, vertical: true)
                     }
                 }
             }
@@ -507,7 +512,7 @@ private struct WeightTrendChartCard: View {
             return now...now
         }
 
-        let fraction = dynamicTypeSize.isAccessibilitySize ? 0.18 : 0.10
+        let fraction = dynamicTypeSize.isAccessibilitySize ? 0.28 : 0.10
         let padding = max(last.timeIntervalSince(first) * fraction, 86_400)
         return first.addingTimeInterval(-padding)...last.addingTimeInterval(padding)
     }
@@ -522,7 +527,7 @@ private struct WeightTrendChartCard: View {
 
     private static let axisDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.dateFormat = "M/d"
+        formatter.setLocalizedDateFormatFromTemplate("Md")
         return formatter
     }()
 
@@ -589,9 +594,9 @@ private struct WeeklySummaryCard: View {
                     if !showComparison {
                         SummaryTile(title: "Avg calories", value: avgCaloriesText, icon: "flame.fill", tint: MacroMeshTokens.calories)
                     }
-                    SummaryTile(title: "Avg protein", value: avgProteinText, icon: "bolt.heart.fill", tint: MacroMeshTheme.primary)
+                    SummaryTile(title: "Avg protein", value: avgProteinText, icon: "bolt.heart.fill", tint: MacroMeshTokens.protein)
                     SummaryTile(title: "Weight change", value: weightChangeText, icon: "scalemass", tint: MacroMeshTheme.blue)
-                    SummaryTile(title: "Calorie goal", value: calorieGoalDaysText, icon: "target", tint: MacroMeshTheme.purple)
+                    SummaryTile(title: "Days at calorie goal", value: calorieGoalDaysText, icon: "target", tint: MacroMeshTheme.purple)
                 }
 
                 if let summary = analytics?.analytics.weeklySummary, !summary.isEmpty {
@@ -635,7 +640,6 @@ private struct WeeklySummaryCard: View {
                 .font(MacroMeshTokens.TypeStyle.footnote)
                 .foregroundStyle(MacroMeshTokens.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("progress-calorie-comparison")
@@ -688,24 +692,23 @@ private struct SummaryTile: View {
     let tint: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
             HStack(spacing: 8) {
                 Image(systemName: icon)
-                    .foregroundColor(tint)
+                    .foregroundStyle(tint)
+                    .accessibilityHidden(true)
                 Text(title)
                     .font(.caption.weight(.semibold))
                     .foregroundColor(MacroMeshTokens.textSecondary)
                 Spacer()
             }
             Text(value)
-                .font(.title3.weight(.bold))
+                .font(MacroMeshTokens.TypeStyle.numeric)
                 .foregroundColor(MacroMeshTokens.textPrimary)
                 .minimumScaleFactor(0.8)
         }
-        .padding(12)
+        .padding(.vertical, MacroMeshTokens.Space.xs)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(MacroMeshTheme.cardSubtle.opacity(0.85))
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

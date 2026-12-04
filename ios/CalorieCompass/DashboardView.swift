@@ -187,6 +187,7 @@ struct DashboardView: View {
                     if refreshing { ProgressView() } else { Image(systemName: "arrow.clockwise") }
                 }
                 .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(MacroMeshTokens.accent)
@@ -491,6 +492,7 @@ struct MealPreviewCard: View {
                     Image(systemName: "arrow.clockwise")
                         .foregroundStyle(MacroMeshTokens.accent)
                         .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Log again")

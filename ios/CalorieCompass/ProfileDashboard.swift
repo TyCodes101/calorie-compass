@@ -107,7 +107,7 @@ struct ProfileDashboardView<AccountRows: View, PrivacyRows: View>: View {
 
     var body: some View {
         List {
-            Section("Goals") {
+            settingsSection("Goals") {
                 metric("Calories", value: model.calorieGoalText, tint: MacroMeshTokens.calories)
                 metric("Protein", value: model.proteinGoalText, tint: MacroMeshTokens.protein)
                 metric("Carbs", value: model.carbsGoalText, tint: MacroMeshTokens.carbs)
@@ -122,7 +122,7 @@ struct ProfileDashboardView<AccountRows: View, PrivacyRows: View>: View {
                 ActionRow(title: "Weekly report", systemImage: "chart.line.uptrend.xyaxis", action: onWeeklyReport)
             }
 
-            Section("Body") {
+            settingsSection("Body") {
                 metric("Current weight", value: model.currentWeightText)
                 metric("Streak", value: model.streakText)
                 Text(model.weeklyTrendText)
@@ -133,15 +133,15 @@ struct ProfileDashboardView<AccountRows: View, PrivacyRows: View>: View {
                 ActionRow(title: "Edit profile", systemImage: "person.crop.circle", action: onEditProfile)
             }
 
-            Section("Food tools") {
+            settingsSection("Food tools") {
                 ActionRow(title: "Custom foods", systemImage: "square.and.pencil", action: onCustomFoods)
             }
 
-            Section("Reminders") {
+            settingsSection("Reminders") {
                 ActionRow(title: "Reminders", systemImage: "bell", action: onReminders)
             }
 
-            Section("Account") {
+            settingsSection("Account") {
                 VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
                     Text(model.displayName)
                         .font(MacroMeshTokens.TypeStyle.headline)
@@ -152,7 +152,7 @@ struct ProfileDashboardView<AccountRows: View, PrivacyRows: View>: View {
                 accountRows()
             }
 
-            Section("Privacy & About") {
+            settingsSection("Privacy & About") {
                 privacyRows()
                 ActionRow(title: "Privacy & About", systemImage: "hand.raised", action: onPrivacyAbout)
             }
@@ -160,6 +160,13 @@ struct ProfileDashboardView<AccountRows: View, PrivacyRows: View>: View {
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("profile-settings")
         .tint(MacroMeshTokens.accent)
+    }
+
+    private func settingsSection<Rows: View>(_ title: LocalizedStringKey, @ViewBuilder rows: () -> Rows) -> some View {
+        Section(content: rows) {
+            Text(title)
+                .foregroundStyle(MacroMeshTokens.textSecondary)
+        }
     }
 
     private func metric(_ title: String, value: String, tint: Color = MacroMeshTokens.textPrimary) -> some View {
@@ -181,6 +188,7 @@ struct ProfileDashboardView<AccountRows: View, PrivacyRows: View>: View {
 }
 
 private struct ActionRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let title: String
     let systemImage: String
     let action: () -> Void
@@ -188,17 +196,21 @@ private struct ActionRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: MacroMeshTokens.Space.sm) {
-                Image(systemName: systemImage)
-                    .foregroundStyle(MacroMeshTokens.accent)
-                    .frame(width: 28)
-                    .accessibilityHidden(true)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Image(systemName: systemImage)
+                        .foregroundStyle(MacroMeshTokens.accent)
+                        .frame(width: 28)
+                        .accessibilityHidden(true)
+                }
                 Text(title)
                     .foregroundStyle(MacroMeshTokens.textPrimary)
                 Spacer(minLength: 4)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(MacroMeshTokens.textSecondary)
-                    .accessibilityHidden(true)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
+                        .accessibilityHidden(true)
+                }
             }
             .frame(minHeight: 44)
             .contentShape(Rectangle())
