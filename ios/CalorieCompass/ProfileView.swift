@@ -45,111 +45,97 @@ struct ProfileView: View {
     private let stabilityReporter = ConsoleStabilityReporter()
 
     var body: some View {
-        NavigationView {
-            MacroMeshScreen {
+        NavigationStack {
+            ZStack {
+                MacroMeshTokens.groupedBackground.ignoresSafeArea()
                 if loading && profile == nil {
                     VStack(spacing: 12) {
                         ProgressView()
                         Text("Preparing your profile…")
                             .font(.headline)
-                            .foregroundColor(MacroMeshTheme.text)
+                            .foregroundStyle(MacroMeshTokens.textPrimary)
                         Text("MacroMesh is loading your guest defaults.")
                             .font(.caption)
-                            .foregroundColor(MacroMeshTheme.muted)
+                            .foregroundStyle(MacroMeshTokens.textSecondary)
                     }
                     .padding()
                 } else if let error = error {
                     ProfileFallbackView(message: profileFallbackMessage(error), retry: loadProfile)
                 } else if profile == nil {
                     ProfileFallbackView(message: "We couldn’t load Profile yet. Your guest session is safe — try again.", retry: loadProfile)
-                } else {
+                } else if editing {
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 12) {
-                            if editing {
-                                ProfileEditorCard(
-                                    profile: $dirtyProfile,
-                                    saveError: saveError,
-                                    saving: saving,
-                                    onCancel: {
-                                        focusedProfileField = false
-                                        editing = false
-                                        dirtyProfile = profile
-                                    },
-                                    onSave: {
-                                        focusedProfileField = false
-                                        showConfirmSave = true
-                                    }
-                                )
-                            } else {
-                                MacroMeshGradientHeader(
-                                    eyebrow: "MacroMesh",
-                                    title: "Your profile",
-                                    subtitle: "Keep your targets, preferences, and account settings in one calm place."
-                                )
-                                let model = ProfileDashboardModel.build(
-                                    profile: profile,
-                                    isGuest: sessionStore.state.authSession.isGuest,
-                                    analytics: analytics,
-                                    dashboard: dashboard,
-                                    weightEntries: weightEntries
-                                )
-                                ProfileDashboardView(
-                                    model: model,
-                                    weightEntries: weightEntries,
-                                    onUpdateGoals: { showGoalWizard = true },
-                                    onLogWeight: { showWeightSheet = true },
-                                    onWeeklyReport: { showWeeklyReport = true },
-                                    onCustomFoods: { NotificationCenter.default.post(name: .macroMeshOpenLogTab, object: nil) },
-                                    onReminders: { showReminders = true },
-                                    onPrivacyAbout: { showPrivacyAbout = true }
-                                )
-
-                                AppCard(padding: 14) {
-                                    Toggle("AI meal logging", isOn: Binding(
-                                        get: { aiConsent.canSend },
-                                        set: { enabled in
-                                            if enabled {
-                                                showAIConsent = true
-                                            } else {
-                                                aiConsent = .denied
-                                                Telemetry.shared.record(.consent, ["granted": .flag(false)])
-                                            }
-                                        }
-                                    ))
-                                }
-
-                                if let profileActionMessage {
-                                    AppCard(padding: 12) {
-                                        Text(profileActionMessage)
-                                            .font(.caption)
-                                            .foregroundColor(MacroMeshTheme.primaryDark)
-                                    }
-                                }
-
-                                Button("Edit profile") {
-                                    dirtyProfile = profile; editing = true
-                                }
-                                .buttonStyle(PrimaryCTAButtonStyle())
-                                .padding(.top, 2)
-                                AccountSignInEntryPoint(
-                                    authSession: sessionStore.state.authSession,
-                                    onSessionChanged: sessionStore.refresh
-                                )
-                                if sessionStore.state.authSession.isSignedIn {
-                                    AccountStatusSection(response: sessionStore.state.sessionResponse)
-                                    SessionAndPrivacyNote()
-                                } else {
-                                    GuestProfileNote()
-                                }
-                                if showSuccess {
-                                    Text("Profile updated! Save confirmed.").foregroundColor(.green)
-                                }
+                        ProfileEditorCard(
+                            profile: $dirtyProfile,
+                            saveError: saveError,
+                            saving: saving,
+                            onCancel: {
+                                focusedProfileField = false
+                                editing = false
+                                dirtyProfile = profile
+                            },
+                            onSave: {
+                                focusedProfileField = false
+                                showConfirmSave = true
                             }
-                        }
-                        .padding(.horizontal, 20)
-                        .padding(.top, 16)
-                        .padding(.bottom, 16)
+                        )
+                        .padding(MacroMeshTokens.Space.md)
                     }
+                    .macroMeshTabBarSpacer()
+                } else {
+                    ProfileDashboardView(
+                        model: ProfileDashboardModel.build(
+                            profile: profile,
+                            isGuest: sessionStore.state.authSession.isGuest,
+                            analytics: analytics,
+                            dashboard: dashboard,
+                            weightEntries: weightEntries
+                        ),
+                        onUpdateGoals: { showGoalWizard = true },
+                        onLogWeight: { showWeightSheet = true },
+                        onWeeklyReport: { showWeeklyReport = true },
+                        onCustomFoods: { NotificationCenter.default.post(name: .macroMeshOpenLogTab, object: nil) },
+                        onReminders: { showReminders = true },
+                        onPrivacyAbout: { showPrivacyAbout = true },
+                        onEditProfile: {
+                            dirtyProfile = profile
+                            editing = true
+                        },
+                        accountRows: {
+                            AccountSignInEntryPoint(
+                                authSession: sessionStore.state.authSession,
+                                onSessionChanged: sessionStore.refresh
+                            )
+                            if sessionStore.state.authSession.isSignedIn {
+                                AccountStatusSection(response: sessionStore.state.sessionResponse)
+                                SessionAndPrivacyNote()
+                            } else {
+                                GuestProfileNote()
+                            }
+                            if let profileActionMessage {
+                                Text(profileActionMessage)
+                                    .font(.footnote)
+                                    .foregroundStyle(MacroMeshTokens.textSecondary)
+                            }
+                            if showSuccess {
+                                Text("Profile updated! Save confirmed.")
+                                    .foregroundStyle(MacroMeshTokens.verified)
+                            }
+                        },
+                        privacyRows: {
+                            Toggle("AI meal logging", isOn: Binding(
+                                get: { aiConsent.canSend },
+                                set: { enabled in
+                                    if enabled {
+                                        showAIConsent = true
+                                    } else {
+                                        aiConsent = .denied
+                                        Telemetry.shared.record(.consent, ["granted": .flag(false)])
+                                    }
+                                }
+                            ))
+                        }
+                    )
                     .macroMeshTabBarSpacer()
                 }
             }

@@ -69,6 +69,7 @@ struct WeightTrackingCard: View {
 }
 
 struct WeightEntrySheet: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let weightEntries: WeightEntriesResponse?
     let latestWeight: Double?
     let onSave: (Double) -> Void
@@ -177,7 +178,7 @@ struct WeightEntrySheet: View {
                     .chartYAxis(.hidden)
                     .frame(height: 70)
                     .accessibilityLabel("Weight sparkline")
-                    .animation(.easeInOut(duration: 0.25), value: sparklinePoints)
+                    .animation(MacroMeshTokens.Motion.smooth(reduceMotion: reduceMotion), value: sparklinePoints)
                 } else {
                     Text("Log a couple more weigh-ins to unlock a sparkline trend.")
                         .font(.caption)

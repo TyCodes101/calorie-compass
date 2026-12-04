@@ -56,6 +56,8 @@ final class DesignTourUITests: XCTestCase {
         capture(app, "18-progress-calorie-goal")
         app.tabBars.buttons["Profile"].tap()
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
+        let settings = app.descendants(matching: .any).matching(identifier: "profile-settings").firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
         capture(app, "09-profile")
 
         launch(app, scenario: "empty")
@@ -104,7 +106,7 @@ final class DesignTourUITests: XCTestCase {
         app.tabBars.buttons["Profile"].tap()
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
         let export = app.buttons["Export account data"]
-        let profile = app.scrollViews.firstMatch
+        let profile = app.descendants(matching: .any).matching(identifier: "profile-settings").firstMatch
         XCTAssertTrue(profile.waitForExistence(timeout: 10))
         for _ in 0..<12 where !export.isHittable {
             if export.exists, export.frame.midY < app.frame.height * 0.15 {

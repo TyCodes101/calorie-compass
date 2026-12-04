@@ -92,221 +92,89 @@ struct ProfileDashboardModel: Equatable {
     }
 }
 
-struct ProfileDashboardView: View {
+struct ProfileDashboardView<AccountRows: View, PrivacyRows: View>: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let model: ProfileDashboardModel
-    let weightEntries: WeightEntriesResponse?
-
     let onUpdateGoals: () -> Void
     let onLogWeight: () -> Void
     let onWeeklyReport: () -> Void
     let onCustomFoods: () -> Void
     let onReminders: () -> Void
     let onPrivacyAbout: () -> Void
+    let onEditProfile: () -> Void
+    @ViewBuilder var accountRows: () -> AccountRows
+    @ViewBuilder var privacyRows: () -> PrivacyRows
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ProfileIdentityHeader(model: model)
-
-            FitnessSnapshotCard(model: model, onLogWeight: onLogWeight)
-            NutritionSnapshotCard(model: model)
-
-            ProfileActionsCard(
-                onUpdateGoals: onUpdateGoals,
-                onLogWeight: onLogWeight,
-                onWeeklyReport: onWeeklyReport
-            )
-            PreferencesCard(
-                onCustomFoods: onCustomFoods,
-                onReminders: onReminders
-            )
-            PrivacyCard(onPrivacyAbout: onPrivacyAbout)
-        }
-    }
-}
-
-private struct ProfileIdentityHeader: View {
-    let model: ProfileDashboardModel
-
-    var body: some View {
-        AppCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .center, spacing: 12) {
-                    ZStack {
-                        Circle().fill(MacroMeshTheme.cardSubtle)
-                        Image(systemName: "person.fill")
-                            .foregroundColor(MacroMeshTheme.primary)
-                    }
-                    .frame(width: 44, height: 44)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(model.displayName)
-                            .font(.headline.weight(.semibold))
-                            .foregroundColor(MacroMeshTheme.text)
-                            .lineLimit(1)
-                        Text(model.isGuest ? "Guest mode" : "Account profile")
-                            .font(.caption)
-                            .foregroundColor(MacroMeshTheme.muted)
-                            .lineLimit(1)
-                    }
-
-                    Spacer()
-
-                    Text(model.statusPillText)
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(model.statusPillTint.opacity(0.14))
-                        .foregroundColor(model.statusPillTint)
-                        .clipShape(Capsule())
-                        .accessibilityLabel(model.isGuest ? "Guest profile" : "Account profile")
-                }
-
-                HStack(spacing: 12) {
-                    SnapshotMetric(title: "Current weight", value: model.currentWeightText)
-                    SnapshotMetric(title: "Streak", value: model.streakText)
-                }
-            }
-        }
-    }
-}
-
-private struct FitnessSnapshotCard: View {
-    let model: ProfileDashboardModel
-    let onLogWeight: () -> Void
-
-    var body: some View {
-        AppCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline) {
-                    SectionHeader("Fitness snapshot", subtitle: "Weight trend is estimated from recent weigh-ins.")
-                    Spacer()
-                    Button(action: onLogWeight) {
-                        Label("Log weight", systemImage: "plus")
-                    }
-                    .buttonStyle(InlineCapsuleActionStyle())
-                    .accessibilityHint("Adds a new weight entry.")
-                }
-
-                HStack(spacing: 12) {
-                    SnapshotMetric(title: "Current", value: model.currentWeightText)
-                    SnapshotMetric(title: "Trend", value: "Building")
-                }
-
-                MacroMeshFootnote(model.weeklyTrendText)
-            }
-        }
-    }
-}
-
-private struct NutritionSnapshotCard: View {
-    let model: ProfileDashboardModel
-
-    var body: some View {
-        AppCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Nutrition targets", subtitle: "What you’re aiming for each day.")
-
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                    TargetTile(title: "Calories", value: model.calorieGoalText, subtitle: "Daily Target", icon: "flame.fill", tint: MacroMeshTheme.orange)
-                    TargetTile(title: "Protein", value: model.proteinGoalText, subtitle: "Muscle Support", icon: "bolt.heart.fill", tint: MacroMeshTheme.primary)
-                    TargetTile(title: "Carbs", value: model.carbsGoalText, subtitle: "Energy", icon: "leaf", tint: MacroMeshTheme.blue)
-                    TargetTile(title: "Fat", value: model.fatGoalText, subtitle: "Hormonal Health", icon: "drop.fill", tint: MacroMeshTheme.purple)
-                }
-
-                HStack(spacing: 12) {
-                    SnapshotMetric(title: "Today", value: model.todayCaloriesText)
-                    SnapshotMetric(title: "Adherence", value: model.adherenceText)
-                }
+        List {
+            Section("Goals") {
+                metric("Calories", value: model.calorieGoalText, tint: MacroMeshTokens.calories)
+                metric("Protein", value: model.proteinGoalText, tint: MacroMeshTokens.protein)
+                metric("Carbs", value: model.carbsGoalText, tint: MacroMeshTokens.carbs)
+                metric("Fat", value: model.fatGoalText, tint: MacroMeshTokens.fat)
+                metric("Today", value: model.todayCaloriesText)
+                metric("Adherence", value: model.adherenceText)
                 Text(model.todayMacrosText)
-                    .font(.caption)
-                    .foregroundColor(MacroMeshTheme.muted)
+                    .font(MacroMeshTokens.TypeStyle.footnote)
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
                     .accessibilityLabel("Macros today. \(model.todayMacrosText)")
+                ActionRow(title: "Update goals", systemImage: "target", action: onUpdateGoals)
+                ActionRow(title: "Weekly report", systemImage: "chart.line.uptrend.xyaxis", action: onWeeklyReport)
             }
-        }
-    }
-}
 
-private struct TargetTile: View {
-    let title: String
-    let value: String
-    let subtitle: String
-    let icon: String
-    let tint: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Image(systemName: icon)
-                    .foregroundColor(tint)
-                Spacer()
+            Section("Body") {
+                metric("Current weight", value: model.currentWeightText)
+                metric("Streak", value: model.streakText)
+                Text(model.weeklyTrendText)
+                    .font(.footnote)
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
+                ActionRow(title: "Log weight", systemImage: "scalemass", action: onLogWeight)
+                    .accessibilityHint("Adds a new weight entry.")
+                ActionRow(title: "Edit profile", systemImage: "person.crop.circle", action: onEditProfile)
             }
-            Text(value)
-                .font(.system(.title2, design: .rounded, weight: .bold))
-                .foregroundColor(MacroMeshTheme.text)
-                .minimumScaleFactor(0.75)
-            Text(title)
-                .font(.caption.weight(.bold))
-                .foregroundColor(MacroMeshTheme.muted)
-                .textCase(.uppercase)
-                .tracking(0.8)
-            Text(subtitle)
-                .font(.caption)
-                .foregroundColor(MacroMeshTheme.muted)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 118, alignment: .leading)
-        .background(MacroMeshTheme.cardSubtle.opacity(0.7))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
-}
 
-// WeeklyMomentumCard removed: Profile should stay focused on identity, goals, preferences, and account/actions.
+            Section("Food tools") {
+                ActionRow(title: "Custom foods", systemImage: "square.and.pencil", action: onCustomFoods)
+            }
 
-private struct ProfileActionsCard: View {
-    let onUpdateGoals: () -> Void
-    let onLogWeight: () -> Void
-    let onWeeklyReport: () -> Void
+            Section("Reminders") {
+                ActionRow(title: "Reminders", systemImage: "bell", action: onReminders)
+            }
 
-    var body: some View {
-        AppCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Actions", subtitle: "Do the next helpful thing.")
-                VStack(spacing: 10) {
-                    ActionRow(title: "Update goals", subtitle: "Adjust targets and protein preference", systemImage: "target", action: onUpdateGoals)
-                    ActionRow(title: "Log weight", subtitle: "One entry — trend will follow", systemImage: "scalemass", action: onLogWeight)
-                    ActionRow(title: "Weekly report", subtitle: "A quick scan of your last 7 days", systemImage: "chart.line.uptrend.xyaxis", action: onWeeklyReport)
+            Section("Account") {
+                VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
+                    Text(model.displayName)
+                        .font(MacroMeshTokens.TypeStyle.headline)
+                    Text(model.isGuest ? "Guest mode" : "Account profile")
+                        .font(.footnote)
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
                 }
+                accountRows()
+            }
+
+            Section("Privacy & About") {
+                privacyRows()
+                ActionRow(title: "Privacy & About", systemImage: "hand.raised", action: onPrivacyAbout)
             }
         }
+        .listStyle(.insetGrouped)
+        .accessibilityIdentifier("profile-settings")
+        .tint(MacroMeshTokens.accent)
     }
-}
 
-private struct PreferencesCard: View {
-    let onCustomFoods: () -> Void
-    let onReminders: () -> Void
-
-    var body: some View {
-        AppCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Preferences", subtitle: "Make MacroMesh feel like yours.")
-                VStack(spacing: 10) {
-                    ActionRow(title: "Custom foods", subtitle: "Create and reuse your staples", systemImage: "square.and.pencil", action: onCustomFoods)
-                    ActionRow(title: "Reminders", subtitle: "Turn notifications on or off", systemImage: "bell", action: onReminders)
+    private func metric(_ title: String, value: String, tint: Color = MacroMeshTokens.textPrimary) -> some View {
+        let text = Text(value)
+            .font(MacroMeshTokens.TypeStyle.numeric)
+            .foregroundStyle(tint)
+        return Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
+                    Text(title)
+                    text
                 }
-            }
-        }
-    }
-}
-
-private struct PrivacyCard: View {
-    let onPrivacyAbout: () -> Void
-
-    var body: some View {
-        AppCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Privacy", subtitle: "Export, delete, and learn more.")
-                ActionRow(title: "Privacy & About", subtitle: "Data, version, and app basics", systemImage: "hand.raised", action: onPrivacyAbout)
+                .accessibilityElement(children: .combine)
+            } else {
+                LabeledContent(title) { text }
             }
         }
     }
@@ -314,39 +182,31 @@ private struct PrivacyCard: View {
 
 private struct ActionRow: View {
     let title: String
-    let subtitle: String
     let systemImage: String
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
+            HStack(spacing: MacroMeshTokens.Space.sm) {
                 Image(systemName: systemImage)
-                    .foregroundColor(MacroMeshTheme.primary)
+                    .foregroundStyle(MacroMeshTokens.accent)
                     .frame(width: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(MacroMeshTheme.text)
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundColor(MacroMeshTheme.muted)
-                }
-                Spacer()
+                    .accessibilityHidden(true)
+                Text(title)
+                    .foregroundStyle(MacroMeshTokens.textPrimary)
+                Spacer(minLength: 4)
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
-                    .foregroundColor(MacroMeshTheme.muted)
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
+                    .accessibilityHidden(true)
             }
-            .padding(12)
-            .background(MacroMeshTheme.cardSubtle.opacity(0.7))
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
     }
 }
-
-// QuickActionTile replaced by ActionRow inside card sections.
 
 struct SnapshotMetric: View {
     let title: String
@@ -365,30 +225,5 @@ struct SnapshotMetric: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-    }
-}
-
-private struct InlineCapsuleActionStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.caption.weight(.semibold))
-            .foregroundColor(MacroMeshTheme.primary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(MacroMeshTheme.primary.opacity(configuration.isPressed ? 0.14 : 0.10))
-            .clipShape(Capsule())
-    }
-}
-
-private struct MacroMeshFootnote: View {
-    let text: String
-
-    init(_ text: String) { self.text = text }
-
-    var body: some View {
-        Text(text)
-            .font(.caption2)
-            .foregroundColor(MacroMeshTheme.muted)
-            .accessibilityLabel(text)
     }
 }
