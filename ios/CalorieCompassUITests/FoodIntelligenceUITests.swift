@@ -107,7 +107,8 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["MacroMesh: Saved. Ready for the next one?"].waitForExistence(timeout: 10))
         app.tabBars.buttons["Today"].tap()
         let target = app.descendants(matching: .any).matching(identifier: "today-calorie-target").firstMatch
-        let savedTarget = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value BEGINSWITH %@", "250 of 2309 calories"), object: target)
+        let savedTarget = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value MATCHES %@", "250 of 2,?309 calories.*"), object: target)
         await fulfillment(of: [savedTarget], timeout: 10)
         let streak = app.staticTexts["1d"]
         for _ in 0..<8 where !streak.isHittable { app.swipeUp() }
