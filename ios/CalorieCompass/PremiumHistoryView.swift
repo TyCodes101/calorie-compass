@@ -458,11 +458,13 @@ private struct HistoryWeeklySummary: Equatable {
         }
 
         let count = recent.count
+        // Average per logged day, not per meal: "Avg calories" next to a daily goal reads as a daily number.
         let avg: Int? = {
-            guard count > 0 else { return nil }
+            let loggedDays = Set(recent.map { calendar.startOfDay(for: $0.1) }).count
+            guard loggedDays > 0 else { return nil }
             let total = recent.reduce(0.0) { $0 + $1.0.safeTotalCalories }
-            let perMeal = total / Double(count)
-            return perMeal > 0 ? Int(perMeal.rounded()) : nil
+            let perDay = total / Double(loggedDays)
+            return perDay > 0 ? Int(perDay.rounded()) : nil
         }()
 
         let proteinByDay = Dictionary(grouping: recent) { (_, date) in
@@ -494,7 +496,7 @@ private struct HistoryWeeklySummaryCard: View {
 
                 HStack(spacing: 12) {
                     HistorySummaryPill(label: "Meals", value: "\(summary.mealsThisWeek)")
-                    HistorySummaryPill(label: "Avg calories", value: summary.averageCalories.map { "\($0)" } ?? "—")
+                    HistorySummaryPill(label: "Avg per day", value: summary.averageCalories.map { "\($0)" } ?? "—")
                 }
 
                 if let best = summary.bestProteinDayText {

@@ -4,6 +4,7 @@ import SwiftUI
 
 extension Notification.Name {
     static let calorieCompassMealsDidChange = Notification.Name("calorieCompassMealsDidChange")
+    static let calorieCompassMealMutationFailed = Notification.Name("calorieCompassMealMutationFailed")
 }
 
 enum MealTypeOption: String, CaseIterable, Identifiable {
@@ -269,6 +270,90 @@ struct MealRow: View {
             .foregroundColor(.secondary)
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// Self-contained edit and delete sheet for a saved meal, for screens that don't keep their own meal list (Today).
+/// Saves and deletes post `.calorieCompassMealsDidChange`, so Today and History refresh themselves.
+struct SavedMealEditorSheet: View {
+    @EnvironmentObject private var sessionStore: SessionStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var meal: MealResponse
+    @State private var isMutating = false
+    @State private var failureMessage: String?
+
+    init(meal: MealResponse) {
+        _meal = State(initialValue: meal)
+    }
+
+    var body: some View {
+        NavigationView {
+            VStack(spacing: 0) {
+                if let failureMessage {
+                    Text(failureMessage)
+                        .font(.caption)
+                        .foregroundColor(MacroMeshTheme.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 10)
+                        .accessibilityAddTraits(.updatesFrequently)
+                }
+                MealDetailView(meal: meal, isMutating: isMutating, onSave: save, onDelete: delete)
+                    .id(meal.updatedSignature)
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func save(_ original: MealResponse, _ request: PostMealRequest) {
+        guard let mealID = original.id, !isMutating else { return }
+        isMutating = true
+        failureMessage = nil
+        BackendService.updateMeal(id: mealID, request: request) { result in
+            DispatchQueue.main.async {
+                isMutating = false
+                switch result {
+                case .success(let response):
+                    if let updated = response.meal { meal = updated }
+                    NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                case .failure(let error):
+                    sessionStore.apply(error)
+                    failureMessage = RetryCopy.nonDestructiveFailure(action: "save those changes", error: error)
+                }
+            }
+        }
+    }
+
+    private func delete(_ target: MealResponse) {
+        guard let mealID = target.id, !isMutating else { return }
+        isMutating = true
+        BackendService.deleteMeal(id: mealID) { result in
+            DispatchQueue.main.async {
+                isMutating = false
+                switch result {
+                case .success:
+                    NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                case .failure(let error):
+                    sessionStore.apply(error)
+                    // MealDetailView already dismissed itself; tell Today so the user knows the meal is still there.
+                    NotificationCenter.default.post(
+                        name: .calorieCompassMealMutationFailed,
+                        object: RetryCopy.nonDestructiveFailure(action: "delete that meal", error: error)
+                    )
+                }
+            }
+        }
+    }
+}
+
+extension MealResponse {
+    /// Changes whenever the saved values change, so an open detail view resets to the new version after a save.
+    var updatedSignature: String {
+        [id ?? "", mealType ?? "", rawText ?? "", date ?? "", String(safeTotalCalories), String(items?.count ?? 0)].joined(separator: "|")
     }
 }
 
