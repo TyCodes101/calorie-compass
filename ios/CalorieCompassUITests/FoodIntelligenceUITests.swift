@@ -223,9 +223,13 @@ final class OnboardingUITests: XCTestCase {
         let lower = settings.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62))
         // A partially exposed row can be hittable while its center is covered by the tab bar.
         for _ in 0..<maxScrolls {
-            let frame = row.exists ? row.frame : .null
-            if row.isHittable, frame.minY >= top, frame.maxY <= bottom { break }
-            let (start, end) = !frame.isNull && frame.midY < top ? (upper, lower) : (lower, upper)
+            guard row.exists else {
+                app.swipeUp()
+                continue
+            }
+            let frame = row.frame
+            if frame.minY >= top, frame.maxY <= bottom, row.isHittable { break }
+            let (start, end) = frame.minY < top ? (upper, lower) : (lower, upper)
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
         }
         XCTAssertTrue(row.isHittable && row.frame.minY >= top && row.frame.maxY <= bottom,
