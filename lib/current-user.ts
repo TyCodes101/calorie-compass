@@ -57,23 +57,16 @@ async function readNativeSessionToken() {
   }
 }
 
-/** True when Prisma rejected a write because a unique constraint already holds the row. */
-function isUniqueConstraintError(error: unknown) {
-  return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2002';
-}
-
 /**
- * Pages and routes load several things in parallel, and each may be first to create the guest user or profile.
- * Prisma's upsert is not always a single atomic statement, so the losers of that race can hit the unique
- * constraint. Retrying once finds the winner's row and takes the update path.
+ * Pages and routes load several things in parallel, and each may be first to create the guest user or
+ * profile. An insert that skips duplicates (ON CONFLICT DO NOTHING) lets every request race safely and then
+ * read the one row that exists, with no unique-constraint error for Prisma to log on each new guest.
  */
-async function upsertWithConflictRetry<T>(upsert: () => Promise<T>): Promise<T> {
-  try {
-    return await upsert();
-  } catch (error) {
-    if (!isUniqueConstraintError(error)) throw error;
-    return upsert();
-  }
+async function createGuestUserIfMissing(email: string) {
+  await prisma.user.createMany({
+    skipDuplicates: true,
+    data: [{ name: getGuestPlaceholderName(), email, demo: true }],
+  });
 }
 
 async function getOrCreateGuestUserWithProfile() {
@@ -86,15 +79,8 @@ async function getOrCreateGuestUserWithProfile() {
   const existingUser = await prisma.user.findUnique({ where: { email }, include: { profile: true } });
   if (existingUser) return ensureProfileForUser(existingUser);
   if (!await canCreateCookieGuest(sessionId)) return null;
-  const user = await upsertWithConflictRetry(() => prisma.user.upsert({
-    where: { email },
-    update: {},
-    create: {
-      name: getGuestPlaceholderName(),
-      email,
-      demo: true,
-    },
-  }));
+  await createGuestUserIfMissing(email);
+  const user = await prisma.user.findUnique({ where: { email }, include: { profile: true } });
 
   return ensureProfileForUser(user);
 }
@@ -103,9 +89,9 @@ async function ensureProfileForUser<T extends { id: string; profile?: UserProfil
   if (!user) return null;
   if (user.profile) return { ...user, profile: user.profile };
 
-  const profile = await upsertWithConflictRetry(() => prisma.userProfile.upsert({
-    where: { userId: user.id },
-    create: {
+  await prisma.userProfile.createMany({
+    skipDuplicates: true,
+    data: [{
       userId: user.id,
       age: defaultProfileSettings.age ?? null,
       heightCm: defaultProfileSettings.heightCm ?? null,
@@ -115,9 +101,10 @@ async function ensureProfileForUser<T extends { id: string; profile?: UserProfil
       dailyCalorieGoal: defaultProfileSettings.dailyCalorieGoal,
       proteinGoal: defaultProfileSettings.proteinGoal,
       aiPreferenceNotes: defaultProfileSettings.nutritionPreferences ?? null,
-    },
-    update: {},
-  }));
+    }],
+  });
+  const profile = await prisma.userProfile.findUnique({ where: { userId: user.id } });
+  if (!profile) throw new Error('Guest profile could not be created.');
   return { ...user, profile };
 }
 
@@ -131,16 +118,8 @@ async function getOrCreateGuestUserId() {
   const existingUser = await prisma.user.findUnique({ where: { email }, select: { id: true } });
   if (existingUser) return existingUser;
   if (!await canCreateCookieGuest(sessionId)) return null;
-  return upsertWithConflictRetry(() => prisma.user.upsert({
-    where: { email },
-    update: {},
-    create: {
-      name: getGuestPlaceholderName(),
-      email,
-      demo: true,
-    },
-    select: { id: true },
-  }));
+  await createGuestUserIfMissing(email);
+  return prisma.user.findUnique({ where: { email }, select: { id: true } });
 }
 
 async function canCreateCookieGuest(sessionId: string) {

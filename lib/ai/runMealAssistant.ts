@@ -52,6 +52,7 @@ import { normalizeServingUnit as normalizeNutritionServingUnit, scaleNutritionIt
 import { buildLearnedFoodItem, isLearnedFoodItem, type LearnedFood } from '@/lib/nutrition/learnedFoods';
 import { splitHomemadeDish } from '@/lib/nutrition/homemadeDishes';
 import { applyStandardPortion } from '@/lib/nutrition/standardPortions';
+import { findMissingNamedToppings } from '@/lib/nutrition/namedToppings';
 
 const greetingRegex = /^(?:hi|hello|hey|yo|sup|good morning|good afternoon|good evening)\b/i;
 const continuationRegex = /^(?:and|also|plus|with|anyway|wait(?:\s+also)?|i also had|and i had|also add|throw in|add)\b/i;
@@ -10739,6 +10740,22 @@ function reattachParserEstimates(decision: MealAssistantModelOutput, parserItems
   return { ...decision, items };
 }
 
+// "Pancakes with syrup": a topping the person named but the parser folded away is logged as its own item.
+function addMissingNamedToppings(decision: MealAssistantModelOutput, message: string): MealAssistantModelOutput {
+  if (
+    !decision.should_lookup_nutrition
+    || !decision.contains_food_to_log
+    || decision.operations?.length
+    || !decision.items.length
+    || !decision.items.every((item) => item.action === 'add')
+    || !['new_food_item', 'add_to_current_meal', 'clarification_answer'].includes(decision.intent)
+  ) {
+    return decision;
+  }
+  const missing = findMissingNamedToppings(message, decision.items);
+  return missing.length ? { ...decision, items: [...decision.items, ...missing] } : decision;
+}
+
 function repairCollapsedMealDecision(
   decision: MealAssistantModelOutput,
   input: MealAssistantRunInput,
@@ -11557,6 +11574,7 @@ export async function runMealAssistant(
   decision = guardAssistantDecision(decision, workingInput);
   decision = repairCollapsedMealDecision(decision, workingInput, state);
   decision = reattachParserEstimates(decision, parserItems);
+  decision = addMissingNamedToppings(decision, workingInput.message);
   if (state.pendingClarification && decision.intent === 'new_food_item' && decision.should_lookup_nutrition) {
     decision = {
       ...decision,
