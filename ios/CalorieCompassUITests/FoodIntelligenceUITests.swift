@@ -85,23 +85,10 @@ final class FoodIntelligenceUITests: XCTestCase {
 
 final class OnboardingUITests: XCTestCase {
     @MainActor
-    func testSetupThenFirstMealUpdatesToday() {
-        let app = freshApp()
-        XCTAssertTrue(app.buttons["Get started"].waitForExistence(timeout: 10))
-        attach(app, "Welcome")
-        app.buttons["Get started"].tap()
-        attach(app, "About you")
-        enter("35", in: "setup-age", app: app)
-        enter("5", in: "setup-height", app: app)
-        enter("7", in: "setup-inches", app: app)
-        enter("150", in: "setup-weight", app: app)
-        app.buttons["Continue"].tap()
-        XCTAssertTrue(app.staticTexts["2309 cal"].waitForExistence(timeout: 5))
-        attach(app, "Goal")
-        app.buttons["Continue"].tap()
-        XCTAssertTrue(app.switches["reminder-lunch"].waitForExistence(timeout: 5))
-        attach(app, "Reminders in setup")
-        app.buttons["Not now"].tap()
+    func testSetupThenFirstMealUpdatesToday() async throws {
+        let fixture = freshApp()
+        let app = fixture.app
+        finishSetup(app)
         XCTAssertTrue(app.buttons["2 eggs and toast"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.tabBars.buttons["Log"].isSelected)
 
@@ -119,16 +106,30 @@ final class OnboardingUITests: XCTestCase {
         save.tap()
         XCTAssertTrue(app.staticTexts["MacroMesh: Saved. Ready for the next one?"].waitForExistence(timeout: 10))
         app.tabBars.buttons["Today"].tap()
-        let target = app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS %@", "250 of 2309 calories")).firstMatch
-        XCTAssertTrue(target.waitForExistence(timeout: 10))
+        let target = app.descendants(matching: .any).matching(identifier: "today-calorie-target").firstMatch
+        let savedTarget = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value BEGINSWITH %@", "250 of 2309 calories"), object: target)
+        await fulfillment(of: [savedTarget], timeout: 10)
         let streak = app.staticTexts["1d"]
         for _ in 0..<8 where !streak.isHittable { app.swipeUp() }
         XCTAssertTrue(streak.exists)
+        captureProfileSheets(app)
+
+        XCUIDevice.shared.press(.home)
+        let eventsURL = URL(string: "\(fixture.baseURL)/api/events")!
+        var recorded = [RecordedEvent]()
+        for _ in 0..<20 {
+            let (data, _) = try await URLSession.shared.data(from: eventsURL)
+            recorded = try JSONDecoder().decode(RecordedBatch.self, from: data).events
+            if recorded.contains(where: { $0.name == "meal_saved" }) { break }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        XCTAssertTrue(recorded.contains { $0.name == "onboarding_completed" })
+        XCTAssertTrue(recorded.contains { $0.name == "meal_saved" && $0.props?.isFirstMeal == true })
     }
 
     @MainActor
     func testSkipOffersSetupOnToday() {
-        let app = freshApp()
+        let app = freshApp().app
         XCTAssertTrue(app.buttons["Set up later"].waitForExistence(timeout: 10))
         app.buttons["Set up later"].tap()
         let setup = app.buttons["Start setup"]
@@ -139,13 +140,74 @@ final class OnboardingUITests: XCTestCase {
     }
 
     @MainActor
-    private func freshApp() -> XCUIApplication {
+    func testSetupAtLargestDynamicType() {
+        let app = freshApp(large: true).app
+        finishSetup(app, suffix: " · largest text")
+        XCTAssertTrue(app.tabBars.buttons["Log"].isSelected || app.buttons["2 eggs and toast"].waitForExistence(timeout: 5))
+        captureProfileSheets(app, suffix: " · largest text")
+    }
+
+    private struct RecordedBatch: Decodable { let events: [RecordedEvent] }
+    private struct RecordedEvent: Decodable {
+        struct Properties: Decodable { let isFirstMeal: Bool? }
+        let name: String
+        let props: Properties?
+    }
+
+    @MainActor
+    private func freshApp(large: Bool = false) -> (app: XCUIApplication, baseURL: String) {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--macromesh-onboarding-testing", "-AppleLocale", "en_US"]
-        app.launchEnvironment["CALORIE_COMPASS_BASE_URL"] = "http://127.0.0.1:8766/\(UUID().uuidString)"
+        if large {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        }
+        let url = "http://127.0.0.1:8766/\(UUID().uuidString)"
+        app.launchEnvironment["CALORIE_COMPASS_BASE_URL"] = url
         app.launch()
-        return app
+        return (app, url)
+    }
+
+    @MainActor
+    private func finishSetup(_ app: XCUIApplication, suffix: String = "") {
+        XCTAssertTrue(app.buttons["Get started"].waitForExistence(timeout: 10))
+        attach(app, "Welcome" + suffix)
+        app.buttons["Get started"].tap()
+        attach(app, "About you" + suffix)
+        enter("35", in: "setup-age", app: app)
+        enter("5", in: "setup-height", app: app)
+        enter("7", in: "setup-inches", app: app)
+        enter("150", in: "setup-weight", app: app)
+        app.buttons["Continue"].tap()
+        let target = app.descendants(matching: .any).matching(identifier: "setup-calorie-target").firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 5))
+        attach(app, "Goal" + suffix)
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.switches["reminder-lunch"].waitForExistence(timeout: 5))
+        attach(app, "Reminders in setup" + suffix)
+        app.buttons["Not now"].tap()
+        XCTAssertTrue(app.navigationBars["Log"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func captureProfileSheets(_ app: XCUIApplication, suffix: String = "") {
+        app.tabBars.buttons["Profile"].tap()
+        let reminders = app.buttons["Reminders"]
+        for _ in 0..<12 where !reminders.isHittable { app.swipeUp() }
+        XCTAssertTrue(reminders.exists)
+        reminders.tap()
+        XCTAssertTrue(app.navigationBars["Reminders"].waitForExistence(timeout: 5))
+        attach(app, "Profile reminders" + suffix)
+        app.buttons["Done"].tap()
+        let privacy = app.buttons["Privacy & About"]
+        for _ in 0..<8 where !privacy.isHittable { app.swipeUp() }
+        XCTAssertTrue(privacy.exists)
+        privacy.tap()
+        let usage = app.switches["Share anonymous usage stats"]
+        for _ in 0..<10 where !usage.isHittable { app.swipeUp() }
+        XCTAssertTrue(usage.exists)
+        attach(app, "Privacy" + suffix)
+        app.buttons["Done"].tap()
     }
 
     @MainActor

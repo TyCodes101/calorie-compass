@@ -145,6 +145,7 @@ struct ContentView: View {
                     targetRetryMessage = nil
                 }
                 dataOwnerID = userID
+                MealReminderScheduler.shared.prepareOwner(userID)
                 loadSetupProfile()
                 if scenePhase == .active { recordUsageOpen() }
             }
@@ -193,7 +194,7 @@ struct ContentView: View {
         } else {
             pendingGoalData = try? JSONEncoder().encode(PendingGoalSetup(owner: owner, candidate: candidate, targets: result.targets))
         }
-        UserDefaults.standard.set(result.sex, forKey: OnboardingState.sexKey)
+        (OnboardingSimulation.defaults ?? .standard).set(result.sex, forKey: OnboardingState.sexKey)
         let goal = switch result.goal {
         case "LOSE_WEIGHT": "lose"
         case "GAIN_MUSCLE": "gain"

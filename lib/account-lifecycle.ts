@@ -9,7 +9,7 @@ type ReusableMealRecord = { id: string; sourceMealId: string | null };
 type DailyLogRecord = { id: string; date: Date };
 type ExportRecord = Record<string, unknown>;
 
-type LifecycleTransaction = {
+export type LifecycleTransaction = {
   user: {
     findUnique: (args: unknown) => Promise<GuestUserRecord | null>;
     delete: (args: unknown) => Promise<unknown>;
@@ -260,6 +260,33 @@ export async function migrateGuestDataToAccount({
   accountUserId: string;
   client?: Pick<LifecyclePrisma, '$transaction'>;
 }): Promise<GuestMigrationResult> {
+  if (!guestSessionId) {
+    return { accountUserId, guestUserId: null, migrated: emptyCounts(), skipped: emptyCounts(), status: 'no_guest_session' };
+  }
+  return client.$transaction(tx => moveGuestData(tx, accountUserId, {
+    cookieSessionId: guestSessionId,
+  }));
+}
+
+type NativeGuestUpgrade = { userId: string; tokenHash: string };
+
+export async function migrateVerifiedNativeGuest(
+  tx: LifecycleTransaction,
+  accountUserId: string,
+  guest: NativeGuestUpgrade,
+  now: Date,
+) {
+  const result = await moveGuestData(tx, accountUserId, { nativeGuest: guest, now });
+  if (result.status !== 'migrated' && result.status !== 'already_migrated') {
+    throw new Error('Native guest transfer could not be completed.');
+  }
+}
+
+async function moveGuestData(
+  tx: LifecycleTransaction,
+  accountUserId: string,
+  source: { cookieSessionId: string } | { nativeGuest: NativeGuestUpgrade; now: Date },
+): Promise<GuestMigrationResult> {
   const base = {
     accountUserId,
     guestUserId: null,
@@ -267,77 +294,83 @@ export async function migrateGuestDataToAccount({
     skipped: emptyCounts(),
   };
 
-  if (!guestSessionId) {
+  const guestUser = await tx.user.findUnique({
+    where: 'nativeGuest' in source ? { id: source.nativeGuest.userId } : { email: buildGuestUserEmail(source.cookieSessionId) },
+    select: { id: true, email: true, demo: true },
+  });
+
+  if (!guestUser) {
     return {
       ...base,
-      status: 'no_guest_session',
+      status: 'no_guest_user',
     };
   }
 
-  return client.$transaction(async (tx) => {
-    const guestUser = await tx.user.findUnique({
-      where: { email: buildGuestUserEmail(guestSessionId) },
-      select: { id: true, email: true, demo: true },
-    });
-
-    if (!guestUser) {
-      return {
-        ...base,
-        status: 'no_guest_user',
-      };
-    }
-
-    if (guestUser.id === accountUserId) {
-      return {
-        ...base,
-        status: 'already_migrated',
-        guestUserId: guestUser.id,
-      };
-    }
-
-    if (!isGuestUser(guestUser)) {
-      return {
-        ...base,
-        status: 'unsafe_guest_user',
-        guestUserId: guestUser.id,
-      };
-    }
-
-    const migrated = emptyCounts();
-    const skipped = emptyCounts();
-
-    const profileResult = await moveProfile({ tx, guestUserId: guestUser.id, accountUserId });
-    migrated.profile = profileResult.migrated;
-    skipped.profile = profileResult.skipped;
-
-    const mealResult = await tx.meal.updateMany({
-      where: { userId: guestUser.id },
-      data: { userId: accountUserId },
-    });
-    migrated.meals = mealResult.count;
-
-    const reusableMealResult = await moveReusableMeals({ tx, guestUserId: guestUser.id, accountUserId });
-    migrated.reusableMeals = reusableMealResult.migrated;
-    skipped.reusableMeals = reusableMealResult.skipped;
-
-    const dailyLogResult = await moveDailyLogs({ tx, guestUserId: guestUser.id, accountUserId });
-    migrated.dailyLogs = dailyLogResult.migrated;
-    skipped.dailyLogs = dailyLogResult.skipped;
-
-    const weightEntryResult = await tx.weightEntry.updateMany({
-      where: { userId: guestUser.id },
-      data: { userId: accountUserId },
-    });
-    migrated.weightEntries = weightEntryResult.count;
-
+  if (guestUser.id === accountUserId) {
     return {
-      status: hasAnyCount(migrated) ? 'migrated' : 'already_migrated',
-      accountUserId,
+      ...base,
+      status: 'already_migrated',
       guestUserId: guestUser.id,
-      migrated,
-      skipped,
     };
+  }
+
+  if (!isGuestUser(guestUser)) {
+    return {
+      ...base,
+      status: 'unsafe_guest_user',
+      guestUserId: guestUser.id,
+    };
+  }
+
+  if ('nativeGuest' in source) {
+    // Consume the verified guest session in the same transaction as the transfer.
+    // Concurrent attempts with the same guest credential cannot move the same data twice.
+    const claim = await tx.nativeSession.updateMany({
+      where: {
+        userId: guestUser.id,
+        tokenHash: source.nativeGuest.tokenHash,
+        revokedAt: null,
+        expiresAt: { gt: source.now },
+      },
+      data: { revokedAt: source.now },
+    });
+    if (claim.count !== 1) return { ...base, status: 'no_guest_session' };
+  }
+
+  const migrated = emptyCounts();
+  const skipped = emptyCounts();
+
+  const profileResult = await moveProfile({ tx, guestUserId: guestUser.id, accountUserId });
+  migrated.profile = profileResult.migrated;
+  skipped.profile = profileResult.skipped;
+
+  const mealResult = await tx.meal.updateMany({
+    where: { userId: guestUser.id },
+    data: { userId: accountUserId },
   });
+  migrated.meals = mealResult.count;
+
+  const reusableMealResult = await moveReusableMeals({ tx, guestUserId: guestUser.id, accountUserId });
+  migrated.reusableMeals = reusableMealResult.migrated;
+  skipped.reusableMeals = reusableMealResult.skipped;
+
+  const dailyLogResult = await moveDailyLogs({ tx, guestUserId: guestUser.id, accountUserId });
+  migrated.dailyLogs = dailyLogResult.migrated;
+  skipped.dailyLogs = dailyLogResult.skipped;
+
+  const weightEntryResult = await tx.weightEntry.updateMany({
+    where: { userId: guestUser.id },
+    data: { userId: accountUserId },
+  });
+  migrated.weightEntries = weightEntryResult.count;
+
+  return {
+    status: hasAnyCount(migrated) ? 'migrated' : 'already_migrated',
+    accountUserId,
+    guestUserId: guestUser.id,
+    migrated,
+    skipped,
+  };
 }
 
 function toIso(value: unknown) {

@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 const defaults = { name: 'Guest', goal: 'MAINTAIN', activityLevel: 'MODERATE', dailyCalorieGoal: 2200, proteinGoal: 160 };
 const profiles = new Map();
 const meals = new Map();
+const usage = new Map();
 
 createServer(async (request, response) => {
   const [, run, ...parts] = new URL(request.url, 'http://127.0.0.1:8766').pathname.split('/');
@@ -50,6 +51,11 @@ createServer(async (request, response) => {
     return send(200, { meal: entry });
   }
   if (path === '/api/meals') return send(200, { meals: meals.has(run) ? [meals.get(run)] : [] });
-  if (path === '/api/events') return send(202, { accepted: (await body()).events.length });
+  if (path === '/api/events' && request.method === 'POST') {
+    const batch = (await body()).events;
+    usage.set(run, [...(usage.get(run) ?? []), ...batch]);
+    return send(202, { accepted: batch.length });
+  }
+  if (path === '/api/events') return send(200, { events: usage.get(run) ?? [] });
   return send(404, { error: 'Not found in onboarding test server.' });
 }).listen(8766, '127.0.0.1');

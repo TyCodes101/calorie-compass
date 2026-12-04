@@ -144,6 +144,9 @@ struct MealManagementView: View {
                 case .success(let response):
                     if let updated = response.meal, let index = meals.firstIndex(where: { $0.stableID == mealID }) {
                         meals[index] = updated
+                        if let date = updated.localMealDate {
+                            MealReminderScheduler.shared.didSave(type: updated.mealType, id: mealID, date: date)
+                        }
                     }
                     mutationMessage = "Meal updated. Today and History refreshed."
                     if let kind = MealUsageSource.correction(from: meal.items ?? [], to: request.items) {
@@ -169,6 +172,7 @@ struct MealManagementView: View {
                 switch result {
                 case .success:
                     meals.removeAll { $0.stableID == mealID }
+                    MealReminderScheduler.shared.didDelete(id: mealID)
                     mutationMessage = "Meal deleted. Today and History refreshed."
                     Telemetry.shared.record(.corrected, ["kind": .text("delete")])
                     MealRatingPrompt.recordCorrection()

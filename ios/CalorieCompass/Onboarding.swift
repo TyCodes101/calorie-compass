@@ -64,7 +64,7 @@ struct GoalSetupDraft {
     var pace = 1.0
     var highProtein = true
 
-    init(profile: ProfileData?, locale: Locale = .current, sex: String = UserDefaults.standard.string(forKey: OnboardingState.sexKey) ?? "NEUTRAL") {
+    init(profile: ProfileData?, locale: Locale = .current, sex: String = (OnboardingSimulation.defaults ?? .standard).string(forKey: OnboardingState.sexKey) ?? "NEUTRAL") {
         self.locale = locale
         self.sex = sex
         name = profile?.name ?? ""
@@ -204,6 +204,7 @@ struct GoalTargetFields: View {
             if let targets = draft.result?.targets {
                 Section("Daily targets") {
                     LabeledContent("Calories", value: "\(targets.dailyCalorieGoal) cal")
+                        .accessibilityIdentifier("setup-calorie-target")
                     LabeledContent("Protein", value: "\(targets.proteinGoal) g")
                     LabeledContent("Carbs", value: "\(targets.carbsGoal) g")
                     LabeledContent("Fat", value: "\(targets.fatGoal) g")
@@ -273,6 +274,9 @@ struct FirstRunSetup: View {
             .toolbar {
                 if step != .welcome {
                     ToolbarItem(placement: .topBarLeading) { Button("Back", action: goBack).disabled(saving) }
+                }
+                if keyboardField != nil {
+                    ToolbarItem(placement: .topBarTrailing) { Button("Set up later") { onSkip(step) } }
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()

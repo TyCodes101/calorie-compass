@@ -1460,7 +1460,7 @@ class BackendService {
     }
 
     static func signInWithApple(identityToken: String, authorizationCode: String?, completion: @escaping (Result<NativeAppleAuthResponse, Error>) -> Void) {
-        guard var urlRequest = request(path: "api/auth/apple/native", method: "POST", includeNativeSession: false) else { completion(.failure(BackendError.badURL)); return }
+        guard var urlRequest = request(path: "api/auth/apple/native", method: "POST") else { completion(.failure(BackendError.badURL)); return }
         let body = NativeAppleAuthRequest(identityToken: identityToken, authorizationCode: authorizationCode)
         do { urlRequest.httpBody = try JSONEncoder().encode(body) } catch { completion(.failure(error)); return }
         perform(urlRequest, completion: completion)

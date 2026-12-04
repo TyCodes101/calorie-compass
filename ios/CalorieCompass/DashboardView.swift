@@ -200,6 +200,7 @@ struct DashboardView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Calories")
             .accessibilityValue("\(used.displayWhole) of \(goal.displayWhole) calories, \(percent.displayWhole) percent")
+            .accessibilityIdentifier("today-calorie-target")
     }
 
     private func remainingCalories(_ remaining: Double) -> some View {

@@ -17,7 +17,7 @@ function isNativeClientRequest(request: NextRequest) {
 }
 
 export function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname === '/api/version' || request.nextUrl.pathname === '/api/session/guest'
+  if (request.nextUrl.pathname === '/api/version' || request.nextUrl.pathname === '/api/session/guest' || request.nextUrl.pathname === '/api/events'
     || request.cookies.get(guestSessionCookieName)?.value || isNativeClientRequest(request)) {
     return NextResponse.next();
   }

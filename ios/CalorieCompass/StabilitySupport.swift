@@ -130,8 +130,12 @@ final class Telemetry {
     static let installKey = "macroMesh.telemetry.installId"
     static let openedKey = "macroMesh.telemetry.hasOpened"
     static let savedKey = "macroMesh.telemetry.hasSavedMeal"
-    static let shared = Telemetry(defaults: .standard, file: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)
-        .first?.appendingPathComponent("MacroMesh/usage-events.json"))
+    static let shared: Telemetry = {
+        if let testDefaults = OnboardingSimulation.defaults { return Telemetry(defaults: testDefaults) }
+        let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)
+            .first?.appendingPathComponent("MacroMesh/usage-events.json")
+        return Telemetry(defaults: .standard, file: file)
+    }()
 
     private let defaults: UserDefaults
     private let file: URL?
@@ -156,7 +160,7 @@ final class Telemetry {
     private var enabled: Bool {
         !deletedThisSession && (defaults.object(forKey: Self.preferenceKey) as? Bool ?? true) &&
             !ProcessInfo.processInfo.arguments.contains("--macromesh-ui-testing") &&
-            !ProcessInfo.processInfo.arguments.contains("--macromesh-onboarding-testing")
+            (!ProcessInfo.processInfo.arguments.contains("--macromesh-onboarding-testing") || OnboardingSimulation.defaults != nil)
     }
 
     private var installID: String {

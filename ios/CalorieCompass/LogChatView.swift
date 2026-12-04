@@ -1090,6 +1090,7 @@ struct LogChatView: View {
                 switch result {
                 case .success:
                     recentSavedMeal = nil
+                    MealReminderScheduler.shared.didDelete(id: mealID)
                     Telemetry.shared.record(.corrected, ["kind": .text("delete")])
                     MealRatingPrompt.recordCorrection()
                     assistantState = MealAssistantState()
@@ -1193,7 +1194,10 @@ struct LogChatView: View {
                     messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "Saved. Ready for the next one?"))
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     UIAccessibility.post(notification: .announcement, argument: "Meal saved")
-                    if response.meal != nil { MealReminderScheduler.shared.didSave(type: req.meal_type) }
+                    if let id = response.meal?.id ?? response.existingMealId, response.localOnly != true {
+                        MealReminderScheduler.shared.didSave(type: response.meal?.mealType ?? req.meal_type,
+                            id: id, date: response.meal?.localMealDate ?? Date())
+                    }
                     if response.localOnly != true && (response.meal != nil || response.existingMealId != nil) {
                         Telemetry.shared.savedMeal(source: source, count: requestItems.count, edited: edited)
                         if MealRatingPrompt.successfulSave(onboarding: showingOnboarding,

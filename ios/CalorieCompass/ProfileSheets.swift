@@ -207,9 +207,10 @@ struct MealReminderSettings: Codable, Equatable {
     func minutes(for slot: ReminderSlot) -> Int { times[slot] ?? slot.defaultTime }
 }
 
-struct ReminderMeal: Equatable {
+struct ReminderMeal: Codable, Equatable {
     let type: String?
     let loggedAt: Date
+    var id: String? = nil
 
     func slot(in calendar: Calendar) -> ReminderSlot? {
         if let type, !type.isEmpty { return ReminderSlot.meals.first { $0.rawValue == type.lowercased() } }
@@ -243,6 +244,11 @@ struct SystemMealNotificationCenter: MealNotificationCenter {
 final class MealReminderScheduler: ObservableObject {
     static let shared = MealReminderScheduler(center: SystemMealNotificationCenter())
     static let prefix = "macromesh.meal."
+    private static let mealCacheKey = "macroMesh.reminders.today"
+    private struct MealCache: Codable {
+        let owner: String?
+        let entries: [ReminderMeal]
+    }
     @Published private(set) var settings: MealReminderSettings
     @Published private(set) var authorization: UNAuthorizationStatus = .notDetermined
     @Published private(set) var requestingPermission = false
@@ -250,6 +256,7 @@ final class MealReminderScheduler: ObservableObject {
     private let center: any MealNotificationCenter
     private let defaults: UserDefaults
     private var meals: [ReminderMeal] = []
+    private var owner: String?
     private var revision = 0
     private var mealRevision = 0
     private var resetVersion = 0
@@ -261,6 +268,10 @@ final class MealReminderScheduler: ObservableObject {
         self.defaults = defaults
         settings = defaults.data(forKey: MealReminderSettings.key)
             .flatMap { try? JSONDecoder().decode(MealReminderSettings.self, from: $0) } ?? MealReminderSettings()
+        if let data = defaults.data(forKey: Self.mealCacheKey), let cache = try? JSONDecoder().decode(MealCache.self, from: data) {
+            owner = cache.owner
+            meals = cache.entries
+        }
     }
 
     var allowed: Bool { [.authorized, .provisional, .ephemeral].contains(authorization) }
@@ -298,10 +309,20 @@ final class MealReminderScheduler: ObservableObject {
         resetVersion += 1
         mealRevision += 1
         meals = []
+        owner = nil
         settings = MealReminderSettings()
         pendingDestination = nil
         defaults.removeObject(forKey: MealReminderSettings.key)
+        defaults.removeObject(forKey: Self.mealCacheKey)
         rebuild()
+    }
+
+    func prepareOwner(_ userID: String) {
+        guard owner != userID else { return }
+        owner = userID
+        meals = []
+        saveMealCache()
+        refreshMeals()
     }
 
     func refreshMeals() {
@@ -316,16 +337,34 @@ final class MealReminderScheduler: ObservableObject {
                 guard let self, self.mealRevision == requestedRevision, case .success(let entries) = result else { return }
                 self.meals = entries.compactMap { meal in
                     guard let date = meal.localMealDate else { return nil }
-                    return ReminderMeal(type: meal.mealType, loggedAt: date)
+                    return ReminderMeal(type: meal.mealType, loggedAt: date, id: meal.id)
                 }
+                self.saveMealCache()
                 self.rebuild()
             }
         }
     }
 
-    func didSave(type: String) {
-        meals.append(ReminderMeal(type: type, loggedAt: Date()))
+    func didSave(type: String?, id: String, date: Date) {
+        meals.removeAll { $0.id == id }
+        meals.append(ReminderMeal(type: type, loggedAt: date, id: id))
+        saveMealCache()
         rebuild()
+    }
+
+    func didDelete(id: String) {
+        meals.removeAll { $0.id == id }
+        saveMealCache()
+        rebuild()
+    }
+
+    private func saveMealCache() {
+        let today = meals.filter { Calendar.autoupdatingCurrent.isDateInToday($0.loggedAt) }
+        if today.isEmpty {
+            defaults.removeObject(forKey: Self.mealCacheKey)
+        } else {
+            defaults.set(try? JSONEncoder().encode(MealCache(owner: owner, entries: today)), forKey: Self.mealCacheKey)
+        }
     }
 
     func rebuild() {
