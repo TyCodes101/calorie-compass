@@ -33,10 +33,13 @@ final class DesignTourUITests: XCTestCase {
         reveal(review, in: app)
         capture(app, "05-review-mixed-sources")
         let save = app.buttons["Save meal"]
-        reveal(save, in: app)
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        XCTAssertTrue(save.isHittable)
         save.tap()
-        XCTAssertTrue(app.staticTexts["MacroMesh: Saved. Ready for the next one?"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Meal saved"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)
         capture(app, "06-save-confirmation")
+        waitForTarget(app, calories: "2010")
 
         app.tabBars.buttons["History"].tap()
         XCTAssertTrue(app.scrollViews["Meal history"].waitForExistence(timeout: 10))

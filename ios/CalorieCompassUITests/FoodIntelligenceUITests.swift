@@ -60,7 +60,8 @@ final class FoodIntelligenceUITests: XCTestCase {
         let retry = app.buttons["Retry"].firstMatch
         XCTAssertTrue(retry.waitForExistence(timeout: 3))
         retry.tap()
-        XCTAssertTrue(app.staticTexts["MacroMesh: Saved. Ready for the next one?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Meal saved"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)
 
         app.tabBars.buttons["History"].tap()
         let historyList = app.scrollViews["Meal history"]
@@ -107,7 +108,8 @@ final class OnboardingUITests: XCTestCase {
         for _ in 0..<5 where !save.isHittable { app.swipeUp() }
         XCTAssertTrue(save.exists)
         save.tap()
-        XCTAssertTrue(app.staticTexts["MacroMesh: Saved. Ready for the next one?"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Meal saved"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)
         app.tabBars.buttons["Today"].tap()
         let target = app.descendants(matching: .any).matching(identifier: "today-calorie-target").firstMatch
         let savedTarget = XCTNSPredicateExpectation(

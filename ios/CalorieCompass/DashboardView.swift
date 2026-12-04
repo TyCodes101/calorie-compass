@@ -72,6 +72,7 @@ struct DashboardView: View {
     var targetRetryMessage: String? = nil
     var sessionStatus: SessionBannerModel?
     var dismissSessionStatus: (() -> Void)?
+    var showMealSaveConfirmation = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -132,6 +133,19 @@ struct DashboardView: View {
             }
             .refreshable { refreshDashboard() }
             .background(MacroMeshTokens.groupedBackground)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if showMealSaveConfirmation {
+                    Label("Meal saved", systemImage: "checkmark.circle.fill")
+                        .font(MacroMeshTokens.TypeStyle.callout.weight(.semibold))
+                        .foregroundStyle(MacroMeshTokens.verified)
+                        .padding(.horizontal, MacroMeshTokens.Space.md)
+                        .padding(.vertical, MacroMeshTokens.Space.xs)
+                        .background(MacroMeshTokens.surface, in: Capsule())
+                        .padding(.bottom, MacroMeshTokens.Space.xs)
+                        .frame(maxWidth: .infinity)
+                        .background(MacroMeshTokens.groupedBackground)
+                }
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) { loggingDock }
             .toolbar(.hidden, for: .navigationBar)
             .onAppear {

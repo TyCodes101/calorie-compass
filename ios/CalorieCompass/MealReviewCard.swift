@@ -380,14 +380,7 @@ struct FoodTrustBadge: View {
 
 struct MealReviewCard: View {
     static let reviewTitle = "Review meal"
-
     @Binding var items: [MealItem]
-    @Binding var showCard: Bool
-    @State private var isSaving = false
-    @State private var error: String?
-    var isSavingExternally = false
-    var onConfirm: ([MealItem]) -> Void
-    var onCancel: () -> Void
 
     private var totalCalories: Double { items.reduce(0) { $0 + $1.calories } }
     private var totalProtein: Double { items.reduce(0) { $0 + $1.protein } }
@@ -403,138 +396,102 @@ struct MealReviewCard: View {
     }
 
     var body: some View {
-        if !showCard {
-            EmptyView()
-        } else {
-            AppCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 11) {
-                    HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: "checkmark.seal.fill")
-                            .font(.subheadline.weight(.bold))
-                            .foregroundColor(MacroMeshTheme.primary)
-                            .frame(width: 32, height: 32)
-                            .background(MacroMeshTheme.primary.opacity(0.12))
-                            .clipShape(Circle())
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(Self.reviewTitle)
-                                .font(.headline.weight(.bold))
-                                .foregroundColor(MacroMeshTheme.text)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.85)
-                            Text("Check serving sizes and confidence. Nothing is saved until you confirm.")
-                                .font(.caption2)
-                                .foregroundColor(MacroMeshTheme.muted)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer()
-                        Text("\(totalCalories.displayWhole) cal")
-                            .font(.title3.weight(.semibold))
-                            .foregroundColor(MacroMeshTheme.primary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.82)
-                    }
-
-                    HStack(spacing: 6) {
-                        ReviewMacroPill(label: "Protein", value: totalProtein)
-                        ReviewMacroPill(label: "Carbs", value: totalCarbs)
-                        ReviewMacroPill(label: "Fat", value: totalFat)
-                    }
-
-                    VStack(spacing: 9) {
-                        ForEach(items.indices, id: \.self) { idx in
-                            let trust = FoodTrustPresentation.build(
-                                sourceType: items[idx].sourceType,
-                                sourceName: items[idx].source,
-                                providerUsed: items[idx].providerUsed,
-                                matchType: items[idx].matchType,
-                                usedAiFallback: items[idx].usedAiFallback,
-                                isTrusted: items[idx].isTrusted,
-                                reviewStatus: items[idx].reviewStatus,
-                                modifierResolution: items[idx].modifierResolution
-                            )
-                            HStack(alignment: .top, spacing: 10) {
-                                FoodAvatar(name: items[idx].name)
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(items[idx].name)
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundColor(MacroMeshTheme.text)
-                                        .lineLimit(3)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    Text(servingText(for: items[idx]))
-                                        .font(.caption)
-                                        .foregroundColor(MacroMeshTheme.muted)
-                                    HStack(spacing: 6) {
-                                        FoodTrustBadge(presentation: trust)
-                                        Text("\(Int(items[idx].calories)) cal")
-                                            .font(.caption.weight(.semibold))
-                                            .foregroundColor(MacroMeshTheme.primaryDark)
-                                    }
-                                    Text(trust.explanation)
-                                        .font(.caption2)
-                                        .foregroundColor(MacroMeshTheme.muted)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                        .accessibilityLabel("\(trust.badge). \(trust.explanation)")
-                                    if !items[idx].requestedModifiers.isEmpty {
-                                        Text("Requested: \(items[idx].requestedModifiers.joined(separator: ", "))")
-                                            .font(.caption2)
-                                            .foregroundColor(MacroMeshTheme.orange)
-                                            .fixedSize(horizontal: false, vertical: true)
-                                    }
-                                    ServingAdjuster(item: $items[idx])
-                                }
-                                Spacer()
-                                Button {
-                                    items.remove(at: idx)
-                                } label: {
-                                    Image(systemName: "xmark")
-                                        .font(.caption.weight(.bold))
-                                        .foregroundColor(Color.red.opacity(0.78))
-                                        .frame(width: 28, height: 28)
-                                        .background(Color.red.opacity(0.08))
-                                        .clipShape(Circle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Remove \(items[idx].name)")
-                            }
-                            .padding(11)
-                            .background(MacroMeshTheme.card.opacity(0.92))
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .stroke(MacroMeshTheme.border, lineWidth: 1)
-                            )
-                        }
-                    }
-
-                    Text(items.isEmpty ? "No items left in this draft." : "\(trustedCount) of \(items.count) items matched with high-confidence or trusted nutrition data.")
-                        .font(.caption)
-                        .foregroundColor(MacroMeshTheme.muted)
-
-                    if let error {
-                        Text(error).font(.caption).foregroundColor(.red)
-                    }
-
-                    HStack(spacing: 12) {
-                        Button("Cancel", action: onCancel)
-                            .buttonStyle(SecondaryCTAButtonStyle())
-                        Button(action: saveMeal) {
-                            if isSaving || isSavingExternally { ProgressView().tint(.white) } else { Text("Save meal") }
-                        }
-                        .buttonStyle(PrimaryCTAButtonStyle())
-                        .disabled(isSaving || isSavingExternally || items.isEmpty)
-                    }
+        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.sm) {
+            MMCard {
+                VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xs) {
+                    Text(Self.reviewTitle)
+                        .font(MacroMeshTokens.TypeStyle.headline)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("\(totalCalories.displayWhole) kcal")
+                        .font(MacroMeshTokens.TypeStyle.display)
+                        .foregroundStyle(MacroMeshTokens.accent)
+                    ReviewMacroSummary(protein: totalProtein, carbs: totalCarbs, fat: totalFat)
+                    Text("Check serving sizes and confidence. Nothing is saved until you confirm.")
+                        .font(MacroMeshTokens.TypeStyle.footnote)
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .accessibilityElement(children: .contain)
             }
+
+            ForEach($items) { $item in
+                MealReviewItemRow(item: $item) { id in
+                    items.removeAll { $0.id == id }
+                }
+            }
+
+            Text(items.isEmpty ? "No items left in this draft." : "\(trustedCount) of \(items.count) items matched with high-confidence or trusted nutrition data.")
+                .font(MacroMeshTokens.TypeStyle.footnote)
+                .foregroundStyle(MacroMeshTokens.textSecondary)
         }
+        .accessibilityElement(children: .contain)
+    }
+}
+
+private struct MealReviewItemRow: View {
+    @Binding var item: MealItem
+    let onRemove: (MealItem.ID) -> Void
+
+    private var trust: FoodTrustPresentation {
+        FoodTrustPresentation.build(
+            sourceType: item.sourceType,
+            sourceName: item.source,
+            providerUsed: item.providerUsed,
+            matchType: item.matchType,
+            usedAiFallback: item.usedAiFallback,
+            isTrusted: item.isTrusted,
+            reviewStatus: item.reviewStatus,
+            modifierResolution: item.modifierResolution
+        )
     }
 
-    private func saveMeal() {
-        guard !isSaving, !isSavingExternally, !items.isEmpty else { return }
-        isSaving = true
-        error = nil
-        onConfirm(items)
-        isSaving = false
+    var body: some View {
+        MMCard {
+            VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xs) {
+                HStack(alignment: .top, spacing: MacroMeshTokens.Space.xs) {
+                    Text(item.name)
+                        .font(MacroMeshTokens.TypeStyle.headline)
+                        .foregroundStyle(MacroMeshTokens.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button(role: .destructive) { onRemove(item.id) } label: {
+                        Image(systemName: "xmark")
+                            .foregroundStyle(MacroMeshTokens.textSecondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Remove \(item.name)")
+                }
+
+                Text("\(Int(item.calories)) kcal")
+                    .font(MacroMeshTokens.TypeStyle.numeric)
+                    .foregroundStyle(MacroMeshTokens.textPrimary)
+                ReviewMacroSummary(protein: item.protein, carbs: item.carbs, fat: item.fat)
+                Text(servingText(for: item))
+                    .font(MacroMeshTokens.TypeStyle.callout)
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
+                ServingAdjuster(item: $item)
+
+                FoodTrustBadge(presentation: trust)
+                Text(trust.explanation)
+                    .font(MacroMeshTokens.TypeStyle.footnote)
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel("\(trust.badge). \(trust.explanation)")
+                if trust.tone == .review, let notes = item.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
+                    Text(notes)
+                        .font(MacroMeshTokens.TypeStyle.footnote)
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !item.requestedModifiers.isEmpty {
+                    Text("Requested: \(item.requestedModifiers.joined(separator: ", "))")
+                        .font(MacroMeshTokens.TypeStyle.footnote)
+                        .foregroundStyle(MacroMeshTokens.warning)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
     }
 
     private func servingText(for item: MealItem) -> String {
@@ -547,49 +504,86 @@ struct MealReviewCard: View {
     }
 }
 
+private struct ReviewMacroSummary: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let protein: Double
+    let carbs: Double
+    let fat: Double
+
+    var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: MacroMeshTokens.Space.sm))
+        layout {
+            macro(label: "Protein", value: protein, tint: MacroMeshTokens.protein)
+            macro(label: "Carbs", value: carbs, tint: MacroMeshTokens.carbs)
+            macro(label: "Fat", value: fat, tint: MacroMeshTokens.fat)
+        }
+    }
+
+    private func macro(label: String, value: Double, tint: Color) -> some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(tint)
+                .frame(width: 6, height: 6)
+                .accessibilityHidden(true)
+            Text("\(label) \(value.displayWhole) g")
+                .font(MacroMeshTokens.TypeStyle.footnote.monospacedDigit())
+                .foregroundStyle(MacroMeshTokens.textSecondary)
+        }
+    }
+}
+
 struct ServingAdjuster: View {
     @Binding var item: MealItem
     @State private var unitDraft: String = ""
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: 6) {
-            Button {
-                item.applyServing(quantity: item.quantity - stepSize)
-            } label: {
-                Image(systemName: "minus")
-                    .font(.caption.weight(.bold))
-                    .frame(width: 28, height: 28)
-                    .background(MacroMeshTheme.primary.opacity(0.12))
-                    .clipShape(Circle())
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: MacroMeshTokens.Space.xs))
+            : AnyLayout(HStackLayout(spacing: MacroMeshTokens.Space.xs))
+        layout {
+            HStack(spacing: MacroMeshTokens.Space.xs) {
+                Button {
+                    item.applyServing(quantity: item.quantity - stepSize)
+                } label: {
+                    Image(systemName: "minus")
+                        .font(.caption.weight(.bold))
+                        .frame(width: 44, height: 44)
+                        .background(MacroMeshTokens.accent.opacity(0.10))
+                        .clipShape(Circle())
+                }
+                .disabled(item.quantity <= stepSize)
+                .accessibilityLabel("Decrease \(item.name) serving")
+
+                Text(quantityLabel)
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(MacroMeshTheme.primaryDark)
+                    .frame(minWidth: 34)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 6)
+                    .background(MacroMeshTheme.cardSubtle.opacity(0.8))
+                    .clipShape(Capsule())
+
+                Button {
+                    item.applyServing(quantity: item.quantity + stepSize)
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.caption.weight(.bold))
+                        .frame(width: 44, height: 44)
+                        .background(MacroMeshTokens.accent.opacity(0.10))
+                        .clipShape(Circle())
+                }
+                .accessibilityLabel("Increase \(item.name) serving")
+
             }
-            .disabled(item.quantity <= stepSize)
-            .accessibilityLabel("Decrease \(item.name) serving")
-
-            Text(quantityLabel)
-                .font(.caption.weight(.semibold))
-                .foregroundColor(MacroMeshTheme.primaryDark)
-                .frame(minWidth: 34)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 6)
-                .background(MacroMeshTheme.cardSubtle.opacity(0.8))
-                .clipShape(Capsule())
-
-            Button {
-                item.applyServing(quantity: item.quantity + stepSize)
-            } label: {
-                Image(systemName: "plus")
-                    .font(.caption.weight(.bold))
-                    .frame(width: 28, height: 28)
-                    .background(MacroMeshTheme.primary.opacity(0.12))
-                    .clipShape(Circle())
-            }
-            .accessibilityLabel("Increase \(item.name) serving")
-
+            .buttonStyle(.plain)
             TextField("Unit", text: $unitDraft)
                 .font(.caption)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
-                .frame(width: 82)
+                .frame(minWidth: 88, idealWidth: 108, maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : 120, minHeight: 44)
                 .background(MacroMeshTheme.card)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(
@@ -608,7 +602,7 @@ struct ServingAdjuster: View {
                     }
                 }
         }
-        .foregroundColor(MacroMeshTheme.primary)
+        .foregroundStyle(MacroMeshTokens.accent)
     }
 
     private var stepSize: Double {
@@ -736,25 +730,6 @@ struct ConfidenceBadge: View {
     }
 }
 
-struct ReviewMacroPill: View {
-    let label: String
-    let value: Double
-
-    var body: some View {
-        VStack(spacing: 2) {
-            Text("\(value.displayWhole)g")
-                .font(.subheadline.weight(.bold))
-            Text(label)
-                .font(.caption2)
-        }
-        .foregroundColor(MacroMeshTheme.primaryDark)
-        .padding(.vertical, 7)
-        .frame(maxWidth: .infinity)
-        .background(MacroMeshTheme.cardSubtle.opacity(0.82))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-}
-
 private enum MealReviewPreviewFixtures {
     static let chickFilA = MealItem(from: MealRequestItem(
         food_name: "Chick-fil-A Chicken Sandwich",
@@ -798,12 +773,7 @@ private enum MealReviewPreviewFixtures {
 #Preview("Meal Review") {
     MacroMeshScreen {
         ScrollView {
-            MealReviewCard(
-                items: .constant([MealReviewPreviewFixtures.chickFilA]),
-                showCard: .constant(true),
-                onConfirm: { _ in },
-                onCancel: {}
-            )
+            MealReviewCard(items: .constant([MealReviewPreviewFixtures.chickFilA]))
             .padding()
         }
     }
@@ -812,12 +782,7 @@ private enum MealReviewPreviewFixtures {
 #Preview("Long Restaurant Item") {
     MacroMeshScreen {
         ScrollView {
-            MealReviewCard(
-                items: .constant([MealReviewPreviewFixtures.longSubway]),
-                showCard: .constant(true),
-                onConfirm: { _ in },
-                onCancel: {}
-            )
+            MealReviewCard(items: .constant([MealReviewPreviewFixtures.longSubway]))
             .padding()
         }
     }

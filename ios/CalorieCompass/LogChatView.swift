@@ -321,8 +321,10 @@ struct LogChatView: View {
     @FocusState private var mealInputFocused: Bool
     private let stabilityReporter = ConsoleStabilityReporter()
     private let showingOnboarding: Bool
+    private let onMealSaved: () -> Void
     private let bottomAnchorID = "meal-log-bottom-anchor"
     private let reviewCardAnchorID = "meal-review-card-anchor"
+    private let reviewSaveErrorAnchorID = "meal-review-save-error-anchor"
     private let composerContentGap: CGFloat = 20
     private var contentBottomPadding: CGFloat { max(32, composerHeight + composerContentGap) }
 
@@ -330,13 +332,15 @@ struct LogChatView: View {
         previewMessages: [MealAssistantTranscriptMessage] = [],
         previewReviewItems: [MealItem] = [],
         previewMealType: String = "snack",
-        showingOnboarding: Bool = false
+        showingOnboarding: Bool = false,
+        onMealSaved: @escaping () -> Void = {}
     ) {
         _messages = State(initialValue: previewMessages)
         _reviewItems = State(initialValue: previewReviewItems)
         _showReviewCard = State(initialValue: !previewReviewItems.isEmpty)
         _selectedMealType = State(initialValue: previewMealType)
         self.showingOnboarding = showingOnboarding
+        self.onMealSaved = onMealSaved
     }
 
     var body: some View {
@@ -361,7 +365,8 @@ struct LogChatView: View {
                                 AssistantTypingCard()
                             }
                             if showReviewCard {
-                                MealReviewCard(items: $reviewItems, showCard: $showReviewCard, isSavingExternally: isSavingMeal, onConfirm: saveMeal, onCancel: discardActiveMeal)
+                                MealReviewCard(items: $reviewItems)
+                                    .disabled(isSavingMeal)
                                     .id(reviewCardAnchorID)
                                     .onChange(of: reviewItems) { _, nextItems in
                                         syncActiveMealItems(nextItems)
@@ -379,6 +384,7 @@ struct LogChatView: View {
                                 }
                                 if let saveError {
                                     InlineRecoveryCard(message: saveError) { saveMeal(items: reviewItems) }
+                                        .id(reviewSaveErrorAnchorID)
                                 }
                                 if let suggestion = learnedSuggestion {
                                     LearnedMealSuggestionCard(
@@ -408,7 +414,20 @@ struct LogChatView: View {
                     .onChange(of: messages.count) { _, _ in scrollToLatest(proxy) }
                     .onChange(of: isLoading) { _, _ in scrollToLatest(proxy) }
                     .onChange(of: showReviewCard) { _, _ in scrollToLatest(proxy) }
-                    .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+                    .onChange(of: saveError) { _, message in
+                        guard message != nil else { return }
+                        DispatchQueue.main.async {
+                            withAnimation(MacroMeshTokens.Motion.smooth(reduceMotion: reduceMotion)) {
+                                proxy.scrollTo(reviewSaveErrorAnchorID, anchor: .center)
+                            }
+                        }
+                    }
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        VStack(spacing: 0) {
+                            composer
+                            if showReviewCard { reviewActions }
+                        }
+                    }
                 }
             }
             .navigationTitle("Log")
@@ -570,6 +589,31 @@ struct LogChatView: View {
                 }
             }
         }
+    }
+
+    private var reviewActions: some View {
+        HStack(spacing: MacroMeshTokens.Space.sm) {
+            Button("Cancel", action: discardActiveMeal)
+                .buttonStyle(LogToolButtonStyle.secondary)
+                .disabled(isSavingMeal)
+            Button {
+                saveMeal(items: reviewItems)
+            } label: {
+                HStack(spacing: MacroMeshTokens.Space.xs) {
+                    if isSavingMeal {
+                        ProgressView()
+                            .tint(MacroMeshTokens.onAccent)
+                            .accessibilityHidden(true)
+                    }
+                    Text("Save meal")
+                }
+            }
+            .buttonStyle(LogToolButtonStyle.primary)
+            .disabled(isSavingMeal || isLoading || reviewItems.isEmpty)
+        }
+        .padding(.horizontal, MacroMeshTokens.Space.md)
+        .padding(.vertical, MacroMeshTokens.Space.xs)
+        .background(MacroMeshTokens.groupedBackground)
     }
 
     private var composer: some View {
@@ -1219,7 +1263,6 @@ struct LogChatView: View {
                         items: requestItems
                     )
                     messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "Saved. Ready for the next one?"))
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
                     UIAccessibility.post(notification: .announcement, argument: "Meal saved")
                     if let id = response.meal?.id ?? response.existingMealId, response.localOnly != true {
                         MealReminderScheduler.shared.didSave(type: response.meal?.mealType ?? req.meal_type,
@@ -1235,6 +1278,7 @@ struct LogChatView: View {
                     }
                     NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
                     loadReusableMeals()
+                    onMealSaved()
                 case .failure(let err):
                     sessionStore.apply(err)
                     stabilityReporter.record(.networkFailure(screen: "Meal review", message: err.localizedDescription))

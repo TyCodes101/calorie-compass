@@ -26,6 +26,8 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var sessionStore = SessionStore()
     @State private var selectedTab: MainTab = .today
+    @State private var completedSaveCount = 0
+    @State private var showMealSaveConfirmation = false
     @State private var showSessionPill = true
     @State private var dataOwnerID: String?
     @AppStorage(OnboardingState.completionKey) private var onboardingVersion = 0
@@ -58,11 +60,16 @@ struct ContentView: View {
                         retryTargets: pendingGoals != nil ? retryLocalTargets : nil,
                         retryingTargets: retryingTargets, targetRetryMessage: targetRetryMessage,
                         sessionStatus: showSessionPill ? sessionStore.state.banner : nil,
-                        dismissSessionStatus: { showSessionPill = false })
+                        dismissSessionStatus: { showSessionPill = false },
+                        showMealSaveConfirmation: showMealSaveConfirmation)
                         .id(dataOwnerID)
                         .tabItem { Label("Today", systemImage: "house") }
                         .tag(MainTab.today)
-                    LogChatView(showingOnboarding: showingSetup)
+                    LogChatView(showingOnboarding: showingSetup) {
+                        completedSaveCount += 1
+                        showMealSaveConfirmation = true
+                        selectedTab = .today
+                    }
                         .id(dataOwnerID)
                         .tabItem { Label("Log", systemImage: "plus.bubble") }
                         .tag(MainTab.log)
@@ -83,6 +90,13 @@ struct ContentView: View {
 
         }
         .environmentObject(sessionStore)
+        .sensoryFeedback(.success, trigger: completedSaveCount)
+        .task(id: completedSaveCount) {
+            guard completedSaveCount > 0 else { return }
+            do { try await Task.sleep(for: .seconds(5)) }
+            catch { return }
+            showMealSaveConfirmation = false
+        }
         .fullScreenCover(isPresented: $showingSetup) {
             if let checkedProfile {
                 FirstRunSetup(profile: checkedProfile, save: saveTargets, onComplete: finishSetup, onSkip: { step in
@@ -137,6 +151,7 @@ struct ContentView: View {
         .onChange(of: sessionStore.state) { _, state in
             if let userID = state.authSession.userId {
                 if dataOwnerID != userID {
+                    showMealSaveConfirmation = false
                     checkedProfile = nil
                     sessionTargetPreview = nil
                     targetRetryMessage = nil
