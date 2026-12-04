@@ -11,6 +11,8 @@ import {
   revokeNativeSessionToken,
 } from '@/lib/auth/native-session';
 
+type SessionClient = Parameters<typeof issueNativeSessionForAppleIdentity>[0]['client'];
+
 function identity(overrides: Partial<VerifiedAppleIdentity> = {}): VerifiedAppleIdentity {
   return {
     subject: 'apple-sub-1',
@@ -75,7 +77,7 @@ describe('native session helpers', () => {
       identity: identity(),
       now: new Date('2026-05-27T12:00:00.000Z'),
       tokenFactory: () => 'raw-server-token',
-      client,
+      client: client as unknown as SessionClient,
     });
 
     expect(issued).toMatchObject({
@@ -115,7 +117,7 @@ describe('native session helpers', () => {
     await issueNativeSessionForAppleIdentity({
       identity: identity({ email: 'unverified@example.com', emailVerified: false }),
       tokenFactory: () => 'raw-server-token',
-      client,
+      client: client as unknown as SessionClient,
     });
 
     expect(tx.userAuthProvider.upsert).toHaveBeenCalledWith(
@@ -146,7 +148,7 @@ describe('native session helpers', () => {
     const issued = await issueNativeGuestSession({
       now: new Date('2026-05-28T03:48:00.000Z'),
       tokenFactory: () => 'guest-token',
-      client,
+      client: client as unknown as SessionClient,
     });
 
     expect(issued).toMatchObject({

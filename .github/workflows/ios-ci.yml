@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - codex/first-week
       - feature/ios-phase3-meal-management
       - feature/ios-phase4-app-store-polish
       - feature/ios-phase4d-stabilization
@@ -17,7 +18,7 @@ on:
       - feature/ios-phase4b-native-auth
 
 concurrency:
-  group: ios-ci-${{ github.event.pull_request.number || github.ref }}
+  group: ios-ci-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:

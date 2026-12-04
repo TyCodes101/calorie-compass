@@ -56,7 +56,7 @@ function item(overrides: Partial<ParsedFoodItem> & { food_name: string; calories
     provider_used: overrides.provider_used ?? null,
     used_ai_fallback: overrides.used_ai_fallback ?? false,
     catalog_food_id: overrides.catalog_food_id ?? null,
-    ...overrides,
+    ...overrides as Partial<ParsedFoodItem>,
   };
 }
 

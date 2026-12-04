@@ -65,6 +65,7 @@ describe('Apple identity token verification', () => {
     });
 
     expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('Expected Apple identity verification to fail.');
     expect(result.code).toBe('APPLE_TOKEN_CONFIG_MISSING');
   });
 
@@ -77,6 +78,7 @@ describe('Apple identity token verification', () => {
     });
 
     expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('Expected Apple identity verification to fail.');
     expect(result.code).toBe('APPLE_TOKEN_INVALID');
   });
 
@@ -124,6 +126,7 @@ describe('Apple identity token verification', () => {
     });
 
     expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('Expected Apple identity verification to fail.');
     expect(result.code).toBe('APPLE_TOKEN_INVALID');
   });
 

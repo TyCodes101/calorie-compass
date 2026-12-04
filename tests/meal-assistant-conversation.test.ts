@@ -92,7 +92,7 @@ function phraseFromItem(item: { brand: string | null; modifiers: string[]; name:
 }
 
 async function resolveConversationNutrition(args: {
-  item: { brand: string | null; modifiers: string[]; name: string; quantity: number };
+  item: { brand: string | null; modifiers: string[]; name: string; quantity: number; unit?: string | null };
   mealType: MealAssistantState['mealType'];
 }): Promise<ParsedMealResponse | null> {
   const phrase = phraseFromItem(args.item);
@@ -313,7 +313,7 @@ async function runConversation(
     initialState?: MealAssistantState;
     context?: MealAssistantContext;
     classify?: (args: { message: string; state: MealAssistantState }) => Promise<MealAssistantModelOutput>;
-    saveMeal?: ReturnType<typeof vi.fn>;
+    saveMeal?: NonNullable<Parameters<typeof runMealAssistant>[1]>['saveMeal'];
     resolveItemNutrition?: typeof resolveConversationNutrition;
   },
 ) {

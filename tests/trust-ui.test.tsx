@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { TrustBadge } from '@/components/trust-badge';
+import type { ParsedFoodItem } from '@/lib/ai/types';
 import { getItemSourceLabel, getItemTrustPresentation, summarizeParsedItems } from '@/lib/trust';
 
 describe('trust ui helpers', () => {
@@ -22,7 +23,7 @@ describe('trust ui helpers', () => {
       source_name: 'Chipotle official nutrition',
       notes: 'Matched to official menu nutrition.',
       catalog_food_id: 'chipotle_chicken',
-    })).toBe('Official nutrition');
+    } as ParsedFoodItem)).toBe('Official nutrition');
 
     expect(getItemSourceLabel({
       food_name: 'Hash browns',
@@ -40,7 +41,7 @@ describe('trust ui helpers', () => {
       source_name: 'Fallback estimate',
       notes: 'Estimated fallback for unmatched side item',
       catalog_food_id: null,
-    })).toBe('AI estimate');
+    } as ParsedFoodItem)).toBe('AI estimate');
   });
 
   it('returns richer review presentation for branded matches', () => {
@@ -60,7 +61,7 @@ describe('trust ui helpers', () => {
       source_name: 'Core Power nutrition reference · high-confidence product match',
       notes: 'Estimated as Fairlife Core Power Elite 42g Protein Shake. Adjust if needed.',
       catalog_food_id: 'corepower_elite_42g',
-    });
+    } as ParsedFoodItem);
 
     expect(presentation.badgeLabel).toBe('Branded database');
     expect(presentation.confidenceLabel).toBe('Matched');
@@ -83,7 +84,7 @@ describe('trust ui helpers', () => {
         source_type: 'GENERIC_REFERENCE',
         source_name: 'Generic nutrition reference',
         catalog_food_id: 'generic_large_egg',
-      },
+      } as ParsedFoodItem,
       {
         food_name: 'Toast',
         quantity: 2,
@@ -99,7 +100,7 @@ describe('trust ui helpers', () => {
         source_type: 'GENERIC_REFERENCE',
         source_name: 'Generic nutrition reference',
         catalog_food_id: 'generic_bread',
-      },
+      } as ParsedFoodItem,
       {
         food_name: 'Hash browns',
         quantity: 1,
@@ -115,7 +116,7 @@ describe('trust ui helpers', () => {
         source_type: 'AI_ESTIMATE',
         source_name: 'Fallback estimate',
         catalog_food_id: null,
-      },
+      } as ParsedFoodItem,
     ]);
 
     expect(summary.trustedCount).toBe(2);

@@ -2,7 +2,7 @@ name: Food Intelligence CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, codex/first-week]
   pull_request:
     branches: [main, codex/release-candidate]
 
@@ -34,6 +34,9 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Type-check app and tests
+        run: npm run typecheck
 
       - name: Validate iOS signing fixtures
         run: bash scripts/ios/test-verify-signing.sh

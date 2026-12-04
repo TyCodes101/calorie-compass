@@ -24,7 +24,7 @@ describe('serving scaling helpers', () => {
       const scaled = scaleCatalogFood({
         ...source!, servingQuantity: 1, servingUnit: 'burger', servingGrams: 200,
         calories: 500, protein: 20, carbs: 40, fat: 25,
-      }, quantity, unit);
+      } as Parameters<typeof scaleCatalogFood>[0], quantity, unit);
       expect(scaled).toMatchObject({ quantity, unit, calories, is_trusted: true });
     },
   );

@@ -32,7 +32,7 @@ function parsedItem(overrides: Partial<ParsedFoodItem> & { food_name: string; ca
     provider_used: overrides.provider_used ?? 'test-resolver',
     used_ai_fallback: overrides.used_ai_fallback ?? false,
     catalog_food_id: overrides.catalog_food_id ?? null,
-    ...overrides,
+    ...overrides as Partial<ParsedFoodItem>,
   };
 }
 
