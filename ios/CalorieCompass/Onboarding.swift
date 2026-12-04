@@ -240,6 +240,7 @@ struct FirstRunSetup: View {
     @State private var draft: GoalSetupDraft
     @State private var saving = false
     @State private var saveError: String?
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @FocusState private var keyboardField: GoalSetupField?
 
     init(profile: ProfileData, save: @escaping (GoalSetupResult, @escaping (Result<ProfileData, Error>) -> Void) -> Void,
@@ -256,9 +257,17 @@ struct FirstRunSetup: View {
                 switch step {
                 case .welcome:
                     Section {
-                        Text("Describe what you ate, or search, scan or enter a label. Review everything before it’s saved.")
-                        Text("Estimates are for general information, not medical advice.")
-                            .font(.footnote).foregroundStyle(DesignTokens.readableSecondary)
+                        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.md) {
+                            MacroMeshBrandMark(size: 64)
+                                .accessibilityHidden(true)
+                            Text("Describe what you ate, or search, scan or enter a label. Review everything before it’s saved.")
+                                .font(MacroMeshTokens.TypeStyle.body)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text("Estimates are for general information, not medical advice.")
+                                .font(MacroMeshTokens.TypeStyle.footnote)
+                                .foregroundStyle(MacroMeshTokens.textSecondary)
+                        }
+                        .padding(.vertical, MacroMeshTokens.Space.sm)
                     }
                 case .about: GoalAboutFields(draft: $draft, keyboardField: $keyboardField)
                 case .goal: GoalTargetFields(draft: $draft, keyboardField: $keyboardField)
@@ -269,6 +278,9 @@ struct FirstRunSetup: View {
                 }
             }
             .id(step)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if keyboardField == nil { setupProgress }
+            }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(step.title)
             .navigationBarTitleDisplayMode(.inline)
@@ -293,10 +305,10 @@ struct FirstRunSetup: View {
                             Button(action: advance) {
                                 Text(primaryTitle)
                                     .font(.headline)
-                                    .foregroundStyle(MacroMeshTheme.card)
+                                    .foregroundStyle(MacroMeshTokens.onAccent)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 14)
-                                    .background(MacroMeshTheme.primaryDark, in: .rect(cornerRadius: 16))
+                                    .background(MacroMeshTokens.accent, in: .rect(cornerRadius: 16))
                             }
                             .buttonStyle(.plain)
                             .disabled(primaryUnavailable)
@@ -317,13 +329,44 @@ struct FirstRunSetup: View {
                     .padding(.horizontal, 20)
                     .padding(.vertical, 8)
                     .frame(maxWidth: .infinity)
-                    .background(.regularMaterial)
+                    .background {
+                        if reduceTransparency {
+                            MacroMeshTokens.surface
+                        } else {
+                            Rectangle().fill(.regularMaterial)
+                        }
+                    }
                 }
             }
         }
         .tint(MacroMeshTheme.primaryDark)
         .interactiveDismissDisabled()
         .onAppear { Telemetry.shared.record(.setupStarted) }
+    }
+
+    private var setupProgress: some View {
+        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
+            Text("Step \(stepNumber) of 4")
+                .font(MacroMeshTokens.TypeStyle.footnote.monospacedDigit())
+                .foregroundStyle(MacroMeshTokens.textSecondary)
+            SwiftUI.ProgressView(value: Double(stepNumber), total: 4)
+                .tint(MacroMeshTokens.accent)
+        }
+        .padding(.horizontal, MacroMeshTokens.Space.lg)
+        .padding(.vertical, MacroMeshTokens.Space.xs)
+        .background(MacroMeshTokens.groupedBackground)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Setup progress")
+        .accessibilityValue("Step \(stepNumber) of 4")
+    }
+
+    private var stepNumber: Int {
+        switch step {
+        case .welcome: 1
+        case .about: 2
+        case .goal: 3
+        case .reminders: 4
+        }
     }
 
     private var primaryTitle: String {
