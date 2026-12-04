@@ -39,7 +39,7 @@ enum UsageProperty: Codable {
 }
 
 enum MealUsageSource: String {
-    case chat, search, barcode, label, quickAdd = "quick_add", custom, repeatMeal = "repeat"
+    case chat, search, barcode, label, quickAdd = "quick_add", custom, repeatMeal = "repeat", restaurantMenu = "restaurant_menu"
 
     static func bucket(_ count: Int) -> String {
         switch count {

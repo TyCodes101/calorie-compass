@@ -149,6 +149,7 @@ enum LogActionSheet: Identifiable {
     case customFood(barcode: String?, name: String? = nil)
     case aiConsent
     case nutritionLabel(barcode: String? = nil)
+    case restaurantMenu
 
     var id: String {
         switch self {
@@ -158,6 +159,7 @@ enum LogActionSheet: Identifiable {
         case .customFood(let barcode, let name): return "custom-food-\(barcode ?? name ?? "none")"
         case .aiConsent: return "ai-consent"
         case .nutritionLabel(let barcode): return "nutrition-label-\(barcode ?? "none")"
+        case .restaurantMenu: return "restaurant-menu"
         }
     }
 }
@@ -184,7 +186,7 @@ enum LogToolLaunch: String, CaseIterable, Equatable {
 
 enum LogToolCatalog {
     static let foodToolTitles = ["Food Search", "Enter Barcode", "Quick Add", "Custom Food"]
-    static let cameraToolTitles = ["Scan Barcode", "Scan Label"]
+    static let cameraToolTitles = ["Scan Barcode", "Scan Label", "Scan Menu"]
     static var allTitles: [String] { foodToolTitles + cameraToolTitles }
 }
 
@@ -523,6 +525,20 @@ struct LogChatView: View {
                     } onQuickAdd: {
                         activeSheet = .quickAdd(barcode: nil)
                     }
+                case .restaurantMenu:
+                    RestaurantMenuSheet { dish in
+                        beginReview(
+                            items: [dish.reviewItem],
+                            mealType: selectedMealType,
+                            confidenceScore: dish.isOfficial ? 0.9 : 0.55,
+                            rawText: dish.name,
+                            sourceReusableMealId: nil,
+                            source: .restaurantMenu,
+                            assistantText: dish.isOfficial
+                                ? "\(dish.name) uses official nutrition. Review it before saving."
+                                : "\(dish.name) is an estimate from the menu. Check the portion before saving."
+                        )
+                    }
                 }
             }
         }
@@ -581,6 +597,9 @@ struct LogChatView: View {
                 }
                 LogActionButton(title: LogToolCatalog.cameraToolTitles[1], icon: "doc.text.viewfinder") {
                     activeSheet = .nutritionLabel()
+                }
+                LogActionButton(title: LogToolCatalog.cameraToolTitles[2], icon: "menucard") {
+                    activeSheet = .restaurantMenu
                 }
             }
         }

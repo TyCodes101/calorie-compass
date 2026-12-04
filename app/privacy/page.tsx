@@ -83,7 +83,8 @@ const sections: { heading: string; body: React.ReactNode }[] = [
     body: (
       <ul className="list-disc space-y-2 pl-5">
         <li>
-          <strong>OpenAI</strong> processes meal descriptions and relevant meal context to identify foods and portions.
+          <strong>OpenAI</strong> processes meal descriptions and relevant meal context to identify foods and portions. If you use Restaurant mode,
+          the menu photo you take or pick is processed the same way to read the dishes. MacroMesh does not save the photo.
           On iOS, MacroMesh asks for permission before using AI meal logging. You can turn it off under Profile → AI meal
           logging and continue to use food search, barcodes, nutrition labels, and Quick Add.
         </li>
