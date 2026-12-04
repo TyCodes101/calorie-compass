@@ -111,9 +111,14 @@ export type FoodIntelligencePortionEstimate = z.infer<typeof foodIntelligencePor
 // which also makes it reject the right database record later. It reports one unit's kcal separately, and
 // when the total and the per-unit figure disagree for a counted portion, the per-unit figure wins: models
 // recall per-unit reference values more reliably than they multiply.
-export function reconcilePortionEstimate(estimate: FoodIntelligencePortionEstimate, quantity: number | null | undefined) {
+// Weights and volumes are never counted units: "20 oz Gatorade" with a per-ounce figure is 20 x 7 kcal, and a
+// per-bottle figure read as per-ounce made it 1,000 kcal in a live run.
+const measureUnitRegex = /^(?:g|grams?|kg|kilo(?:gram)?s?|mg|oz|ounces?|fl\.?\s*oz|fluid\s+ounces?|lbs?|pounds?|ml|milliliters?|millilitres?|l|liters?|litres?|cups?|tbsp|tablespoons?|tsp|teaspoons?|pints?|quarts?|gallons?)\b/i;
+
+export function reconcilePortionEstimate(estimate: FoodIntelligencePortionEstimate, quantity: number | null | undefined, unit?: string | null) {
   const perUnit = estimate.kcalPerUnit;
   if (!perUnit || perUnit <= 0 || !quantity || quantity <= 1 || quantity > 24 || estimate.kcal <= 0) return estimate;
+  if (!unit?.trim() || measureUnitRegex.test(unit.trim())) return estimate;
   const expected = perUnit * quantity;
   if (Math.abs(expected - estimate.kcal) <= Math.max(30, 0.2 * expected)) return estimate;
   const factor = expected / estimate.kcal;
@@ -128,9 +133,9 @@ export function reconcilePortionEstimate(estimate: FoodIntelligencePortionEstima
   };
 }
 
-function toItemEstimate(rawEstimate: FoodIntelligencePortionEstimate | null | undefined, quantity?: number | null) {
+function toItemEstimate(rawEstimate: FoodIntelligencePortionEstimate | null | undefined, quantity?: number | null, unit?: string | null) {
   if (!rawEstimate) return null;
-  const estimate = reconcilePortionEstimate(rawEstimate, quantity);
+  const estimate = reconcilePortionEstimate(rawEstimate, quantity, unit);
   return {
     grams: estimate.grams,
     calories: estimate.kcal,
@@ -817,7 +822,11 @@ export function mapFoodIntelligenceToMealAssistantDecision(
       ?? null,
     modifiers: buildModifierTexts(item),
     action: itemAction,
-    estimate: toItemEstimate(item.portionEstimate, item.quantity?.amount ?? item.servingDefault.amount ?? 1),
+    estimate: toItemEstimate(
+      item.portionEstimate,
+      item.quantity?.amount ?? item.servingDefault.amount ?? 1,
+      item.quantity?.unit ?? item.quantity?.naturalUnit ?? item.servingDefault.unit ?? null,
+    ),
   }));
 
   const mutatesMeal = ['create_pending_meal', 'add_to_pending_meal', 'replace_pending_meal', 'remove_from_pending_meal'].includes(parsed.action);
