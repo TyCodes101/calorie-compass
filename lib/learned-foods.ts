@@ -1,0 +1,136 @@
+import type { ParsedFoodItem } from '@/lib/ai/types';
+import { hasDatabaseConnectionString } from '@/lib/current-user';
+import { learnedFoodsFromMealEdit, learnedFoodSourceName, type LearnedFood } from '@/lib/nutrition/learnedFoods';
+import { log } from '@/lib/observability/log';
+import { prisma } from '@/lib/prisma';
+
+// Corrected foods are stored as hidden (non-favorite) reusable meals with one item, the same way custom
+// foods are. That keeps them inside the account export, account deletion and guest-to-account move with
+// no new table. The marker below keeps them out of the favorites and custom food lists.
+export const learnedFoodPrefix = 'Learned food:';
+const maxLearnedFoods = 60;
+
+export function isLearnedFoodReusableMeal(record: { rawText?: string | null }) {
+  return record.rawText?.trim().startsWith(learnedFoodPrefix) ?? false;
+}
+
+function rawTextForKey(matchKey: string) {
+  return `${learnedFoodPrefix} ${matchKey}`;
+}
+
+type LearnedFoodRecord = {
+  rawText: string | null;
+  updatedAt: Date;
+  items: Array<{
+    foodName: string;
+    quantity: number;
+    unit: string;
+    calories: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+    fiber: number;
+    sugar: number;
+    sodium: number;
+  }>;
+};
+
+export function learnedFoodFromRecord(record: LearnedFoodRecord): LearnedFood | null {
+  const item = record.items[0];
+  const matchKey = record.rawText?.trim().slice(learnedFoodPrefix.length).trim();
+  if (!item || !matchKey) return null;
+  return {
+    matchKey,
+    foodName: item.foodName,
+    quantity: item.quantity,
+    unit: item.unit,
+    calories: item.calories,
+    protein: item.protein,
+    carbs: item.carbs,
+    fat: item.fat,
+    fiber: item.fiber,
+    sugar: item.sugar,
+    sodium: item.sodium,
+    updatedAt: record.updatedAt.toISOString(),
+  };
+}
+
+export async function getLearnedFoods(userId: string | null | undefined): Promise<LearnedFood[]> {
+  if (!userId || !hasDatabaseConnectionString()) return [];
+  try {
+    const records = await prisma.reusableMeal.findMany({
+      where: { userId, isFavorite: false, rawText: { startsWith: learnedFoodPrefix } },
+      include: { items: true },
+      orderBy: { updatedAt: 'desc' },
+      take: maxLearnedFoods,
+    });
+    return records.map(learnedFoodFromRecord).filter((food): food is LearnedFood => Boolean(food));
+  } catch (error) {
+    // Logging still works from the databases if remembered foods can't load.
+    log.warn('learned_foods.load_failed', { error: error instanceof Error ? error.name : 'unknown' });
+    return [];
+  }
+}
+
+/**
+ * Remembers the foods a person corrected in a meal edit. Runs after the edit is saved and never fails
+ * the edit: a missed memory only means the next log uses the normal lookup.
+ */
+export async function rememberFoodCorrections(args: {
+  userId: string;
+  mealType: 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK';
+  before: ParsedFoodItem[];
+  after: ParsedFoodItem[];
+}) {
+  const learned = learnedFoodsFromMealEdit(args.before, args.after);
+  if (!learned.length) return [];
+
+  try {
+    for (const food of learned) {
+      const rawText = rawTextForKey(food.matchKey);
+      const item = {
+        foodName: food.foodName,
+        quantity: food.quantity,
+        unit: food.unit,
+        calories: food.calories,
+        protein: food.protein,
+        carbs: food.carbs,
+        fat: food.fat,
+        fiber: food.fiber,
+        sugar: food.sugar,
+        sodium: food.sodium,
+        notes: 'Saved from your correction',
+        isTrusted: true,
+        sourceType: 'GENERIC_REFERENCE' as const,
+        sourceName: learnedFoodSourceName,
+      };
+      const existing = await prisma.reusableMeal.findFirst({
+        where: { userId: args.userId, isFavorite: false, rawText },
+        select: { id: true },
+      });
+      if (existing) {
+        await prisma.reusableMeal.update({
+          where: { id: existing.id },
+          data: { title: food.foodName, items: { deleteMany: {}, create: [item] } },
+        });
+      } else {
+        await prisma.reusableMeal.create({
+          data: {
+            userId: args.userId,
+            title: food.foodName,
+            rawText,
+            mealType: args.mealType,
+            confidenceScore: 1,
+            isFavorite: false,
+            items: { create: [item] },
+          },
+        });
+      }
+    }
+    log.info('learned_foods.saved', { count: learned.length });
+    return learned;
+  } catch (error) {
+    log.warn('learned_foods.save_failed', { error: error instanceof Error ? error.name : 'unknown' });
+    return [];
+  }
+}
