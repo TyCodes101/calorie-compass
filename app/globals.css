@@ -240,9 +240,9 @@ a,
 }
 
 .app-empty-state {
-  border: 1px dashed rgba(148, 163, 184, 0.42);
-  background: rgba(255, 255, 255, 0.78);
-  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+  border: 0;
+  background: var(--surface-muted);
+  box-shadow: none;
 }
 
 .app-floating-action-bar {
@@ -1395,6 +1395,110 @@ body:has(input:focus, textarea:focus, select:focus) .app-shell-immersive .app-ch
   }
 }
 
+/* Logger in the Clean Apple Health style. Uses role variables so dark mode follows automatically. */
+.logger-topbar-title {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+}
+
+.logger-topbar-subtitle {
+  color: var(--muted-foreground);
+}
+
+.logger-session-pill {
+  border: 0;
+  border-radius: var(--mm-radius-medium);
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+  padding: 0.6rem 0.7rem 0.55rem;
+}
+
+.logger-session-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted-foreground);
+}
+
+.logger-session-value {
+  margin-top: 0.1rem;
+  font-family: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-size: 1.125rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--foreground);
+}
+
+.logger-session-detail {
+  color: var(--text-tertiary);
+}
+
+.chat-bubble-assistant {
+  border: 0;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--shadow-soft);
+}
+
+.logger-starter-proof span {
+  border: 0;
+  background: var(--surface-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.logger-demo-card {
+  border: 0;
+  background: var(--surface-muted);
+  box-shadow: none;
+}
+
+.logger-demo-assistant {
+  border: 0;
+  background: var(--surface);
+  color: var(--foreground);
+}
+
+.logger-starter-action {
+  min-height: 2.75rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.logger-starter-action:hover {
+  border-color: var(--mm-accent);
+  background: var(--surface);
+  color: var(--mm-accent);
+}
+
+.chat-quick-chip,
+.chat-suggestion-chip,
+.chat-choice-pill {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: none;
+}
+
+.chat-quick-chip-accent,
+.chat-choice-pill-accent,
+.chat-tool-button-active,
+.chat-utility-toggle-active,
+.chat-helper-action-active,
+.chat-utility-action-active {
+  border-color: var(--mm-accent);
+  background: var(--surface);
+  color: var(--mm-accent);
+}
+
 /* Dark mode. Gray roles flip to the iOS dark grouped palette; Tailwind's slate scale and the
    tinted status colors are remapped so existing utility classes read correctly on dark surfaces. */
 @media (prefers-color-scheme: dark) {
@@ -1593,7 +1697,7 @@ body:has(input:focus, textarea:focus, select:focus) .app-shell-immersive .app-ch
   .chat-helper-action,
   .logger-session-label,
   .logger-session-detail,
-  .logger-demo-assistant {
+  .logger-starter-proof span {
     color: var(--muted-foreground);
   }
 
@@ -1611,7 +1715,6 @@ body:has(input:focus, textarea:focus, select:focus) .app-shell-immersive .app-ch
   .chat-utility-toggle-active,
   .chat-utility-action-active,
   .chat-helper-action-active,
-  .logger-starter-proof span,
   .logger-starter-action:hover {
     color: var(--mm-accent);
   }
