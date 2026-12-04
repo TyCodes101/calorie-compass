@@ -15,7 +15,7 @@ function buildLocalMockUserWithProfile() {
   const now = new Date();
   return {
     id: 'local-demo-user',
-    name: 'Tyler',
+    name: 'Guest',
     email: 'local-demo@guest.caloriecompass.local',
     demo: true,
     createdAt: now,

@@ -4,10 +4,12 @@ import { limits } from '@/lib/rate-limit/config';
 import { startTiming } from '@/lib/observability/timing';
 import { z } from 'zod';
 
+import { isValidLogDateInput } from '@/lib/date';
+
 import { getDashboardData } from '@/lib/dashboard';
 import { ApiRequestParseError, parseJsonRequest } from '@/lib/api-request';
 import { getCurrentUserWithProfile, hasDatabaseConnectionString } from '@/lib/current-user';
-import { DuplicateMealSaveError, saveConfirmedMeal } from '@/lib/meals';
+import { DuplicateMealSaveError, NoCurrentUserError, saveConfirmedMeal } from '@/lib/meals';
 import {
   buildMealHistoryWhere,
   MealHistoryCursorError,
@@ -81,7 +83,7 @@ const requestSchema = z.object({
   confidence_score: z.number().min(0).max(1),
   raw_text: z.string().nullable().optional(),
   notes: z.string().nullable().optional(),
-  date: z.string().optional(),
+  date: z.string().refine(isValidLogDateInput).optional(),
   source_reusable_meal_id: z.string().nullable().optional(),
   pending_meal_id: z.string().nullable().optional(),
   pending_meal_version: z.number().int().nonnegative().nullable().optional(),
@@ -176,6 +178,10 @@ export async function POST(request: Request) {
 
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: getPersistenceErrorMessage('meal') }, { status: 400 });
+    }
+
+    if (error instanceof NoCurrentUserError) {
+      return NextResponse.json({ error: 'Your session ended. Reopen the app to keep logging.', code: 'SESSION_REQUIRED' }, { status: 401 });
     }
 
     if (error instanceof DuplicateMealSaveError) {
