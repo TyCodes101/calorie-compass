@@ -1,3 +1,4 @@
+import { guardRoute } from '@/lib/rate-limit/route';
 import { NextResponse } from 'next/server';
 
 import { migrateGuestDataToAccount, readGuestSessionIdFromRequest } from '@/lib/account-lifecycle';
@@ -15,6 +16,9 @@ function nativeSessionErrorResponse(result: Extract<Awaited<ReturnType<typeof ge
 }
 
 export async function POST(request: Request) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
+
   const nativeSession = await getNativeAccountSessionFromRequest(request);
   if (!nativeSession.ok) {
     return nativeSessionErrorResponse(nativeSession);

@@ -702,6 +702,13 @@ struct MealResponse: Codable, Equatable, Identifiable {
 struct MealsListResponse: Codable {
     let meals: [MealResponse]
     let error: String?
+    /// Present when older meals exist. Pass it back as `before` to load the next page.
+    var nextCursor: String? = nil
+}
+
+struct MealHistoryPage: Equatable {
+    let meals: [MealResponse]
+    let nextCursor: String?
 }
 
 struct MealMutationResponse: Codable {
@@ -1306,12 +1313,12 @@ enum BackendError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .badURL: return "The Calorie Compass server URL is invalid."
-        case .noData: return "The server returned no data."
+        case .badURL: return "MacroMesh couldn’t reach its server. Try again in a moment."
+        case .noData: return "MacroMesh didn’t get a response. Try again in a moment."
         case .offline: return "You appear to be offline. Check your connection and try again."
-        case .unauthorized: return "Your Calorie Compass session has expired. Please sign in again, then retry."
-        case .forbidden: return "You do not have access to this Calorie Compass data. Please check your session and try again."
-        case .malformedResponse: return "Calorie Compass returned an unexpected response. Please try again."
+        case .unauthorized: return "Your session has expired. Sign in again from Profile, or keep going as a guest."
+        case .forbidden: return "That data belongs to a different session. Refresh and try again."
+        case .malformedResponse: return "Something went wrong on our side. Try again in a moment."
         case .server(let message): return message
         case .unsupported(let message): return message
         }
@@ -1639,6 +1646,19 @@ class BackendService {
         perform(urlRequest) { (result: Result<MealsListResponse, Error>) in
             switch result {
             case .success(let response): completion(.success(response.meals))
+            case .failure(let error): completion(.failure(error))
+            }
+        }
+    }
+
+    /// Loads one page of History, newest first. Pass the previous page's `nextCursor` to load older meals.
+    static func fetchMealHistoryPage(before cursor: String? = nil, limit: Int = 50, completion: @escaping (Result<MealHistoryPage, Error>) -> Void) {
+        var query = [URLQueryItem(name: "limit", value: String(limit))]
+        if let cursor, !cursor.isEmpty { query.append(URLQueryItem(name: "before", value: cursor)) }
+        guard let urlRequest = request(path: "api/meals", method: "GET", queryItems: query) else { completion(.failure(BackendError.badURL)); return }
+        perform(urlRequest) { (result: Result<MealsListResponse, Error>) in
+            switch result {
+            case .success(let response): completion(.success(MealHistoryPage(meals: response.meals, nextCursor: response.nextCursor)))
             case .failure(let error): completion(.failure(error))
             }
         }

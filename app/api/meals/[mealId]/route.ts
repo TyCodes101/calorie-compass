@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
 import { guardRoute } from '@/lib/rate-limit/route';
+import { boundedJson, bodyErrorResponse } from '@/lib/rate-limit/body';
+import { limits } from '@/lib/rate-limit/config';
 import { z } from 'zod';
 
 import { getDashboardData } from '@/lib/dashboard';
-import { deleteSavedMeal, updateSavedMeal } from '@/lib/meals';
+import { deleteSavedMeal, MealNotFoundError, updateSavedMeal } from '@/lib/meals';
 import { normalizeNutritionVerificationLabel, nutritionVerificationLabels } from '@/lib/nutrition/verification';
 import { getPersistenceErrorMessage, isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
 
@@ -38,7 +40,7 @@ const patchSchema = z.object({
   notes: z.string().nullable().optional(),
   date: z.string().optional(),
   source_reusable_meal_id: z.string().nullable().optional(),
-  items: z.array(parsedItemSchema).min(1),
+  items: z.array(parsedItemSchema).min(1).max(limits.mealItems),
 });
 
 export async function PATCH(request: Request, context: { params: Promise<{ mealId: string }> }) {
@@ -47,14 +49,20 @@ export async function PATCH(request: Request, context: { params: Promise<{ mealI
   const { mealId } = await context.params;
 
   try {
-    const body = await request.json();
+    const body = await boundedJson(request, limits.writeBody);
     const payload = patchSchema.parse(body);
     const meal = await updateSavedMeal(mealId, payload);
     const dashboard = await getDashboardData(payload.date ?? meal.date);
 
     return NextResponse.json({ meal, dashboard });
   } catch (error) {
+    const bodyError = bodyErrorResponse(error);
+    if (bodyError) return bodyError;
     logWriteFailure('meal.route.patch', error, { mealId });
+
+    if (error instanceof MealNotFoundError) {
+      return NextResponse.json({ error: 'That meal is no longer in your history. Pull to refresh.', code: 'MEAL_NOT_FOUND' }, { status: 404 });
+    }
 
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: getPersistenceErrorMessage('meal') }, { status: 400 });
@@ -80,6 +88,10 @@ export async function DELETE(request: Request, context: { params: Promise<{ meal
     return NextResponse.json({ deleted, dashboard });
   } catch (error) {
     logWriteFailure('meal.route.delete', error, { mealId });
+
+    if (error instanceof MealNotFoundError) {
+      return NextResponse.json({ error: 'That meal is no longer in your history. Pull to refresh.', code: 'MEAL_NOT_FOUND' }, { status: 404 });
+    }
 
     if (isDatabaseWriteError(error)) {
       return NextResponse.json({ error: 'We couldn’t delete that meal right now. Please try again.' }, { status: 500 });

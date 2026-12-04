@@ -20,6 +20,12 @@ export const limits = {
   assistantBody: 64 * 1024,
   historyMessages: 12,
   foodMatchBody: 24 * 1024,
+  /** Saved meals, favorites, profile, weights and custom foods. A 100-item meal with full source metadata is ~60 KB. */
+  writeBody: 128 * 1024,
+  /** Apple identity token + authorization code + name fields. */
+  authBody: 16 * 1024,
+  /** Most items one saved meal or favorite can hold. */
+  mealItems: 100,
 } as const;
 
 export function globalAiLimit() {

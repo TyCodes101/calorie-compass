@@ -72,6 +72,8 @@ struct DashboardView: View {
     var targetRetryMessage: String? = nil
     @EnvironmentObject private var sessionStore: SessionStore
     @State private var dashboard: DashboardResponse? = nil
+    @State private var editingMeal: MealResponse?
+    @State private var mealActionMessage: String?
     @State private var lastLoadedAt: Date?
     @State private var loadedUserID: String?
     private var sessionUserID: String? { sessionStore.state.sessionResponse?.user?.id }
@@ -150,7 +152,15 @@ struct DashboardView: View {
                 loadDashboard()
             }
             .onReceive(NotificationCenter.default.publisher(for: .calorieCompassMealsDidChange)) { _ in
+                mealActionMessage = nil
                 refreshDashboard()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .calorieCompassMealMutationFailed)) { note in
+                mealActionMessage = note.object as? String
+            }
+            .sheet(item: $editingMeal) { meal in
+                SavedMealEditorSheet(meal: meal)
+                    .environmentObject(sessionStore)
             }
             .onReceive(NotificationCenter.default.publisher(for: .macroMeshTargetsChanged)) { _ in refreshDashboard() }
         }
@@ -301,10 +311,15 @@ struct DashboardView: View {
     private var recentMealsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader("Recent meals")
+            if let mealActionMessage {
+                Text(mealActionMessage)
+                    .font(.caption)
+                    .foregroundColor(MacroMeshTheme.orange)
+            }
             if let meals = dashboard?.recentMeals, !meals.isEmpty {
                 VStack(spacing: 10) {
                     ForEach(Array(meals.prefix(4).enumerated()), id: \.offset) { _, meal in
-                        MealPreviewCard(meal: meal, onLogAgain: logAgain)
+                        MealPreviewCard(meal: meal, onLogAgain: logAgain, onOpen: meal.id == nil ? nil : { editingMeal = meal })
                     }
                 }
             } else {
@@ -427,8 +442,16 @@ struct DashboardQuickActionButton: View {
 struct MealPreviewCard: View {
     let meal: MealResponse
     var onLogAgain: ((MealResponse) -> Void)? = nil
+    var onOpen: (() -> Void)? = nil
 
     var body: some View {
+        card
+            .contentShape(Rectangle())
+            .onTapGesture { onOpen?() }
+            .accessibilityAction(named: "Edit meal") { onOpen?() }
+    }
+
+    private var card: some View {
         AppCard(padding: 14) {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "leaf.circle.fill")

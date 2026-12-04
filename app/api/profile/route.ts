@@ -1,6 +1,8 @@
 import { ActivityLevel, GoalType } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { guardRoute } from '@/lib/rate-limit/route';
+import { boundedJson, bodyErrorResponse } from '@/lib/rate-limit/body';
+import { limits } from '@/lib/rate-limit/config';
 import { z } from 'zod';
 
 import { getCurrentUserWithProfile } from '@/lib/current-user';
@@ -55,11 +57,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Start a guest session or sign in to save your profile.' }, { status: 401 });
   }
   try {
-    const body = await request.json();
+    const body = await boundedJson(request, limits.writeBody);
     const payload = requestSchema.parse(body);
     const user = await saveProfile(payload);
     return NextResponse.json(user);
   } catch (error) {
+    const bodyError = bodyErrorResponse(error);
+    if (bodyError) return bodyError;
     logWriteFailure('profile.route', error);
 
     if (error instanceof z.ZodError) {
@@ -81,7 +85,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: 'Start a guest session or sign in to save your profile.' }, { status: 401 });
   }
   try {
-    const body = await request.json();
+    const body = await boundedJson(request, limits.writeBody);
     const patch = patchSchema.parse(body);
     const current = buildProfileSettingsSnapshot(await getCurrentUserWithProfile());
     const payload = {
@@ -93,6 +97,8 @@ export async function PATCH(request: Request) {
     const user = await saveProfile(payload);
     return NextResponse.json(user);
   } catch (error) {
+    const bodyError = bodyErrorResponse(error);
+    if (bodyError) return bodyError;
     logWriteFailure('profile.route.patch', error);
 
     if (error instanceof z.ZodError) {

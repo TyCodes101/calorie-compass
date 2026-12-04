@@ -162,6 +162,94 @@ final class MealManagementTests: XCTestCase {
         waitForExpectations(timeout: 1)
     }
 
+    func testChangingQuantityRescalesNutritionAndKeepsTheSource() {
+        var draft = MealDraft(meal: Self.sampleMeal())
+        draft.items[0].source_type = "GENERIC_REFERENCE"
+        draft.items[0].source_name = "USDA"
+        draft.items[0].confidence_label = "Verified"
+        draft.items[0].is_trusted = true
+        draft.items[0].normalizedGrams = 100
+
+        draft.setQuantity(2, at: 0)
+
+        XCTAssertEqual(draft.items[0].quantity, 2)
+        XCTAssertEqual(draft.items[0].calories, 500, accuracy: 0.001)
+        XCTAssertEqual(draft.items[0].protein, 70, accuracy: 0.001)
+        XCTAssertEqual(draft.items[0].sodium, 600, accuracy: 0.001)
+        XCTAssertEqual(draft.items[0].normalizedGrams ?? 0, 200, accuracy: 0.001)
+        XCTAssertEqual(draft.items[0].source_name, "USDA")
+        XCTAssertEqual(draft.items[0].confidence_label, "Verified")
+        XCTAssertEqual(draft.totalCalories, 500, accuracy: 0.001)
+    }
+
+    func testClearingQuantityWhileTypingDoesNotWipeNutrition() {
+        var draft = MealDraft(meal: Self.sampleMeal())
+        draft.setQuantity(0, at: 0)
+        XCTAssertEqual(draft.items[0].calories, 250)
+        draft.setQuantity(1.5, at: 0)
+        // From 0 there is no ratio to apply, so the values stay as they were.
+        XCTAssertEqual(draft.items[0].calories, 250)
+        XCTAssertTrue(draft.validate().isValid)
+    }
+
+    func testTypedNutritionIsRelabeledAsTheUsersEstimate() {
+        var draft = MealDraft(meal: Self.sampleMeal())
+        draft.items[0].source_type = "OFFICIAL_RESTAURANT"
+        draft.items[0].source_name = "Chipotle"
+        draft.items[0].confidence_label = "Verified"
+        draft.items[0].is_trusted = true
+        draft.items[0].catalog_food_id = "catalog-1"
+
+        draft.setNutrient(300, \.calories, at: 0)
+
+        XCTAssertEqual(draft.items[0].calories, 300)
+        XCTAssertEqual(draft.items[0].source_name, MealDraft.userEditSourceName)
+        XCTAssertEqual(draft.items[0].source_type, "AI_ESTIMATE")
+        XCTAssertEqual(draft.items[0].confidence_label, "Estimated")
+        XCTAssertEqual(draft.items[0].is_trusted, false)
+        XCTAssertNil(draft.items[0].catalog_food_id)
+    }
+
+    func testRenamingAFoodRelabelsItButAnUnchangedValueDoesNot() {
+        var draft = MealDraft(meal: Self.sampleMeal())
+        draft.items[0].source_name = "USDA"
+        draft.setText("chicken", \.food_name, at: 0)
+        draft.setNutrient(250, \.calories, at: 0)
+        XCTAssertEqual(draft.items[0].source_name, "USDA")
+
+        draft.setText("turkey", \.food_name, at: 0)
+        XCTAssertEqual(draft.items[0].source_name, MealDraft.userEditSourceName)
+    }
+
+    func testDraftMutationsIgnoreOutOfRangeIndexes() {
+        var draft = MealDraft(meal: Self.sampleMeal())
+        draft.setQuantity(3, at: 4)
+        draft.setNutrient(1, \.fat, at: -1)
+        draft.setText("x", \.unit, at: 9)
+        XCTAssertEqual(draft, MealDraft(meal: Self.sampleMeal()))
+    }
+
+    func testHistoryPagingSkipsMealsAlreadyShownAndReplacesEditsInPlace() {
+        let first = Self.sampleMeal()
+        var second = Self.sampleMeal()
+        second = MealResponse(id: "meal-2", mealType: second.mealType, rawText: "Oats", date: second.date, createdAt: nil, confidenceScore: nil, totalCalories: 300, totalProtein: 10, totalCarbs: 50, totalFat: 6, itemCount: 1, trustedCount: nil, estimatedCount: nil, coverageSummary: nil, items: second.items)
+
+        let merged = HistoryPaging.appending([first, second], to: [first])
+        XCTAssertEqual(merged.compactMap(\.id), ["meal-1", "meal-2"])
+
+        let edited = MealResponse(id: "meal-1", mealType: "dinner", rawText: "Chicken bowl, large", date: first.date, createdAt: nil, confidenceScore: 0.9, totalCalories: 700, totalProtein: 50, totalCarbs: 60, totalFat: 20, itemCount: 1, trustedCount: nil, estimatedCount: nil, coverageSummary: nil, items: first.items)
+        let replaced = HistoryPaging.replacing(edited, in: merged)
+        XCTAssertEqual(replaced.first?.rawText, "Chicken bowl, large")
+        XCTAssertEqual(replaced.count, 2)
+    }
+
+    func testMealsListDecodesWithAndWithoutANextCursor() throws {
+        let paged = try JSONDecoder().decode(MealsListResponse.self, from: Data(#"{"meals":[],"nextCursor":"abc"}"#.utf8))
+        XCTAssertEqual(paged.nextCursor, "abc")
+        let legacy = try JSONDecoder().decode(MealsListResponse.self, from: Data(#"{"meals":[]}"#.utf8))
+        XCTAssertNil(legacy.nextCursor)
+    }
+
     private static func sampleMeal() -> MealResponse {
         MealResponse(
             id: "meal-1",

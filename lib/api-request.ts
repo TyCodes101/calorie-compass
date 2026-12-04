@@ -23,7 +23,8 @@ export async function parseJsonRequest<T>(
   try {
     body = maxBytes === undefined ? await request.json() : await boundedJson(request, maxBytes);
   } catch (error) {
-    if (error instanceof BoundedBodyError) throw new ApiRequestParseError(error.status, error.message);
+    // Oversized bodies get the size message; malformed ones keep the route's own wording.
+    if (error instanceof BoundedBodyError && error.status === 413) throw new ApiRequestParseError(413, error.message);
     throw new ApiRequestParseError(400, message, error);
   }
 

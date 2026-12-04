@@ -321,6 +321,9 @@ describe('native account lifecycle routes', () => {
     expect(payload.meals).toHaveLength(1);
     expect(payload.authProviders[0]).toMatchObject({ provider: 'apple', providerSubject: 'apple-subject' });
     expect(payload.nativeSessions[0]).not.toHaveProperty('tokenHash');
+    expect(payload.formatVersion).toBe(1);
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    expect(response.headers.get('content-disposition')).toMatch(/^attachment; filename="macromesh-export-\d{4}-\d{2}-\d{2}\.json"$/);
     expect(prismaMocks.prisma.user.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'account-user-1' },

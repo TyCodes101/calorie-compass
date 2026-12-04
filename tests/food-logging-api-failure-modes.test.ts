@@ -131,7 +131,8 @@ describe('food logging API failure modes', () => {
       requestId: response.headers.get('x-macromesh-request-id'),
     });
     expect(payload.requestId).toMatch(/^[a-z0-9-]{36}$/i);
-    expect(JSON.stringify(payload)).not.toMatch(/sk-test-secret-key|Wendy Baconator|gpt-4\.1|OpenAI|raw prompt|401/i);
+    // The request id is a random UUID and can contain "401" by chance, so check everything except it.
+    expect(JSON.stringify({ ...payload, requestId: undefined })).not.toMatch(/sk-test-secret-key|Wendy Baconator|gpt-4\.1|OpenAI|raw prompt|401/i);
     expect(JSON.stringify(consoleError.mock.calls)).not.toMatch(/sk-test-secret-key|Wendy Baconator|raw prompt/i);
   });
 
@@ -269,7 +270,7 @@ describe('food logging API failure modes', () => {
     mocks.getCurrentUserWithProfile.mockResolvedValue({ id: 'user-1' });
     mocks.prisma.meal.findMany.mockRejectedValue(databaseError);
 
-    const response = await getMeals();
+    const response = await getMeals(new Request('https://app.test/api/meals'));
     const payload = await response.json();
 
     expect(response.status).toBe(500);

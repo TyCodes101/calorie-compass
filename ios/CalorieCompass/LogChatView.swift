@@ -346,7 +346,7 @@ struct LogChatView: View {
                             OfflineStatusBanner()
                             MacroMeshGradientHeader(
                                 eyebrow: "MacroMesh",
-                                title: "LogBot",
+                                title: "Log a meal",
                                 subtitle: "Describe the meal naturally. Review every item before anything is saved."
                             )
                             if messages.isEmpty && !showReviewCard {

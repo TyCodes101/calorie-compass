@@ -214,6 +214,14 @@ export async function saveConfirmedMeal(payload: SaveMealPayload) {
   }
 }
 
+/** The meal doesn't exist or belongs to someone else. Both answer the same way so ids can't be probed. */
+export class MealNotFoundError extends Error {
+  constructor() {
+    super('Meal not found.');
+    this.name = 'MealNotFoundError';
+  }
+}
+
 export async function updateSavedMeal(mealId: string, payload: SaveMealPayload) {
   const user = await getCurrentUserWithProfile();
 
@@ -237,7 +245,7 @@ export async function updateSavedMeal(mealId: string, payload: SaveMealPayload) 
   });
 
   if (!existingMeal) {
-    throw new Error('Meal not found.');
+    throw new MealNotFoundError();
   }
 
   const { date, mealType, normalizedItems, totals } = await normalizeMealPayload({
@@ -342,7 +350,7 @@ export async function deleteSavedMeal(mealId: string) {
   });
 
   if (!existingMeal) {
-    throw new Error('Meal not found.');
+    throw new MealNotFoundError();
   }
 
   logWriteStart('meal.delete', {
