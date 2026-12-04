@@ -1262,8 +1262,8 @@ body:has(input:focus, textarea:focus, select:focus) .app-shell-immersive .app-ch
 
 .logger-demo-user {
   justify-self: end;
-  background: #0f172a;
-  color: white;
+  background: var(--mm-accent);
+  color: var(--mm-on-accent);
 }
 
 .logger-demo-assistant {
@@ -1392,5 +1392,235 @@ body:has(input:focus, textarea:focus, select:focus) .app-shell-immersive .app-ch
 @media (prefers-reduced-motion: reduce) {
   .mm-fill {
     transition: none;
+  }
+}
+
+/* Dark mode. Gray roles flip to the iOS dark grouped palette; Tailwind's slate scale and the
+   tinted status colors are remapped so existing utility classes read correctly on dark surfaces. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --background: #000000;
+    --surface: #1c1c1e;
+    --surface-strong: #1c1c1e;
+    --surface-muted: #2c2c2e;
+    --foreground: #f2f2f7;
+    --muted-foreground: #aeaeb2;
+    --text-tertiary: #8e8e93;
+    --border: rgba(255, 255, 255, 0.1);
+    --separator: rgba(84, 84, 88, 0.65);
+    --mm-accent: #8cffad;
+    --mm-on-accent: #000000;
+    --mm-protein: #66b8ff;
+    --mm-carbs: #b399ff;
+    --mm-fat: #ffb847;
+    --verified: #8cffad;
+    --verified-surface: rgba(140, 255, 173, 0.12);
+    --estimated: #ffb847;
+    --estimated-surface: rgba(255, 184, 71, 0.12);
+    --shadow-soft: none;
+    --shadow-strong: 0 12px 32px rgba(0, 0, 0, 0.5);
+
+    --color-slate-950: #f2f2f7;
+    --color-slate-900: #e5e5ea;
+    --color-slate-800: #d1d1d6;
+    --color-slate-700: #c7c7cc;
+    --color-slate-600: #aeaeb2;
+    --color-slate-500: #98989d;
+    --color-slate-400: #8e8e93;
+    --color-slate-300: #636366;
+    --color-slate-200: #3a3a3c;
+    --color-slate-100: #2c2c2e;
+    --color-slate-50: #1c1c1e;
+
+    --color-emerald-50: rgba(52, 199, 89, 0.14);
+    --color-emerald-100: rgba(52, 199, 89, 0.2);
+    --color-emerald-200: rgba(52, 199, 89, 0.32);
+    --color-emerald-700: #7ee2a0;
+    --color-emerald-800: #a6eebf;
+    --color-emerald-900: #c8f5d8;
+    --color-teal-50: rgba(48, 176, 199, 0.14);
+    --color-teal-100: rgba(48, 176, 199, 0.2);
+    --color-teal-200: rgba(48, 176, 199, 0.32);
+    --color-teal-700: #8cffad;
+    --color-sky-50: rgba(10, 132, 255, 0.14);
+    --color-sky-100: rgba(10, 132, 255, 0.2);
+    --color-sky-200: rgba(10, 132, 255, 0.32);
+    --color-sky-700: #8cc8ff;
+    --color-sky-800: #add8ff;
+    --color-sky-900: #cfe7ff;
+    --color-amber-50: rgba(255, 159, 10, 0.14);
+    --color-amber-100: rgba(255, 159, 10, 0.2);
+    --color-amber-200: rgba(255, 159, 10, 0.32);
+    --color-amber-700: #ffc970;
+    --color-amber-800: #ffd796;
+    --color-amber-900: #ffe6bd;
+    --color-rose-50: rgba(255, 69, 58, 0.14);
+    --color-rose-100: rgba(255, 69, 58, 0.22);
+    --color-rose-200: rgba(255, 69, 58, 0.34);
+    --color-rose-700: #ff8e86;
+    --color-rose-800: #ffaba5;
+  }
+
+  .bg-white,
+  .bg-white\/78,
+  .bg-white\/80,
+  .bg-white\/85,
+  .bg-white\/90,
+  .from-white {
+    background-color: var(--surface);
+    --tw-gradient-from: var(--surface);
+  }
+
+  .border-white,
+  .border-white\/80 {
+    border-color: var(--border);
+  }
+
+  .app-shell,
+  .app-main-immersive {
+    background: var(--background);
+  }
+
+  .app-muted-card,
+  .app-empty-state,
+  .mobile-nav,
+  .logger-review-panel,
+  .logger-food-item,
+  .logger-demo-card,
+  .chat-bubble-assistant,
+  .chat-choice-card,
+  .chat-utility-menu,
+  .app-chat-composer-shell,
+  .app-chat-composer-card,
+  .chat-composer-input-shell {
+    background: var(--surface);
+    border-color: var(--border);
+    box-shadow: none;
+  }
+
+  .mobile-nav {
+    box-shadow: var(--shadow-strong);
+  }
+
+  .mobile-nav-center-spacer,
+  .mobile-nav-item-active,
+  .mobile-nav-item-active .mobile-nav-item-icon-wrap,
+  .logger-topbar-button,
+  .chat-choice-pill,
+  .chat-choice-pill-accent,
+  .chat-quick-chip,
+  .chat-quick-chip-accent,
+  .chat-suggestion-chip,
+  .chat-suggestion-chip:hover,
+  .chat-tool-button,
+  .chat-tool-button-active,
+  .logger-review-stat,
+  .logger-review-trust-strip,
+  .logger-review-trust-strip > span,
+  .logger-review-trust-primary,
+  .chat-meal-type-select,
+  .chat-utility-toggle,
+  .chat-utility-toggle-active,
+  .chat-utility-action,
+  .chat-utility-action-active,
+  .chat-helper-action,
+  .chat-helper-action-active,
+  .logger-session-pill,
+  .logger-starter-proof span,
+  .logger-demo-assistant,
+  .logger-starter-action,
+  .logger-starter-action:hover {
+    background: var(--surface-muted);
+    border-color: var(--border);
+    color: var(--foreground);
+    box-shadow: none;
+  }
+
+  .mobile-nav-fab-glow {
+    background: none;
+  }
+
+  .mobile-nav-fab-icon {
+    background: rgba(0, 0, 0, 0.16);
+  }
+
+  .logger-assistant-topbar {
+    background: rgba(0, 0, 0, 0.82);
+  }
+
+  .chat-bubble-user,
+  .mobile-nav-fab,
+  .chat-send-button {
+    color: var(--mm-on-accent);
+    border-color: transparent;
+  }
+
+  .app-brand-mark {
+    border-color: var(--border);
+  }
+
+  body,
+  .app-shell,
+  .app-brand-lockup,
+  .app-input,
+  .app-select,
+  .app-textarea,
+  .app-button-secondary,
+  .logger-topbar-button,
+  .logger-topbar-title,
+  .logger-review-stat-value,
+  .chat-meal-type-select,
+  .chat-composer-textarea,
+  .logger-session-value,
+  .chat-bubble-assistant,
+  .logger-starter-action {
+    color: var(--foreground);
+  }
+
+  .mobile-nav-item,
+  .logger-topbar-subtitle,
+  .chat-choice-pill,
+  .chat-quick-chip,
+  .chat-suggestion-chip,
+  .chat-tool-button,
+  .logger-review-trust-strip,
+  .logger-review-stat-label,
+  .chat-meal-type-label,
+  .chat-composer-hint,
+  .chat-utility-toggle,
+  .chat-utility-action,
+  .chat-helper-action,
+  .logger-session-label,
+  .logger-session-detail,
+  .logger-demo-assistant {
+    color: var(--muted-foreground);
+  }
+
+  .mobile-nav-item:hover,
+  .mobile-nav-item-active {
+    color: var(--foreground);
+  }
+
+  .mobile-nav-item-active .mobile-nav-item-icon-wrap,
+  .chat-choice-pill-accent,
+  .chat-quick-chip-accent,
+  .chat-suggestion-chip:hover,
+  .chat-tool-button-active,
+  .logger-review-trust-primary,
+  .chat-utility-toggle-active,
+  .chat-utility-action-active,
+  .chat-helper-action-active,
+  .logger-starter-proof span,
+  .logger-starter-action:hover {
+    color: var(--mm-accent);
+  }
+
+  .chat-bubble-assistant-warning {
+    color: #ffd796;
+  }
+
+  .chat-composer-textarea::placeholder {
+    color: var(--text-tertiary);
   }
 }

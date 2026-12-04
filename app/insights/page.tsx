@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowRight, Flame, ShieldCheck, Sparkles, Target, UtensilsCrossed } from 'lucide-react';
+import { Flame, Plus, ShieldCheck, Sparkles, Target, UtensilsCrossed } from 'lucide-react';
 
 import { TrendChartPanel } from '@/components/trend-chart-panel';
 import { getInsightsData } from '@/lib/insights';
@@ -72,98 +72,79 @@ export default async function InsightsPage() {
   ] as const;
 
   return (
-    <div className="app-page app-screen-wide flex min-w-0 flex-col gap-6 py-6">
-      <section className="app-card min-w-0 rounded-[32px] p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <p className="app-section-label">Insights</p>
-            <h1 className="mt-2 text-3xl font-semibold text-slate-950">Calm weekly nutrition patterns</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
-              A quiet view of the patterns behind your logging, built to support fast, trustworthy nutrition decisions instead of overwhelming you with fitness noise.
-            </p>
-          </div>
-          <div className="flex w-full flex-col gap-3 sm:w-auto sm:items-end">
-            <Link
-              href="/logger"
-              className="app-button-primary inline-flex w-full items-center justify-center gap-2 px-5 py-3 text-sm font-semibold transition sm:w-auto"
-            >
-              Log a meal
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link href="/history" className="text-sm font-medium text-teal-700 hover:text-teal-600">
-              Review history
-            </Link>
-          </div>
+    <div className="app-page app-screen-wide flex min-w-0 flex-col gap-5 py-6 md:gap-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="mm-title md:text-[2rem]">Insights</h1>
+          <p className="mt-1 max-w-xl text-sm mm-secondary">The patterns behind your logging, without the fitness noise.</p>
         </div>
-      </section>
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          <Link href="/history" className="mm-link inline-flex min-h-11 items-center text-sm">
+            Review history
+          </Link>
+          <Link href="/logger" className="app-button-primary inline-flex min-h-11 flex-1 items-center justify-center gap-2 px-5 text-[0.9375rem] font-semibold sm:flex-none">
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Log a meal
+          </Link>
+        </div>
+      </header>
 
-      <section className="app-card min-w-0 rounded-[32px] p-6">
-        <div className="mb-5">
-          <p className="app-section-label">Today</p>
-          <h2 className="mt-2 text-2xl font-semibold text-slate-950">Daily signal</h2>
-        </div>
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <section className="app-card min-w-0 rounded-[24px] p-5 md:p-6" aria-labelledby="insights-today-heading">
+        <h2 id="insights-today-heading" className="mm-headline">Today</h2>
+        <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {dailyCards.map((card) => {
             const Icon = card.icon;
             return (
-              <article key={card.label} className="min-w-0 rounded-[24px] border border-slate-200 bg-slate-50/80 p-4">
-                <div className="flex items-center gap-2 text-slate-500">
-                  <Icon className="h-4 w-4" />
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em]">{card.label}</p>
-                </div>
-                <p className="mt-4 break-words text-2xl font-semibold text-slate-950">{card.value}</p>
-                <p className="mt-2 text-sm leading-6 text-slate-600">{card.supporting}</p>
+              <article key={card.label} className="app-stat-card min-w-0">
+                <p className="flex items-center gap-1.5 text-[0.8125rem] font-medium mm-secondary">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  {card.label}
+                </p>
+                <p className="mm-numeric mt-1.5 break-words text-[1.625rem] font-bold leading-tight text-slate-950">{card.value}</p>
+                <p className="mt-1 text-[0.8125rem] leading-5 mm-secondary">{card.supporting}</p>
               </article>
             );
           })}
         </div>
       </section>
 
-      <section className="grid min-w-0 gap-6 xl:grid-cols-[1.15fr_0.85fr]">
-        <div className="app-card min-w-0 rounded-[32px] p-6">
-          <div className="mb-5 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <p className="app-section-label">Weekly trend</p>
-              <h2 className="mt-2 text-2xl font-semibold text-slate-950">Calories vs goal</h2>
-            </div>
-            <div className="rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium text-slate-500">
-              {insights.weeklyTrends.averageMealsPerDay}
-            </div>
+      <section className="grid min-w-0 gap-5 md:gap-6 xl:grid-cols-[1.15fr_0.85fr]">
+        <div className="app-card min-w-0 rounded-[24px] p-5 md:p-6">
+          <div className="mb-4 flex min-w-0 flex-wrap items-baseline justify-between gap-2">
+            <h2 className="mm-headline">Calories vs goal</h2>
+            <p className="mm-numeric text-[0.8125rem] mm-secondary">{insights.weeklyTrends.averageMealsPerDay}</p>
           </div>
           <TrendChartPanel data={insights.weeklyTrends.chart} />
         </div>
 
-        <div className="app-card min-w-0 rounded-[32px] p-6">
-          <p className="app-section-label">Summary</p>
-          <div className="mt-5 grid min-w-0 gap-3 sm:grid-cols-2">
+        <div className="app-card min-w-0 rounded-[24px] p-5 md:p-6">
+          <h2 className="mm-headline">This week</h2>
+          <dl className="mm-list mt-2">
             {summaryCards.map(([label, value]) => (
-              <div key={label} className="min-w-0 rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{label}</p>
-                <p className="mt-3 break-words text-lg font-semibold text-slate-950">{value}</p>
+              <div key={label} className="flex min-w-0 items-baseline justify-between gap-4 py-2.5">
+                <dt className="shrink-0 text-sm mm-secondary">{label}</dt>
+                <dd className="mm-numeric min-w-0 break-words text-right text-sm font-semibold text-slate-950">{value}</dd>
               </div>
             ))}
-          </div>
+          </dl>
         </div>
       </section>
 
-      <section className="app-card min-w-0 rounded-[32px] p-6">
-        <div className="mb-5">
-          <p className="app-section-label">Highlights</p>
-          <h2 className="mt-2 text-2xl font-semibold text-slate-950">Pattern notes worth acting on</h2>
-        </div>
-        <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <section className="min-w-0" aria-labelledby="insights-highlights-heading">
+        <h2 id="insights-highlights-heading" className="mm-headline px-1">Worth acting on</h2>
+        <div className="mt-3 grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-4">
           {insights.patternCards.map((card) => (
-            <article key={card.title} className="min-w-0 rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm">
+            <article key={card.title} className="app-card min-w-0 rounded-[20px] p-4">
               <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-semibold text-slate-950">{card.title}</p>
+                <p className="text-[0.8125rem] font-semibold mm-secondary">{card.title}</p>
                 <span
-                  className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] ${card.tone === 'live' ? 'bg-emerald-50 text-emerald-700' : 'bg-sky-50 text-sky-700'}`}
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${card.tone === 'live' ? 'bg-emerald-50 text-emerald-800' : 'bg-sky-50 text-sky-800'}`}
                 >
                   {card.tone === 'live' ? 'Live' : 'Guide'}
                 </span>
               </div>
-              <p className="mt-4 text-base font-medium leading-6 text-slate-900">{card.detail}</p>
-              <p className="mt-2 text-sm leading-6 text-slate-600">{card.supporting}</p>
+              <p className="mt-2 text-[0.9375rem] font-semibold leading-6 text-slate-950">{card.detail}</p>
+              <p className="mt-1 text-[0.8125rem] leading-5 mm-secondary">{card.supporting}</p>
             </article>
           ))}
         </div>
