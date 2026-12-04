@@ -163,10 +163,10 @@ struct ProfileDashboardView<AccountRows: View, PrivacyRows: View>: View {
     }
 
     private func settingsSection<Rows: View>(_ title: LocalizedStringKey, @ViewBuilder rows: () -> Rows) -> some View {
-        Section(content: rows) {
+        Section(content: rows, header: {
             Text(title)
                 .foregroundStyle(MacroMeshTokens.textSecondary)
-        }
+        })
     }
 
     private func metric(_ title: String, value: String, tint: Color = MacroMeshTokens.textPrimary) -> some View {
