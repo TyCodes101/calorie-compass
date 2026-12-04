@@ -22,6 +22,8 @@ final class DesignTourUITests: XCTestCase {
         query.typeText("chicken")
         let result = app.staticTexts["Chicken bowl and yogurt"]
         XCTAssertTrue(result.waitForExistence(timeout: 10))
+        let keyboardTutorial = app.buttons["Continue"].firstMatch
+        if keyboardTutorial.isHittable { keyboardTutorial.tap() }
         reveal(result, in: app)
         capture(app, "04-log-search")
         result.tap()
@@ -83,11 +85,15 @@ final class DesignTourUITests: XCTestCase {
 
     @MainActor
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        // The larger simulator has space for the standard XCTest hit point.
+        // On the compact simulator, the composer may cover an otherwise hittable control.
+        let needsComposerClearance = app.frame.width < 420
         let safeTop = app.frame.height * 0.16
         let safeBottom = app.frame.height * 0.58
         let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.24))
         let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: 0.56))
         for _ in 0..<12 {
+            if !needsComposerClearance, element.isHittable { return }
             let position = element.exists ? element.frame.midY : safeBottom + 1
             if position >= safeTop, position <= safeBottom, element.isHittable { return }
             if position < safeTop {
@@ -96,7 +102,8 @@ final class DesignTourUITests: XCTestCase {
                 lower.press(forDuration: 0.05, thenDragTo: upper)
             }
         }
-        XCTFail("Could not bring \(element) above the composer.")
+        print(app.debugDescription)
+        XCTFail("Could not bring \(element) into the usable viewport.")
     }
 
     @MainActor
