@@ -12,7 +12,7 @@ type ExportRecord = Record<string, unknown>;
 export type LifecycleTransaction = {
   user: {
     findUnique: (args: unknown) => Promise<GuestUserRecord | null>;
-    delete: (args: unknown) => Promise<unknown>;
+    deleteMany: (args: unknown) => Promise<CountResult>;
   };
   userProfile: {
     findUnique: (args: unknown) => Promise<ProfileRecord | null>;
@@ -34,8 +34,12 @@ export type LifecycleTransaction = {
     deleteMany: (args: unknown) => Promise<CountResult>;
   };
   weightEntry: {
+    findMany: (args: unknown) => Promise<Array<{ externalId: string | null }>>;
     updateMany: (args: unknown) => Promise<CountResult>;
     deleteMany: (args: unknown) => Promise<CountResult>;
+  };
+  adaptiveCheckIn: {
+    updateMany: (args: unknown) => Promise<CountResult>;
   };
   userAuthProvider: {
     deleteMany: (args: unknown) => Promise<CountResult>;
@@ -60,6 +64,9 @@ type LifecyclePrisma = {
     findMany: (args: unknown) => Promise<ExportRecord[]>;
   };
   weightEntry: {
+    findMany: (args: unknown) => Promise<ExportRecord[]>;
+  };
+  adaptiveCheckIn: {
     findMany: (args: unknown) => Promise<ExportRecord[]>;
   };
   userAuthProvider: {
@@ -358,6 +365,24 @@ async function moveGuestData(
   migrated.dailyLogs = dailyLogResult.migrated;
   skipped.dailyLogs = dailyLogResult.skipped;
 
+  // A weigh-in synced from Apple Health on both the guest and the account would break the unique sample id.
+  // The account's copy wins; the guest duplicate is dropped.
+  const accountHealthSamples = await tx.weightEntry.findMany({
+    where: { userId: accountUserId, externalId: { not: null } },
+    select: { externalId: true },
+  }) ?? [];
+  const duplicateSampleIds = accountHealthSamples
+    .map((entry) => entry.externalId)
+    .filter((value): value is string => typeof value === 'string');
+  if (duplicateSampleIds.length) {
+    await tx.weightEntry.deleteMany({ where: { userId: guestUser.id, externalId: { in: duplicateSampleIds } } });
+  }
+
+  // Check-ins describe the guest's targets, so they only travel with the guest's profile.
+  if (profileResult.migrated) {
+    await tx.adaptiveCheckIn.updateMany({ where: { userId: guestUser.id }, data: { userId: accountUserId } });
+  }
+
   const weightEntryResult = await tx.weightEntry.updateMany({
     where: { userId: guestUser.id },
     data: { userId: accountUserId },
@@ -437,6 +462,9 @@ function serializeProfile(profile: ExportRecord | null | undefined) {
     activityLevel: profile.activityLevel,
     dailyCalorieGoal: profile.dailyCalorieGoal,
     proteinGoal: profile.proteinGoal,
+    goalWeightLbs: profile.goalWeightLbs ?? null,
+    weeklyRateLbs: profile.weeklyRateLbs ?? null,
+    adaptiveTargetsEnabled: profile.adaptiveTargetsEnabled ?? false,
     nutritionPreferences: profile.aiPreferenceNotes,
     createdAt: toIso(profile.createdAt),
     updatedAt: toIso(profile.updatedAt),
@@ -459,7 +487,7 @@ export async function exportNativeAccountData({
     return null;
   }
 
-  const [meals, reusableMeals, dailyLogs, weightEntries, authProviders, nativeSessions] = await Promise.all([
+  const [meals, reusableMeals, dailyLogs, weightEntries, adaptiveCheckIns, authProviders, nativeSessions] = await Promise.all([
     client.meal.findMany({
       where: { userId: accountUserId },
       include: { items: true },
@@ -478,6 +506,10 @@ export async function exportNativeAccountData({
       where: { userId: accountUserId },
       orderBy: { date: 'desc' },
     }),
+    client.adaptiveCheckIn ? client.adaptiveCheckIn.findMany({
+      where: { userId: accountUserId },
+      orderBy: { day: 'desc' },
+    }) : Promise.resolve([]),
     client.userAuthProvider.findMany({
       where: { userId: accountUserId },
       select: {
@@ -539,8 +571,27 @@ export async function exportNativeAccountData({
       id: entry.id,
       date: toIso(entry.date),
       weightLbs: entry.weightLbs,
+      bodyFatPercent: entry.bodyFatPercent ?? null,
+      source: entry.source ?? 'manual',
+      measuredAt: toIso(entry.measuredAt),
       createdAt: toIso(entry.createdAt),
       updatedAt: toIso(entry.updatedAt),
+    })),
+    adaptiveCheckIns: (adaptiveCheckIns ?? []).map((checkIn) => ({
+      day: toIso(checkIn.day),
+      mode: checkIn.mode,
+      confidence: checkIn.confidence,
+      trendWeightLbs: checkIn.trendWeightLbs,
+      weeklyTrendChangeLbs: checkIn.weeklyTrendChangeLbs,
+      estimatedMaintenance: checkIn.estimatedMaintenance,
+      maintainCalories: checkIn.maintainCalories,
+      loseCalories: checkIn.loseCalories,
+      gainCalories: checkIn.gainCalories,
+      previousCalorieGoal: checkIn.previousCalorieGoal,
+      newCalorieGoal: checkIn.newCalorieGoal,
+      applied: checkIn.applied,
+      summary: checkIn.summary,
+      createdAt: toIso(checkIn.createdAt),
     })),
     authProviders: authProviders.map((provider) => ({
       id: provider.id,
@@ -606,9 +657,12 @@ export async function deleteNativeAccount({
       data: { revokedAt: now },
     });
 
-    await tx.user.delete({
+    // deleteMany, not delete: a unique-input `where` refuses `email: null`, and app guests have no email, so every
+    // "Delete my data" from the iOS app used to fail. The guard still requires the row to be the guest we checked.
+    const removed = await tx.user.deleteMany({
       where: { id: accountUserId, ...(guest ? { demo: guest.demo, email: guest.email } : {}) },
     });
+    if (removed.count !== 1) throw new Error('Account changed while it was being deleted.');
 
     return {
       deleted: {

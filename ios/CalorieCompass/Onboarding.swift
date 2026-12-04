@@ -410,7 +410,9 @@ struct FirstRunSetup: View {
         save(result) { response in
             saving = false
             switch response {
-            case .success: onComplete(result, true)
+            case .success:
+                AdaptiveTargetsSync.saveGoal(result, pace: draft.pace)
+                onComplete(result, true)
             case .failure(let error):
                 saveError = RetryCopy.nonDestructiveFailure(action: "save your goals", error: error)
             }

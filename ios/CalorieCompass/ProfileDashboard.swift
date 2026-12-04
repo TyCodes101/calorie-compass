@@ -122,6 +122,12 @@ struct ProfileDashboardView<AccountRows: View, PrivacyRows: View>: View {
                 ActionRow(title: "Weekly report", systemImage: "chart.line.uptrend.xyaxis", action: onWeeklyReport)
             }
 
+            Section {
+                AdaptiveTargetsCard(onLogWeight: onLogWeight)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
+
             settingsSection("Body") {
                 metric("Current weight", value: model.currentWeightText)
                 metric("Streak", value: model.streakText)

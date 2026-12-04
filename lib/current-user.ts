@@ -15,7 +15,7 @@ function buildLocalMockUserWithProfile() {
   const now = new Date();
   return {
     id: 'local-demo-user',
-    name: 'Tyler',
+    name: 'Guest',
     email: 'local-demo@guest.caloriecompass.local',
     demo: true,
     createdAt: now,
@@ -31,6 +31,9 @@ function buildLocalMockUserWithProfile() {
       dailyCalorieGoal: 2200,
       proteinGoal: 160,
       aiPreferenceNotes: null,
+      goalWeightLbs: null,
+      weeklyRateLbs: null,
+      adaptiveTargetsEnabled: false,
       createdAt: now,
       updatedAt: now,
     },

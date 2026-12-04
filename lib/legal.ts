@@ -5,4 +5,4 @@
 export const SUPPORT_EMAIL = 'tylercoxoh@gmail.com';
 export const PRIVACY_POLICY_PATH = '/privacy';
 export const SUPPORT_PATH = '/support';
-export const POLICY_LAST_UPDATED = 'December 2, 2026';
+export const POLICY_LAST_UPDATED = 'December 4, 2026';

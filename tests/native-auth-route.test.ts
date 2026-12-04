@@ -21,7 +21,8 @@ const prismaMocks = vi.hoisted(() => {
     meal: { updateMany: vi.fn() },
     reusableMeal: { findMany: vi.fn() },
     dailyLog: { findMany: vi.fn() },
-    weightEntry: { updateMany: vi.fn() },
+    weightEntry: { findMany: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
+    adaptiveCheckIn: { updateMany: vi.fn() },
   };
 
   const prisma = {

@@ -251,3 +251,15 @@ describe('third live run findings', () => {
     expect(items[0]!.source_type).not.toBe('AI_ESTIMATE');
   });
 });
+
+describe('large but real gram amounts', () => {
+  it('keeps 1 kg of butter at about 7,200 kcal instead of dividing it down to 7', async () => {
+    const butter = createQaItem({ food_name: 'Butter, NFS', quantity: 1000, unit: 'g', calories: 7170, protein: 8.5, carbs: 0.6, fat: 811 });
+    const [logged] = await logWith('1 kg of butter', [
+      item('butter', 1000, 'g', { grams: 1000, calories: 7170, protein: 8.5, carbs: 0.6, fat: 811 }),
+    ], { butter });
+
+    expect(logged.calories).toBeGreaterThan(7000);
+    expect(logged.calories).toBeLessThan(7400);
+  });
+});

@@ -82,6 +82,7 @@ struct GoalSetupWizardSheet: View {
                 Button("Save goals") {
                     guard let result = draft.result else { return }
                     onSave(result)
+                    AdaptiveTargetsSync.saveGoal(result, pace: draft.pace)
                     dismiss()
                 }
                 .disabled(draft.result == nil)

@@ -5,6 +5,7 @@ import { getPersistableCatalogFoodIds } from '@/lib/catalog-persistence';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
 import { upsertDailyLogForDate } from '@/lib/dashboard';
 import { startOfDayUtc } from '@/lib/date';
+import { rememberFoodCorrections } from '@/lib/learned-foods';
 import { getRequestToday } from '@/lib/request-day';
 import { nonnegativeNutritionValue, sanitizeNumber, sumNutrition } from '@/lib/nutrition';
 import { logConnectionReady, logWriteFailure, logWriteStart, logWriteSuccess } from '@/lib/persistence';
@@ -23,11 +24,24 @@ export type SaveMealPayload = {
   items: ParsedFoodItem[];
 };
 
+/** No guest or account session: it expired, was revoked, or its data was deleted. Answered as 401 so apps re-bootstrap. */
+export class NoCurrentUserError extends Error {
+  constructor() {
+    super('No user found. Complete onboarding first.');
+    this.name = 'NoCurrentUserError';
+  }
+}
+
 export class DuplicateMealSaveError extends Error {
   constructor(readonly existingMealId: string) {
     super('Meal was already saved for this pending review.');
     this.name = 'DuplicateMealSaveError';
   }
+}
+
+/** Postgres text can't hold U+0000; a pasted or model-produced NUL used to fail the whole save with a 500. */
+function stripNul<T extends string | null | undefined>(value: T): T {
+  return (typeof value === 'string' ? value.replace(/\u0000/g, '') : value) as T;
 }
 
 function toMealType(value: SaveMealPayload['meal_type']) {
@@ -67,9 +81,9 @@ async function normalizeMealPayload(payload: SaveMealPayload) {
   const mealType = toMealType(payload.meal_type);
   const persistableCatalogFoodIds = await getPersistableCatalogFoodIds(payload.items.map((item) => item.catalog_food_id ?? null));
   const normalizedItems = payload.items.map((item) => ({
-    foodName: item.food_name,
+    foodName: stripNul(item.food_name),
     quantity: sanitizeNumber(item.quantity || 1),
-    unit: item.unit || 'serving',
+    unit: stripNul(item.unit) || 'serving',
     calories: nonnegativeNutritionValue(item.calories),
     protein: nonnegativeNutritionValue(item.protein),
     carbs: nonnegativeNutritionValue(item.carbs),
@@ -80,9 +94,9 @@ async function normalizeMealPayload(payload: SaveMealPayload) {
     mealType,
     date,
     confidenceScore: sanitizeNumber(payload.confidence_score),
-    notes: buildStoredItemNotes(item),
+    notes: stripNul(buildStoredItemNotes(item)),
     nutritionSourceType: item.source_type ?? null,
-    nutritionSourceName: item.source_name ?? null,
+    nutritionSourceName: stripNul(item.source_name) ?? null,
     catalogFoodId: item.catalog_food_id && persistableCatalogFoodIds.has(item.catalog_food_id) ? item.catalog_food_id : null,
   }));
 
@@ -98,7 +112,7 @@ export async function saveConfirmedMeal(payload: SaveMealPayload) {
   const user = await getCurrentUserWithProfile();
 
   if (!user) {
-    throw new Error('No user found. Complete onboarding first.');
+    throw new NoCurrentUserError();
   }
 
   if (!payload.items.length) {
@@ -144,8 +158,8 @@ export async function saveConfirmedMeal(payload: SaveMealPayload) {
           userId: user.id,
           mealType,
           date,
-          rawText: payload.raw_text ?? null,
-          notes: payload.notes ?? null,
+          rawText: stripNul(payload.raw_text) ?? null,
+          notes: stripNul(payload.notes) ?? null,
           pendingMealId: payload.pending_meal_id?.trim() || null,
           pendingMealVersion: typeof payload.pending_meal_version === 'number' ? payload.pending_meal_version : null,
           idempotencyKey,
@@ -222,11 +236,16 @@ export class MealNotFoundError extends Error {
   }
 }
 
+/** Another request (a retry, a second tap, another device) removed the meal between our read and our write. */
+function isRecordGoneError(error: unknown) {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025';
+}
+
 export async function updateSavedMeal(mealId: string, payload: SaveMealPayload) {
   const user = await getCurrentUserWithProfile();
 
   if (!user) {
-    throw new Error('No user found. Complete onboarding first.');
+    throw new NoCurrentUserError();
   }
 
   if (!payload.items.length) {
@@ -241,6 +260,10 @@ export async function updateSavedMeal(mealId: string, payload: SaveMealPayload) 
     select: {
       id: true,
       date: true,
+      items: {
+        select: { foodName: true, quantity: true, unit: true, calories: true, protein: true, carbs: true, fat: true },
+        orderBy: { createdAt: 'asc' },
+      },
     },
   });
 
@@ -273,8 +296,8 @@ export async function updateSavedMeal(mealId: string, payload: SaveMealPayload) 
         data: {
           mealType,
           date,
-          rawText: payload.raw_text ?? null,
-          notes: payload.notes ?? null,
+          rawText: stripNul(payload.raw_text) ?? null,
+          notes: stripNul(payload.notes) ?? null,
           confidenceScore: sanitizeNumber(payload.confidence_score),
           totalCalories: totals.calories,
           totalProtein: totals.protein,
@@ -319,8 +342,28 @@ export async function updateSavedMeal(mealId: string, payload: SaveMealPayload) 
       totalCalories: meal.totalCalories,
     });
 
+    // An edit that changes what a food is gets remembered, so the next log of it comes back right.
+    await rememberFoodCorrections({
+      userId: user.id,
+      mealType,
+      before: (existingMeal.items ?? []).map((item) => ({
+        food_name: item.foodName,
+        quantity: item.quantity,
+        unit: item.unit,
+        calories: item.calories,
+        protein: item.protein,
+        carbs: item.carbs,
+        fat: item.fat,
+        fiber: 0,
+        sugar: 0,
+        sodium: 0,
+      })),
+      after: payload.items,
+    });
+
     return meal;
   } catch (error) {
+    if (isRecordGoneError(error)) throw new MealNotFoundError();
     logWriteFailure('meal.update', error, {
       userId: user.id,
       mealId,
@@ -334,7 +377,7 @@ export async function deleteSavedMeal(mealId: string) {
   const user = await getCurrentUserWithProfile();
 
   if (!user) {
-    throw new Error('No user found. Complete onboarding first.');
+    throw new NoCurrentUserError();
   }
 
   const existingMeal = await prisma.meal.findFirst({
@@ -384,6 +427,7 @@ export async function deleteSavedMeal(mealId: string) {
       date: existingMeal.date,
     };
   } catch (error) {
+    if (isRecordGoneError(error)) throw new MealNotFoundError();
     logWriteFailure('meal.delete', error, {
       userId: user.id,
       mealId,

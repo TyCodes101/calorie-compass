@@ -14,8 +14,8 @@ type MealMetric = {
   }>;
 };
 
-type GoalTypeValue = 'LOSE_WEIGHT' | 'MAINTAIN' | 'GAIN_MUSCLE';
-type ActivityLevelValue = 'LOW' | 'MODERATE' | 'HIGH' | 'VERY_HIGH';
+export type GoalTypeValue = 'LOSE_WEIGHT' | 'MAINTAIN' | 'GAIN_MUSCLE';
+export type ActivityLevelValue = 'LOW' | 'MODERATE' | 'HIGH' | 'VERY_HIGH';
 type ProteinPreference = 'moderate' | 'high';
 
 function round(value: number) {
@@ -223,6 +223,46 @@ export function buildNutritionAnalytics({
   };
 }
 
+export type FormulaSex = 'MALE' | 'FEMALE' | 'UNSPECIFIED';
+
+/** Mifflin-St Jeor resting energy for adults with height and age, otherwise null. */
+export function estimateRestingCalories({
+  weightLbs,
+  age,
+  heightCm,
+  sex = 'UNSPECIFIED',
+}: {
+  weightLbs: number;
+  age?: number | null;
+  heightCm?: number | null;
+  sex?: FormulaSex;
+}) {
+  if (typeof age !== 'number' || age < 18 || !heightCm || heightCm <= 0) return null;
+  const weightKg = weightLbs * 0.45359237;
+  const sexOffset = { MALE: 5, FEMALE: -161, UNSPECIFIED: -78 }[sex];
+  return 10 * weightKg + 6.25 * heightCm - 5 * age + sexOffset;
+}
+
+/** Formula maintenance calories: Mifflin-St Jeor times activity, or a per-pound estimate without age and height. */
+export function estimateMaintenanceCalories({
+  weightLbs,
+  activityLevel,
+  age,
+  heightCm,
+  sex = 'UNSPECIFIED',
+}: {
+  weightLbs: number;
+  activityLevel: ActivityLevelValue;
+  age?: number | null;
+  heightCm?: number | null;
+  sex?: FormulaSex;
+}) {
+  const activityMultiplier = { LOW: 13, MODERATE: 15, HIGH: 17, VERY_HIGH: 19 }[activityLevel];
+  const activityFactor = { LOW: 1.375, MODERATE: 1.55, HIGH: 1.725, VERY_HIGH: 1.9 }[activityLevel];
+  const resting = estimateRestingCalories({ weightLbs, age, heightCm, sex });
+  return resting === null ? weightLbs * activityMultiplier : resting * activityFactor;
+}
+
 export function calculateGoalTargets({
   weightLbs,
   goalWeightLbs,
@@ -244,18 +284,8 @@ export function calculateGoalTargets({
   ratePerWeekLbs?: number;
   proteinPreference?: ProteinPreference;
 }) {
-  const activityMultiplier = {
-    LOW: 13,
-    MODERATE: 15,
-    HIGH: 17,
-    VERY_HIGH: 19,
-  }[activityLevel];
   const weightKg = weightLbs * 0.45359237;
-  const activityFactor = { LOW: 1.375, MODERATE: 1.55, HIGH: 1.725, VERY_HIGH: 1.9 }[activityLevel];
-  const sexOffset = { MALE: 5, FEMALE: -161, UNSPECIFIED: -78 }[sex];
-  const maintenanceCalories = typeof age === 'number' && age >= 18 && heightCm && heightCm > 0
-    ? (10 * weightKg + 6.25 * heightCm - 5 * age + sexOffset) * activityFactor
-    : weightLbs * activityMultiplier;
+  const maintenanceCalories = estimateMaintenanceCalories({ weightLbs, activityLevel, age, heightCm, sex });
   const weeklyAdjustment = Math.min(Math.max(ratePerWeekLbs, 0), weightLbs * 0.01) * 500;
   const deficitCap = typeof age === 'number' && age < 18 ? 0 : 500;
   const targetDelta = typeof goalWeightLbs === 'number' && Number.isFinite(goalWeightLbs) ? goalWeightLbs - weightLbs : null;

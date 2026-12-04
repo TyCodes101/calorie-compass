@@ -1775,6 +1775,20 @@ class BackendService {
         do { urlRequest.httpBody = try JSONEncoder().encode(profile) } catch { completion(.failure(error)); return }
         perform(urlRequest, completion: completion)
     }
+
+    /// Shared JSON call for feature files (adaptive targets, Apple Health sync) so they reuse auth, retries and errors.
+    static func sendJSON<Body: Encodable, Response: Decodable>(
+        path: String,
+        method: String,
+        body: Body?,
+        completion: @escaping (Result<Response, Error>) -> Void
+    ) {
+        guard var urlRequest = request(path: path, method: method) else { completion(.failure(BackendError.badURL)); return }
+        if let body {
+            do { urlRequest.httpBody = try JSONEncoder().encode(body) } catch { completion(.failure(error)); return }
+        }
+        perform(urlRequest, completion: completion)
+    }
 }
 
 private struct CreateWeightEntryResponse: Codable {

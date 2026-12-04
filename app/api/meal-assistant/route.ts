@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { mealAssistantRequestSchema, type MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
+import { flagImplausibleAmounts } from '@/lib/ai/implausible-amounts';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
 import { ApiRequestParseError, parseJsonRequest } from '@/lib/api-request';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
@@ -10,6 +11,7 @@ import {
   sanitizedFoodPipelineTrace,
 } from '@/lib/ai/foodPipelineTrace';
 import { getFoodPipelineEnvironmentStatus } from '@/lib/ai/runtimeConfig';
+import { getLearnedFoods } from '@/lib/learned-foods';
 import { getReusableMealLibrary } from '@/lib/reusable-meals';
 import { sumNutrition } from '@/lib/nutrition';
 import { aiLogIdentity, guardRoute } from '@/lib/rate-limit/route';
@@ -78,7 +80,7 @@ export async function POST(request: Request) {
     }
     const limited = await guardRoute(request, 'ai', 4);
     if (limited) return limited;
-    const reusableMeals = await getReusableMealLibrary();
+    const [reusableMeals, learnedFoods] = await Promise.all([getReusableMealLibrary(), getLearnedFoods(user?.id)]);
     const toMemoryMeal = (meal: (typeof reusableMeals.favoriteMeals)[number]) => ({
       id: meal.id,
       title: meal.title,
@@ -122,7 +124,7 @@ export async function POST(request: Request) {
       userPreferences: context?.nutritionPreferences ?? user?.profile?.aiPreferenceNotes ?? null,
       conversationHistory: (conversationHistory ?? []).slice(-limits.historyMessages)
         .map((entry) => ({ ...entry, text: entry.text.slice(0, limits.mealText) })),
-    }, { trace });
+    }, { trace, learnedFoods });
 
     finishFoodPipelineTrace(trace, {
       clarificationRequired: Boolean(response.next_state.pendingClarification),
@@ -133,7 +135,7 @@ export async function POST(request: Request) {
         elapsedMs: trace.openaiIntent.durationMs, outcome: trace.openaiIntent.succeeded ? 'success' : 'failed' });
     }
     const environment = getFoodPipelineEnvironmentStatus();
-    const screenedResponse = screenAssistantAdvice(response);
+    const screenedResponse = flagImplausibleAmounts(screenAssistantAdvice(response));
     const responseBody = environment.foodPipelineDebug && environment.nodeEnv !== 'production'
       ? { ...screenedResponse, pipeline_debug: sanitizedFoodPipelineTrace(trace) }
       : screenedResponse;

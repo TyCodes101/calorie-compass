@@ -102,4 +102,37 @@ describe('meal edit and delete routes', () => {
     expect(response.status).toBe(400);
     expect(mocks.findFirst).not.toHaveBeenCalled();
   });
+
+  it('answers 400, not 500, for an edit with a date that is not a day', async () => {
+    const response = await PATCH(new Request('https://app.test/api/meals/meal-a', {
+      method: 'PATCH',
+      body: JSON.stringify({ ...validPatch, date: 'garbage' }),
+    }), params('meal-a'));
+
+    expect(response.status).toBe(400);
+    expect(mocks.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('answers 404, not 500, when a second delete of the same meal loses the race', async () => {
+    const { prisma } = await import('@/lib/prisma');
+    const { Prisma } = await import('@prisma/client');
+    mocks.findFirst.mockResolvedValue({ id: 'meal-a', date: new Date('2026-12-03T00:00:00Z'), rawText: 'egg' });
+    vi.mocked(prisma.$transaction).mockImplementationOnce(() => {
+      throw new Prisma.PrismaClientKnownRequestError('Record to delete does not exist.', { code: 'P2025', clientVersion: 'test' });
+    });
+
+    const response = await DELETE(new Request('https://app.test/api/meals/meal-a', { method: 'DELETE' }), params('meal-a'));
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ code: 'MEAL_NOT_FOUND' });
+  });
+
+  it('answers 401 so the app re-bootstraps when the session behind an edit is gone', async () => {
+    mocks.getCurrentUserWithProfile.mockResolvedValue(null);
+
+    const response = await DELETE(new Request('https://app.test/api/meals/meal-a', { method: 'DELETE' }), params('meal-a'));
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ code: 'SESSION_REQUIRED' });
+  });
 });

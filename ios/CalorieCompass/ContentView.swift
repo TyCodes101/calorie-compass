@@ -116,6 +116,7 @@ struct ContentView: View {
             if phase == .active {
                 MealReminderScheduler.shared.refreshMeals()
                 recordUsageOpen()
+                AdaptiveTargetsSync.shared.runOnForeground()
             }
             if phase == .background { Telemetry.shared.background() }
         }
