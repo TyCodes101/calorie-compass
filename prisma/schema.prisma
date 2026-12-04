@@ -135,6 +135,7 @@ model Meal {
   sourceReusableMeals ReusableMeal[] @relation("SourceMealReusableMeals")
 
   @@index([userId, date])
+  @@index([userId, createdAt])
   @@unique([userId, idempotencyKey])
 }
 
@@ -162,6 +163,9 @@ model FoodItem {
   updatedAt           DateTime            @updatedAt
   meal                Meal                @relation(fields: [mealId], references: [id], onDelete: Cascade)
   catalogFood         CatalogFood?        @relation(fields: [catalogFoodId], references: [id], onDelete: SetNull)
+
+  @@index([mealId])
+  @@index([catalogFoodId])
 }
 
 model ReusableMeal {
@@ -183,6 +187,7 @@ model ReusableMeal {
   @@index([userId, isFavorite])
   @@index([userId, lastUsedAt])
   @@unique([userId, sourceMealId])
+  @@index([sourceMealId])
 }
 
 model ReusableMealItem {
@@ -209,6 +214,7 @@ model ReusableMealItem {
   catalogFood   CatalogFood?        @relation(fields: [catalogFoodId], references: [id], onDelete: SetNull)
 
   @@index([reusableMealId])
+  @@index([catalogFoodId])
 }
 
 model DailyLog {
