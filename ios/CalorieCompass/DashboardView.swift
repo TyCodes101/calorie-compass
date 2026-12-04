@@ -516,20 +516,45 @@ struct MealPreviewCard: View {
 struct InlineRecoveryCard: View {
     let message: String
     let retry: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         AppCard(padding: 12) {
-            HStack(spacing: 12) {
-                Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
-                    .foregroundColor(MacroMeshTheme.orange)
-                Text(message)
-                    .font(.caption)
-                    .foregroundColor(MacroMeshTheme.muted)
-                Spacer()
-                Button("Retry", action: retry)
-                    .font(.caption.weight(.semibold))
-                    .foregroundColor(MacroMeshTheme.primary)
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) {
+                    messageLabel
+                    retryButton
+                }
+            } else {
+                HStack(spacing: 12) {
+                    messageLabel
+                    retryButton
+                }
             }
         }
+    }
+
+    private var messageLabel: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
+                .foregroundStyle(MacroMeshTokens.warning)
+                .accessibilityHidden(true)
+            Text(message)
+                .font(.caption)
+                .foregroundStyle(MacroMeshTokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var retryButton: some View {
+        Button(action: retry) {
+            Text("Retry")
+                .font(.caption.weight(.semibold))
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(MacroMeshTokens.accent)
     }
 }
