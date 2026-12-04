@@ -104,6 +104,8 @@ struct ProfileView: View {
                                     onPrivacyAbout: { showPrivacyAbout = true }
                                 )
 
+                                AdaptiveTargetsCard(onLogWeight: { showWeightSheet = true })
+
                                 AppCard(padding: 14) {
                                     Toggle("AI meal logging", isOn: Binding(
                                         get: { aiConsent.canSend },
@@ -475,6 +477,7 @@ struct GoalSetupWizardSheet: View {
                 Button("Save goals") {
                     guard let result = draft.result else { return }
                     onSave(result)
+                    AdaptiveTargetsSync.saveGoal(result, pace: draft.pace)
                     dismiss()
                 }
                 .disabled(draft.result == nil)

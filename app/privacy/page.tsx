@@ -22,6 +22,17 @@ const sections: { heading: string; body: React.ReactNode }[] = [
           age, height, weight, activity level, and weight entries.
         </li>
         <li>
+          <strong>Apple Health (optional, off until you connect it):</strong> if you connect Apple Health, MacroMesh
+          reads your weight and body fat (including from smart scales that sync to Apple Health) and stores those
+          weigh-ins with your account so your calorie targets can adjust as your weight changes. It also reads your
+          average active energy during a weekly check-in to refine the estimate; that average is used for the
+          calculation and not stored. If you allow it, MacroMesh writes the daily calories you log back to Apple Health
+          as dietary energy. Health data is never used for advertising or marketing, never sold, and never shared with
+          third parties except the hosting and database processors listed below that run the service. You can stop
+          syncing in Profile and remove access anytime in the Health app; deleting your account removes imported
+          weigh-ins.
+        </li>
+        <li>
           <strong>Account details:</strong> if you choose Sign in with Apple, we receive a stable Apple user identifier
           and, if you share it, your email address (which may be an Apple private relay address). Guest mode uses a
           random identifier stored in a cookie or on your device instead.

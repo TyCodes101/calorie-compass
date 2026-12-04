@@ -16,11 +16,13 @@ const requestSchema = z.object({
   date: z.string().refine(isValidLogDateInput).optional(),
 });
 
-function mapEntry(entry: { id: string; date: Date; weightLbs: number }) {
+function mapEntry(entry: { id: string; date: Date; weightLbs: number; source?: string | null; bodyFatPercent?: number | null }) {
   return {
     id: entry.id,
     date: entry.date.toISOString(),
     weightLbs: entry.weightLbs,
+    source: entry.source ?? 'manual',
+    bodyFatPercent: entry.bodyFatPercent ?? null,
   };
 }
 

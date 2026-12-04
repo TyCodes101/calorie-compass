@@ -1,0 +1,305 @@
+import Foundation
+import HealthKit
+
+/// Apple Health connection: reads weight (including smart scales such as Withings, Renpho or Eufy that write to
+/// Apple Health), optional body fat and active energy, and can write daily dietary energy back.
+///
+/// Nothing is requested until the person turns it on. HealthKit never says whether read access was granted, so the
+/// app just reads what it can and falls back to manual weigh-ins.
+@MainActor
+final class HealthSyncStore: ObservableObject {
+    static let shared = HealthSyncStore()
+
+    enum Keys {
+        static let connected = "macroMesh.health.connected"
+        static let writeDietaryEnergy = "macroMesh.health.writeDietaryEnergy"
+        static let weightAnchor = "macroMesh.health.weightAnchor"
+        static let lastSync = "macroMesh.health.lastSync"
+    }
+
+    /// Weigh-ins this far back are imported on first connect.
+    static let initialImportDays = 90
+    static let pageSize = 400
+
+    @Published private(set) var isConnected: Bool
+    @Published private(set) var writesDietaryEnergy: Bool
+    @Published private(set) var lastSync: Date?
+    @Published private(set) var isSyncing = false
+    @Published private(set) var lastError: String?
+
+    private let store: HKHealthStore?
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        store = HKHealthStore.isHealthDataAvailable() ? HKHealthStore() : nil
+        isConnected = defaults.bool(forKey: Keys.connected)
+        writesDietaryEnergy = defaults.bool(forKey: Keys.writeDietaryEnergy)
+        lastSync = defaults.object(forKey: Keys.lastSync) as? Date
+    }
+
+    var isAvailable: Bool { store != nil }
+
+    private static let bodyMass = HKQuantityType(.bodyMass)
+    private static let bodyFat = HKQuantityType(.bodyFatPercentage)
+    private static let activeEnergy = HKQuantityType(.activeEnergyBurned)
+    private static let dietaryEnergy = HKQuantityType(.dietaryEnergyConsumed)
+
+    /// Asks for Health access. Only called from the person's own tap on "Connect Apple Health".
+    func connect(writeDietaryEnergy: Bool) async -> Bool {
+        guard let store else {
+            lastError = "Apple Health isn't available on this device."
+            return false
+        }
+        do {
+            let share: Set<HKSampleType> = writeDietaryEnergy ? [Self.dietaryEnergy] : []
+            try await store.requestAuthorization(toShare: share, read: [Self.bodyMass, Self.bodyFat, Self.activeEnergy])
+            isConnected = true
+            writesDietaryEnergy = writeDietaryEnergy
+            defaults.set(true, forKey: Keys.connected)
+            defaults.set(writeDietaryEnergy, forKey: Keys.writeDietaryEnergy)
+            lastError = nil
+            return true
+        } catch {
+            lastError = "Apple Health didn't connect. You can still log weight by hand."
+            return false
+        }
+    }
+
+    /// Stops syncing. Weigh-ins already imported stay in MacroMesh; access itself is managed in the Health app.
+    func disconnect() {
+        isConnected = false
+        writesDietaryEnergy = false
+        defaults.set(false, forKey: Keys.connected)
+        defaults.set(false, forKey: Keys.writeDietaryEnergy)
+        defaults.removeObject(forKey: Keys.weightAnchor)
+    }
+
+    /// Sends new, changed and deleted Apple Health weigh-ins to MacroMesh. Safe to call often: it resumes from the
+    /// last anchor and the server ignores samples it already has.
+    @discardableResult
+    func syncWeights() async -> HealthWeightSyncResponse? {
+        guard isConnected, let store, !isSyncing else { return nil }
+        isSyncing = true
+        defer { isSyncing = false }
+
+        let anchor = loadAnchor()
+        let start = Calendar.current.date(byAdding: .day, value: -Self.initialImportDays, to: Date()) ?? Date()
+        let predicate = anchor == nil ? HKQuery.predicateForSamples(withStart: start, end: nil) : nil
+
+        do {
+            let (added, deleted, newAnchor) = try await anchoredWeights(store: store, predicate: predicate, anchor: anchor)
+            let bodyFat = try await bodyFatReadings(store: store, near: added)
+            let samples = added.map { HealthWeightMapper.sample(from: $0, bodyFat: bodyFat) }
+            var lastResponse: HealthWeightSyncResponse?
+
+            let deletedIds = deleted.map { $0.uuid.uuidString }
+            if samples.isEmpty && deletedIds.isEmpty {
+                saveAnchor(newAnchor)
+                markSynced()
+                return nil
+            }
+            for page in HealthWeightMapper.pages(samples: samples, deleted: deletedIds, size: Self.pageSize) {
+                lastResponse = try await AdaptiveTargetsAPI.syncWeights(page)
+            }
+            // Only move the anchor once every page reached the server, so a failed sync retries next time.
+            saveAnchor(newAnchor)
+            markSynced()
+            lastError = nil
+            return lastResponse
+        } catch {
+            lastError = "Couldn't sync Apple Health weights. We'll try again next time."
+            return nil
+        }
+    }
+
+    /// Average daily active energy over the last `days` days, or nil when there are fewer than 7 days of data.
+    func averageActiveEnergy(days: Int = 21) async -> Double? {
+        guard isConnected, let store else { return nil }
+        let calendar = Calendar.current
+        let end = calendar.startOfDay(for: Date())
+        guard let start = calendar.date(byAdding: .day, value: -days, to: end) else { return nil }
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: end)
+        let descriptor = HKStatisticsCollectionQueryDescriptor(
+            predicate: HKSamplePredicate.quantitySample(type: Self.activeEnergy, predicate: predicate),
+            options: .cumulativeSum,
+            anchorDate: start,
+            intervalComponents: DateComponents(day: 1)
+        )
+        do {
+            let collection = try await descriptor.result(for: store)
+            var totals: [Double] = []
+            collection.enumerateStatistics(from: start, to: end) { statistics, _ in
+                if let sum = statistics.sumQuantity()?.doubleValue(for: .kilocalorie()), sum > 0 { totals.append(sum) }
+            }
+            guard totals.count >= 7 else { return nil }
+            return totals.reduce(0, +) / Double(totals.count)
+        } catch {
+            return nil
+        }
+    }
+
+    /// Writes one dietary energy sample per finished day. A stable sync identifier means re-writing a day replaces it.
+    func writeDietaryEnergy(_ totals: [DailyIntakeTotal]) async {
+        guard isConnected, writesDietaryEnergy, let store,
+              store.authorizationStatus(for: Self.dietaryEnergy) == .sharingAuthorized else { return }
+        let samples = totals.compactMap { HealthWeightMapper.dietarySample(for: $0, type: Self.dietaryEnergy) }
+        guard !samples.isEmpty else { return }
+        try? await store.save(samples)
+    }
+
+    // MARK: - HealthKit queries
+
+    private func anchoredWeights(
+        store: HKHealthStore,
+        predicate: NSPredicate?,
+        anchor: HKQueryAnchor?
+    ) async throws -> ([HKQuantitySample], [HKDeletedObject], HKQueryAnchor?) {
+        let descriptor = HKAnchoredObjectQueryDescriptor(
+            predicates: [.quantitySample(type: Self.bodyMass, predicate: predicate)],
+            anchor: anchor
+        )
+        let result = try await descriptor.result(for: store)
+        return (result.addedSamples, result.deletedObjects, result.newAnchor)
+    }
+
+    private func bodyFatReadings(store: HKHealthStore, near weights: [HKQuantitySample]) async throws -> [HKQuantitySample] {
+        guard let first = weights.map(\.startDate).min(), let last = weights.map(\.startDate).max() else { return [] }
+        let predicate = HKQuery.predicateForSamples(
+            withStart: first.addingTimeInterval(-HealthWeightMapper.bodyFatMatchWindow),
+            end: last.addingTimeInterval(HealthWeightMapper.bodyFatMatchWindow)
+        )
+        let descriptor = HKSampleQueryDescriptor(
+            predicates: [.quantitySample(type: Self.bodyFat, predicate: predicate)],
+            sortDescriptors: [SortDescriptor(\.startDate)]
+        )
+        return (try? await descriptor.result(for: store)) ?? []
+    }
+
+    // MARK: - Persistence
+
+    private func loadAnchor() -> HKQueryAnchor? {
+        guard let data = defaults.data(forKey: Keys.weightAnchor) else { return nil }
+        return try? NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: data)
+    }
+
+    private func saveAnchor(_ anchor: HKQueryAnchor?) {
+        guard let anchor, let data = try? NSKeyedArchiver.archivedData(withRootObject: anchor, requiringSecureCoding: true) else { return }
+        defaults.set(data, forKey: Keys.weightAnchor)
+    }
+
+    private func markSynced() {
+        let now = Date()
+        lastSync = now
+        defaults.set(now, forKey: Keys.lastSync)
+    }
+}
+
+/// Pure mapping between HealthKit samples and the sync payload, kept separate so it can be unit tested.
+enum HealthWeightMapper {
+    /// Smart scales write weight and body fat at the same moment; anything within 10 minutes is the same weigh-in.
+    static let bodyFatMatchWindow: TimeInterval = 10 * 60
+
+    static func localDay(_ date: Date, calendar: Calendar = .current) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    static func sample(from weight: HKQuantitySample, bodyFat: [HKQuantitySample], calendar: Calendar = .current) -> HealthWeightSample {
+        let pounds = weight.quantity.doubleValue(for: .pound())
+        let matchedFat = bodyFat
+            .filter { abs($0.startDate.timeIntervalSince(weight.startDate)) <= bodyFatMatchWindow }
+            .min { abs($0.startDate.timeIntervalSince(weight.startDate)) < abs($1.startDate.timeIntervalSince(weight.startDate)) }
+            .map { $0.quantity.doubleValue(for: .percent()) * 100 }
+        return makeSample(
+            id: weight.uuid.uuidString,
+            date: weight.startDate,
+            pounds: pounds,
+            bodyFatPercent: matchedFat,
+            calendar: calendar
+        )
+    }
+
+    static func makeSample(id: String, date: Date, pounds: Double, bodyFatPercent: Double?, calendar: Calendar = .current) -> HealthWeightSample {
+        let formatter = ISO8601DateFormatter()
+        formatter.timeZone = calendar.timeZone
+        return HealthWeightSample(
+            externalId: id,
+            day: localDay(date, calendar: calendar),
+            weightLbs: (pounds * 10).rounded() / 10,
+            bodyFatPercent: bodyFatPercent.map { ($0 * 10).rounded() / 10 },
+            measuredAt: formatter.string(from: date)
+        )
+    }
+
+    /// Splits a large first import into server-sized requests. Deletions ride along with the first page.
+    static func pages(samples: [HealthWeightSample], deleted: [String], size: Int) -> [HealthWeightSyncRequest] {
+        guard size > 0 else { return [] }
+        var pages: [HealthWeightSyncRequest] = []
+        var index = 0
+        repeat {
+            let slice = Array(samples[index..<min(index + size, samples.count)])
+            pages.append(HealthWeightSyncRequest(samples: slice, deletedExternalIds: pages.isEmpty ? Array(deleted.prefix(size)) : []))
+            index += size
+        } while index < samples.count
+        return pages
+    }
+
+    static func dietarySample(for total: DailyIntakeTotal, type: HKQuantityType, calendar: Calendar = .current) -> HKQuantitySample? {
+        guard total.calories > 0 else { return nil }
+        let parts = total.day.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3,
+              let start = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])),
+              let end = calendar.date(byAdding: .day, value: 1, to: start) else { return nil }
+        return HKQuantitySample(
+            type: type,
+            quantity: HKQuantity(unit: .kilocalorie(), doubleValue: Double(total.calories)),
+            start: start,
+            end: end.addingTimeInterval(-1),
+            metadata: [
+                HKMetadataKeySyncIdentifier: "macromesh-dietary-\(total.day)",
+                HKMetadataKeySyncVersion: Int(Date().timeIntervalSince1970),
+            ]
+        )
+    }
+}
+
+/// Runs the Apple Health sync and the weekly adaptive check-in when the app comes to the foreground.
+@MainActor
+final class AdaptiveTargetsSync {
+    static let shared = AdaptiveTargetsSync()
+    private var running = false
+    private var lastRun: Date?
+
+    /// Saves goal weight and pace from goal setup so the lose and gain numbers use them.
+    nonisolated static func saveGoal(_ result: GoalSetupResult, pace: Double) {
+        let rate: Double? = result.goal == "MAINTAIN" ? nil : min(max(pace, 0.25), 2)
+        Task {
+            _ = try? await AdaptiveTargetsAPI.updateSettings(
+                AdaptiveSettingsPatch(goalWeightLbs: .some(result.goalWeightLbs), weeklyRateLbs: .some(rate))
+            )
+        }
+    }
+
+    func runOnForeground() {
+        // Opening the app several times a minute shouldn't re-run all of this.
+        if running || (lastRun.map { Date().timeIntervalSince($0) < 120 } ?? false) { return }
+        running = true
+        Task {
+            defer { running = false; lastRun = Date() }
+            let health = HealthSyncStore.shared
+            let synced = await health.syncWeights()
+            let activeEnergy = await health.averageActiveEnergy()
+            guard let outcome = try? await AdaptiveTargetsAPI.checkIn(averageActiveEnergyKcal: activeEnergy) else {
+                if synced != nil { NotificationCenter.default.post(name: .macroMeshTargetsChanged, object: nil) }
+                return
+            }
+            if outcome.changedTargets || synced != nil {
+                NotificationCenter.default.post(name: .macroMeshTargetsChanged, object: nil)
+            }
+            if health.writesDietaryEnergy, let state = try? await AdaptiveTargetsAPI.fetchState() {
+                await health.writeDietaryEnergy(state.recentIntake ?? [])
+            }
+        }
+    }
+}

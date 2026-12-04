@@ -35,8 +35,12 @@ const prismaMocks = vi.hoisted(() => {
       deleteMany: vi.fn(),
     },
     weightEntry: {
+      findMany: vi.fn(),
       updateMany: vi.fn(),
       deleteMany: vi.fn(),
+    },
+    adaptiveCheckIn: {
+      updateMany: vi.fn(),
     },
     userAuthProvider: {
       deleteMany: vi.fn(),
@@ -232,6 +236,9 @@ describe('native account lifecycle routes', () => {
       .mockResolvedValueOnce([]);
     prismaMocks.tx.dailyLog.updateMany.mockResolvedValue({ count: 1 });
     prismaMocks.tx.weightEntry.updateMany.mockResolvedValue({ count: 1 });
+    prismaMocks.tx.weightEntry.findMany.mockResolvedValue([{ externalId: 'HEALTH-SAMPLE-1' }]);
+    prismaMocks.tx.weightEntry.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMocks.tx.adaptiveCheckIn.updateMany.mockResolvedValue({ count: 1 });
 
     const response = await postGuestMigration(
       request('/api/auth/guest/migrate', {
@@ -263,6 +270,14 @@ describe('native account lifecycle routes', () => {
         where: { tokenHash: hashNativeSessionToken('server-issued-token') },
       }),
     );
+    // The same Apple Health weigh-in on both sides would break the unique sample id: the guest copy is dropped.
+    expect(prismaMocks.tx.weightEntry.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'guest-user-1', externalId: { in: ['HEALTH-SAMPLE-1'] } },
+    });
+    expect(prismaMocks.tx.adaptiveCheckIn.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'guest-user-1' },
+      data: { userId: 'account-user-1' },
+    });
     expect(prismaMocks.tx.meal.updateMany).toHaveBeenCalledWith({
       where: { userId: 'guest-user-1' },
       data: { userId: 'account-user-1' },

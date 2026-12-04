@@ -24,6 +24,7 @@ export async function resetDemoData() {
       const meals = await tx.meal.deleteMany({ where: { userId: user.id } });
       const dailyLogs = await tx.dailyLog.deleteMany({ where: { userId: user.id } });
       const weightEntries = await tx.weightEntry.deleteMany({ where: { userId: user.id } });
+      await tx.adaptiveCheckIn.deleteMany({ where: { userId: user.id } });
 
       return {
         reusableMeals: reusableMeals.count,
