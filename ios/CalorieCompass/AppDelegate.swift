@@ -11,6 +11,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        PreparedAccountExport.removeAll()
         AppErrorReporter.shared.start()
         UNUserNotificationCenter.current().delegate = self
         return true

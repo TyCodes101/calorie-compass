@@ -37,10 +37,12 @@ function filledDay() {
 }
 
 export async function handleDesignTour(request, response, scenario, path) {
-  const send = (status, body) => {
-    response.writeHead(status, { 'Content-Type': 'application/json' });
+  const send = (status, body, headers = {}) => {
+    response.writeHead(status, { 'Content-Type': 'application/json', ...headers });
     response.end(JSON.stringify(body));
   };
+  const guest = { id: 'design-tour-guest', name: 'Guest', mode: 'guest' };
+  const hasBearer = /^Bearer \S+$/i.test(request.headers.authorization ?? '');
   if (!mealsByScenario.has(scenario)) mealsByScenario.set(scenario, scenario === 'filled' ? filledDay() : []);
   const meals = mealsByScenario.get(scenario);
   const calories = meals.reduce((total, mealEntry) => total + mealEntry.totalCalories, 0);
@@ -57,7 +59,17 @@ export async function handleDesignTour(request, response, scenario, path) {
         streaks: { currentStreakDays: Number(meals.length > 0), mealsLoggedThisWeek: meals.length, proteinGoalHitDaysThisWeek: 0 },
       });
     case '/api/session':
-      return send(200, { user: { id: 'design-tour-guest', name: 'Guest', mode: 'guest' } });
+      return send(200, scenario === 'export' && !hasBearer ? {} : { user: guest });
+    case '/api/session/guest':
+      if (scenario !== 'export' || request.method !== 'POST') return send(404, { error: 'Not found in design tour.' });
+      return send(200, { user: guest, session: { token: 'design-tour-export-guest' } });
+    case '/api/account/native/export':
+      if (scenario !== 'export' || request.method !== 'GET') return send(404, { error: 'Not found in design tour.' });
+      if (!hasBearer) return send(401, { error: 'A native session is required.' });
+      return send(200, { formatVersion: 1, account: { userId: guest.id }, meals: [] }, {
+        'Cache-Control': 'no-store',
+        'Content-Disposition': 'attachment; filename="macromesh-export-2026-01-01.json"',
+      });
     case '/api/profile':
       return send(200, { ...profile, hasPersonalTargets: scenario !== 'setup' });
     case '/api/weight-entries':

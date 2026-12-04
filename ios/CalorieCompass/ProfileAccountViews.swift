@@ -67,6 +67,8 @@ struct AccountSignInEntryPoint: View {
     private let authService = AppleAuthService()
     @State private var interactionState: AuthInteractionState = .idle
     @State private var showDeleteAccountConfirmation = false
+    @State private var exportRequestID: UUID?
+    @State private var exportToShare: PreparedAccountExport?
 
     private var accountContent: AccountManagementVisibility {
         AccountManagementContent.visibility(for: authSession)
@@ -91,16 +93,6 @@ struct AccountSignInEntryPoint: View {
                 .disabled(interactionState.isWorking)
                 .accessibilityHint("Moves eligible guest meals, goals, and history into this signed-in account.")
 
-                Button {
-                    exportAccountData()
-                } label: {
-                    Label("Export account data", systemImage: "square.and.arrow.up")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(SecondaryCTAButtonStyle())
-                .disabled(interactionState.isWorking)
-                .accessibilityHint("Requests a server export for only this signed-in account.")
-
                 Button(role: .destructive) {
                     signOut()
                 } label: {
@@ -121,6 +113,21 @@ struct AccountSignInEntryPoint: View {
                 .disabled(interactionState.isWorking)
                 .accessibilityLabel("Continue with Apple")
                 .accessibilityHint("Starts Apple's secure sign-in sheet. Guest mode remains available if sign-in fails or is cancelled.")
+            }
+
+            Button(action: exportAccountData) {
+                Label("Export account data", systemImage: "square.and.arrow.up")
+                    .frame(maxWidth: .infinity, minHeight: 20)
+            }
+            .buttonStyle(SecondaryCTAButtonStyle())
+            .disabled(interactionState.isWorking)
+            .accessibilityHint("Creates a file with your MacroMesh data that you can save to Files.")
+            .background {
+                AccountExportSharePresenter(export: exportToShare) { error in
+                    exportToShare = nil
+                    interactionState = error.map(exportFailure) ?? .idle
+                }
+                .accessibilityHidden(true)
             }
 
             Button(role: .destructive) {
@@ -145,8 +152,10 @@ struct AccountSignInEntryPoint: View {
                 ProgressView("Migrating guest data...")
                     .font(.caption)
             case .exportingAccount:
-                ProgressView("Exporting account data...")
-                    .font(.caption)
+                if exportToShare == nil {
+                    ProgressView("Preparing your export…")
+                        .font(.caption)
+                }
             case .deletingAccount:
                 ProgressView("Deleting account data...")
                     .font(.caption)
@@ -161,6 +170,11 @@ struct AccountSignInEntryPoint: View {
             }
         }
         .padding(.top, 12)
+        .onDisappear {
+            guard exportRequestID != nil else { return }
+            exportRequestID = nil
+            interactionState = .idle
+        }
         .alert(isPresented: $showDeleteAccountConfirmation) {
             Alert(
                 title: Text(authSession.isGuest ? "Delete my data?" : AccountManagementContent.deleteConfirmationTitle),
@@ -225,17 +239,35 @@ struct AccountSignInEntryPoint: View {
     }
 
     private func exportAccountData() {
+        let id = UUID()
+        exportRequestID = id
         interactionState = .exportingAccount
-        BackendService.exportNativeAccountData { result in
+        BackendService.downloadNativeAccountExport { result in
+            let prepared: Result<PreparedAccountExport, Error> = result.flatMap { file in
+                do {
+                    return .success(try file.writeTemporaryCopy())
+                } catch {
+                    return .failure(BackendError.server("The export file couldn’t be prepared. Try again."))
+                }
+            }
             DispatchQueue.main.async {
-                switch result {
-                case .success(let response):
-                    interactionState = .success(response.successMessage)
+                guard exportRequestID == id else {
+                    if case .success(let file) = prepared { file.remove() }
+                    return
+                }
+                exportRequestID = nil
+                switch prepared {
+                case .success(let file):
+                    exportToShare = file
                 case .failure(let error):
-                    interactionState = .error(AccountManagementContent.failureMessage(action: "export account data", error: error))
+                    interactionState = exportFailure(error)
                 }
             }
         }
+    }
+
+    private func exportFailure(_ error: Error) -> AuthInteractionState {
+        .error(AccountManagementContent.failureMessage(action: "export account data", error: error))
     }
 
     private func deleteAccount() {

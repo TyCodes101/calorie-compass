@@ -59,10 +59,30 @@ final class DesignTourUITests: XCTestCase {
     }
 
     @MainActor
+    func testGuestCanOpenAccountExportShareSheet() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        launch(app, scenario: "export")
+        app.tabBars.buttons["Profile"].tap()
+        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
+        let export = app.buttons["Export account data"]
+        reveal(export, in: app)
+        XCTAssertTrue(app.staticTexts["Guest mode"].firstMatch.exists)
+        export.tap()
+
+        let saveToFiles = app.descendants(matching: .any).matching(identifier: "Save to Files").firstMatch
+        XCTAssertTrue(saveToFiles.waitForExistence(timeout: 10))
+        capture(app, "12-account-export-share")
+    }
+
+    @MainActor
     private func launch(_ app: XCUIApplication, scenario: String) {
         if app.state != .notRunning { app.terminate() }
-        app.launchArguments = scenario == "setup" ? ["--macromesh-onboarding-testing"] :
-            ["--macromesh-ui-testing", "--macromesh-skip-onboarding"]
+        switch scenario {
+        case "setup": app.launchArguments = ["--macromesh-onboarding-testing"]
+        case "export": app.launchArguments = ["--macromesh-skip-onboarding"]
+        default: app.launchArguments = ["--macromesh-ui-testing", "--macromesh-skip-onboarding"]
+        }
         app.launchArguments += ["-AppleLocale", "en_US"]
         if let size = ProcessInfo.processInfo.environment["MACROMESH_TOUR_CONTENT_SIZE"] {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]

@@ -1495,6 +1495,46 @@ class BackendService {
         perform(urlRequest, completion: completion)
     }
 
+    static func downloadNativeAccountExport(completion: @escaping (Result<AccountExportFile, Error>) -> Void) {
+        let token = nativeSessionTokenProvider()
+        guard var request = makeNativeAccountLifecycleRequest(path: "api/account/native/export", method: "GET", token: token) else {
+            completion(.failure(BackendError.unauthorized))
+            return
+        }
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+
+        Task {
+            do {
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard let http = response as? HTTPURLResponse else {
+                    completion(.failure(BackendError.malformedResponse))
+                    return
+                }
+                guard (200...299).contains(http.statusCode) else {
+                    let error = http.statusCode == 429
+                        ? BackendError.server("Wait a minute and try again.")
+                        : mapHTTPError(statusCode: http.statusCode, data: data)
+                    completion(.failure(error))
+                    return
+                }
+                guard nativeSessionTokenProvider() == token else {
+                    completion(.failure(BackendError.unauthorized))
+                    return
+                }
+                guard !data.isEmpty else {
+                    completion(.failure(BackendError.noData))
+                    return
+                }
+                completion(.success(AccountExportFile(
+                    data: data,
+                    contentDisposition: http.value(forHTTPHeaderField: "Content-Disposition")
+                )))
+            } catch {
+                completion(.failure(mapTransportError(error)))
+            }
+        }
+    }
+
     static func deleteGuestData(completion: @escaping (Result<NativeAccountDeleteResponse, Error>) -> Void) {
         guard let urlRequest = makeNativeAccountLifecycleRequest(path: "api/account/guest", method: "DELETE", token: nativeSessionTokenProvider()) else {
             completion(.failure(BackendError.unauthorized))
