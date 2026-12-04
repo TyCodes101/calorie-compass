@@ -411,7 +411,7 @@ private struct WeightTrendChartCard: View {
         .chartYScale(domain: yDomain)
         .chartXScale(domain: xDomain)
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: dynamicTypeSize.isAccessibilitySize ? 2 : 5)) { value in
+            AxisMarks(values: axisDates) { value in
                 AxisGridLine().foregroundStyle(.clear)
                 AxisTick().foregroundStyle(.clear)
                 AxisValueLabel {
@@ -507,10 +507,17 @@ private struct WeightTrendChartCard: View {
             return now...now
         }
 
-        // Add a small pad so the latest point isn't clipped against the edge.
-        let start = Calendar.current.date(byAdding: .day, value: -1, to: first) ?? first
-        let end = Calendar.current.date(byAdding: .day, value: 1, to: last) ?? last
-        return start...end
+        let fraction = dynamicTypeSize.isAccessibilitySize ? 0.18 : 0.10
+        let padding = max(last.timeIntervalSince(first) * fraction, 86_400)
+        return first.addingTimeInterval(-padding)...last.addingTimeInterval(padding)
+    }
+
+    private var axisDates: [Date] {
+        let count = min(points.count, dynamicTypeSize.isAccessibilitySize ? 2 : 4)
+        guard count > 1 else { return points.map(\.date) }
+        return (0..<count).map { tick in
+            points[tick * (points.count - 1) / (count - 1)].date
+        }
     }
 
     private static let axisDateFormatter: DateFormatter = {
