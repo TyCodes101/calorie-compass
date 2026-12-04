@@ -289,42 +289,46 @@ struct FirstRunSetup: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                if dynamicTypeSize.isAccessibilitySize {
-                    Section {
-                        setupProgress
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
-                    }
-                }
-                switch step {
-                case .welcome:
-                    Section {
-                        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.md) {
-                            MacroMeshBrandMark(size: 64)
-                                .accessibilityHidden(true)
-                            Text("Describe what you ate, or search, scan or enter a label. Review everything before it’s saved.")
-                                .font(MacroMeshTokens.TypeStyle.body)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Text("Estimates are for general information, not medical advice.")
-                                .font(MacroMeshTokens.TypeStyle.footnote)
-                                .foregroundStyle(MacroMeshTokens.textSecondary)
+            VStack(spacing: 0) {
+                Form {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        Section {
+                            setupProgress
+                                .listRowInsets(EdgeInsets())
+                                .listRowBackground(Color.clear)
                         }
-                        .padding(.vertical, MacroMeshTokens.Space.sm)
                     }
-                case .about: GoalAboutFields(draft: $draft, keyboardField: $keyboardField)
-                case .goal: GoalTargetFields(draft: $draft, keyboardField: $keyboardField)
-                case .reminders:
-                    Section { Text("Want a nudge at mealtimes?") }
-                    ReminderControls(slots: ReminderSlot.meals)
-                    if let saveError { Section { Text(saveError).foregroundStyle(.secondary) } }
+                    switch step {
+                    case .welcome:
+                        Section {
+                            VStack(alignment: .leading, spacing: MacroMeshTokens.Space.md) {
+                                MacroMeshBrandMark(size: 64)
+                                    .accessibilityHidden(true)
+                                Text("Describe what you ate, or search, scan or enter a label. Review everything before it’s saved.")
+                                    .font(MacroMeshTokens.TypeStyle.body)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text("Estimates are for general information, not medical advice.")
+                                    .font(MacroMeshTokens.TypeStyle.footnote)
+                                    .foregroundStyle(MacroMeshTokens.textSecondary)
+                            }
+                            .padding(.vertical, MacroMeshTokens.Space.sm)
+                        }
+                    case .about: GoalAboutFields(draft: $draft, keyboardField: $keyboardField)
+                    case .goal: GoalTargetFields(draft: $draft, keyboardField: $keyboardField)
+                    case .reminders:
+                        Section { Text("Want a nudge at mealtimes?") }
+                        ReminderControls(slots: ReminderSlot.meals)
+                        if let saveError { Section { Text(saveError).foregroundStyle(.secondary) } }
+                    }
                 }
+                .id(step)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if !dynamicTypeSize.isAccessibilitySize, keyboardField == nil { setupProgress }
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .clipped()
+                if keyboardField == nil { setupFooter }
             }
-            .id(step)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if !dynamicTypeSize.isAccessibilitySize, keyboardField == nil { setupProgress }
-            }
-            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(step.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -340,51 +344,50 @@ struct FirstRunSetup: View {
                         .accessibilityIdentifier("setup-dismiss-keyboard")
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                if keyboardField == nil {
-                    VStack(spacing: 4) {
-                        if saving { ProgressView("Saving your targets…") }
-                        if !draft.isUnderage {
-                            Button(action: advance) {
-                                Text(primaryTitle)
-                                    .font(.headline)
-                                    .foregroundStyle(MacroMeshTokens.onAccent)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 14)
-                                    .background(MacroMeshTokens.accent, in: .rect(cornerRadius: 16))
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(primaryUnavailable)
-                            .opacity(primaryUnavailable ? 0.55 : 1)
-                        }
-                        if step == .reminders {
-                            Button(saveError == nil ? "Not now" : "Continue with targets on this iPhone") {
-                                if saveError == nil { finish() }
-                                else if let result = draft.result { onComplete(result, false) }
-                            }
-                            .frame(minHeight: 44)
-                            .disabled(saving)
-                        }
-                        Button("Set up later") { onSkip(step) }
-                            .frame(minHeight: 44)
-                            .disabled(saving)
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity)
-                    .background {
-                        if reduceTransparency || dynamicTypeSize.isAccessibilitySize {
-                            MacroMeshTokens.surface.ignoresSafeArea(edges: .bottom)
-                        } else {
-                            Rectangle().fill(.regularMaterial).ignoresSafeArea(edges: .bottom)
-                        }
-                    }
-                }
-            }
         }
         .tint(MacroMeshTheme.primaryDark)
         .interactiveDismissDisabled()
         .onAppear { Telemetry.shared.record(.setupStarted) }
+    }
+
+    private var setupFooter: some View {
+        VStack(spacing: 4) {
+            if saving { ProgressView("Saving your targets…") }
+            if !draft.isUnderage {
+                Button(action: advance) {
+                    Text(primaryTitle)
+                        .font(.headline)
+                        .foregroundStyle(MacroMeshTokens.onAccent)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(MacroMeshTokens.accent, in: .rect(cornerRadius: 16))
+                }
+                .buttonStyle(.plain)
+                .disabled(primaryUnavailable)
+                .opacity(primaryUnavailable ? 0.55 : 1)
+            }
+            if step == .reminders {
+                Button(saveError == nil ? "Not now" : "Continue with targets on this iPhone") {
+                    if saveError == nil { finish() }
+                    else if let result = draft.result { onComplete(result, false) }
+                }
+                .frame(minHeight: 44)
+                .disabled(saving)
+            }
+            Button("Set up later") { onSkip(step) }
+                .frame(minHeight: 44)
+                .disabled(saving)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background {
+            if reduceTransparency || dynamicTypeSize.isAccessibilitySize {
+                MacroMeshTokens.surface.ignoresSafeArea(edges: .bottom)
+            } else {
+                Rectangle().fill(.regularMaterial).ignoresSafeArea(edges: .bottom)
+            }
+        }
     }
 
     private var setupProgress: some View {

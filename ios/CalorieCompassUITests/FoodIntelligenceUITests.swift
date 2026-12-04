@@ -221,12 +221,22 @@ final class OnboardingUITests: XCTestCase {
         let textField = app.textFields[field]
         let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
         let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.59))
-        for _ in 0..<5 where !textField.isHittable {
-            let (start, end) = textField.exists && textField.frame.midY < app.frame.height * 0.2
+        let window = app.frame
+        let formViewport = CGRect(
+            x: window.minX,
+            y: window.minY + window.height * 0.15,
+            width: window.width,
+            height: window.height * 0.56
+        )
+        for _ in 0..<5 {
+            let frame = textField.exists ? textField.frame : .null
+            if formViewport.contains(frame), textField.isHittable { break }
+            let (start, end) = !frame.isNull && frame.midY < formViewport.minY
                 ? (upper, lower) : (lower, upper)
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
         }
         XCTAssertTrue(textField.exists)
+        XCTAssertTrue(formViewport.contains(textField.frame), "Expected \(field) above the pinned setup buttons.")
         textField.tap()
         // At the largest text size the form is still settling after the swipe, so the first tap can land
         // without giving the field focus, and typeText then fails. Wait for focus and tap once more if needed.
