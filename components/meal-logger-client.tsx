@@ -11,22 +11,16 @@ import { useRouter } from 'next/navigation';
 import clsx from 'clsx';
 import {
   ArrowLeft,
-  BookmarkPlus,
-  CheckCircle2,
-  ChevronDown,
   Download,
   LoaderCircle,
-  PencilLine,
   Plus,
   RotateCcw,
   Search,
   SendHorizontal,
   Settings,
-  Star,
   Trash2,
   Upload,
   WifiOff,
-  X,
 } from 'lucide-react';
 
 import { AppModal } from '@/components/app-modal';
@@ -41,14 +35,12 @@ import {
   type AssistantMemorySnapshot,
 } from '@/lib/assistant-memory';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
-import { TrustBadge } from '@/components/trust-badge';
 import type { RecentMealQuickLog } from '@/lib/history';
 import { detectLoggerCommand } from '@/lib/logger-intent';
 
 import {
   getConfidenceCopy,
   getItemSourceLabel,
-  getItemTrustPresentation,
   summarizeParsedItems,
 } from '@/lib/trust';
 import { useOnlineStatus } from '@/lib/use-online-status';
@@ -108,6 +100,8 @@ import {
   type ParseRequestOptions,
 } from '@/components/meal-logger/logger-helpers';
 import { ChatBubble, TypingBubble } from '@/components/meal-logger/chat-bubbles';
+import { BarcodeEntryPanel, LoggerSessionStrip, NutritionLabelPanel } from '@/components/meal-logger/entry-panels';
+import { MealReviewPanel } from '@/components/meal-logger/meal-review-panel';
 
 export function MealLoggerClient({
   initialDraft = null,
@@ -1421,15 +1415,7 @@ export function MealLoggerClient({
       </div>
 
       <section className="logger-assistant-thread-shell app-screen">
-        <div className="logger-session-strip" aria-label="Today snapshot">
-          {loggerSnapshot.map((item) => (
-            <div key={item.label} className="logger-session-pill">
-              <p className="logger-session-label">{item.label}</p>
-              <p className="logger-session-value">{item.value}</p>
-              <p className="logger-session-detail">{item.detail}</p>
-            </div>
-          ))}
-        </div>
+        <LoggerSessionStrip items={loggerSnapshot} />
 
         <div className="chat-thread">
           {!isOnline ? (
@@ -1738,114 +1724,25 @@ export function MealLoggerClient({
           ) : null}
 
           {!items.length && entryMode === 'barcode' ? (
-            <ChatBubble role="assistant" compact>
-              <div className="chat-inline-tool-panel space-y-3">
-                <div>
-                  <p className="text-sm font-semibold text-slate-950">Barcode lookup</p>
-                  <p className="mt-1 text-sm leading-6 text-slate-600">Type the digits under the barcode and I’ll check the packaged-food match first.</p>
-                </div>
-
-                <label className="space-y-2 text-xs text-slate-500">
-                  <span>Barcode digits</span>
-                  <input
-                    aria-label="Barcode digits"
-                    inputMode="numeric"
-                    value={barcodeInput}
-                    onChange={(event) => setBarcodeInput(event.target.value.replace(/[^\d]/g, ''))}
-                    placeholder="012345678905"
-                    className="app-input px-4 py-3 text-sm"
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault();
-                        lookupBarcode();
-                      }
-                    }}
-                  />
-                </label>
-
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={lookupBarcode} disabled={!canLookupBarcode} className="app-button-primary inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-70">
-                    {loading ? 'Looking up…' : 'Use barcode'}
-                  </button>
-                  <button type="button" onClick={closeEntryMode} className="app-button-secondary inline-flex items-center gap-2 px-4 py-2 text-sm font-medium">
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            </ChatBubble>
+            <BarcodeEntryPanel
+              value={barcodeInput}
+              onChange={setBarcodeInput}
+              onLookup={lookupBarcode}
+              onCancel={closeEntryMode}
+              canLookup={canLookupBarcode}
+              loading={loading}
+            />
           ) : null}
 
           {!items.length && entryMode === 'label' ? (
-            <ChatBubble role="assistant" compact>
-              <div className="chat-inline-tool-panel space-y-3">
-                <div>
-                  <p className="text-sm font-semibold text-slate-950">Nutrition label</p>
-                  <p className="mt-1 text-sm leading-6 text-slate-600">Good for shakes, bars, and packaged meals. Calories are required, the rest are optional.</p>
-                </div>
-
-                <div className="chat-inline-tool-grid">
-                  <label className="space-y-2 text-xs text-slate-500 md:col-span-2">
-                    <span>Product name</span>
-                    <input
-                      aria-label="Product name"
-                      value={nutritionLabelDraft.name}
-                      onChange={(event) => updateNutritionLabelField('name', event.target.value)}
-                      placeholder="Fairlife Core Power Elite"
-                      className="app-input px-4 py-3 text-sm"
-                    />
-                  </label>
-                  <label className="space-y-2 text-xs text-slate-500">
-                    <span>Serving amount</span>
-                    <input
-                      aria-label="Serving amount"
-                      inputMode="decimal"
-                      value={nutritionLabelDraft.servingQuantity}
-                      onChange={(event) => updateNutritionLabelField('servingQuantity', event.target.value)}
-                      className="app-input px-4 py-3 text-sm"
-                    />
-                  </label>
-                  <label className="space-y-2 text-xs text-slate-500">
-                    <span>Serving unit</span>
-                    <input
-                      aria-label="Serving unit"
-                      value={nutritionLabelDraft.servingUnit}
-                      onChange={(event) => updateNutritionLabelField('servingUnit', event.target.value)}
-                      placeholder="bottle"
-                      className="app-input px-4 py-3 text-sm"
-                    />
-                  </label>
-                  {[
-                    ['calories', 'Calories'],
-                    ['protein', 'Protein (g)'],
-                    ['carbs', 'Carbs (g)'],
-                    ['fat', 'Fat (g)'],
-                    ['fiber', 'Fiber (g)'],
-                    ['sugar', 'Sugar (g)'],
-                    ['sodium', 'Sodium (mg)'],
-                  ].map(([field, label]) => (
-                    <label key={field} className="space-y-2 text-xs text-slate-500">
-                      <span>{label}</span>
-                      <input
-                        aria-label={label}
-                        inputMode="decimal"
-                        value={nutritionLabelDraft[field as keyof NutritionLabelDraft]}
-                        onChange={(event) => updateNutritionLabelField(field as keyof NutritionLabelDraft, event.target.value)}
-                        className="app-input px-4 py-3 text-sm"
-                      />
-                    </label>
-                  ))}
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={useNutritionLabel} disabled={loading || !isOnline} className="app-button-primary inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-70">
-                    {loading ? 'Building item…' : 'Use label'}
-                  </button>
-                  <button type="button" onClick={closeEntryMode} className="app-button-secondary inline-flex items-center gap-2 px-4 py-2 text-sm font-medium">
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            </ChatBubble>
+            <NutritionLabelPanel
+              draft={nutritionLabelDraft}
+              onFieldChange={updateNutritionLabelField}
+              onUse={useNutritionLabel}
+              onCancel={closeEntryMode}
+              loading={loading}
+              isOnline={isOnline}
+            />
           ) : null}
 
           {loading ? <TypingBubble title={typingCopy.title} subtitle={typingCopy.subtitle} /> : null}
@@ -1869,215 +1766,32 @@ export function MealLoggerClient({
           ) : null}
 
           {items.length ? (
-            <ChatBubble role="assistant">
-              <div className="space-y-4">
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-slate-900">{assistantEstimateMode === 'correction' ? 'Updated meal' : 'What I have so far'}</p>
-                  <p className="text-sm leading-6 text-slate-700">{memoryCue ? `${memoryCue} ` : ''}Review the estimate, sources, and portions before saving.</p>
-                </div>
-
-                <div className="logger-review-panel space-y-3">
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    <div className="logger-review-stat">
-                      <p className="logger-review-stat-label">Calories</p>
-                      <p className="logger-review-stat-value">{Math.round(totals.calories)}</p>
-                    </div>
-                    <div className="logger-review-stat">
-                      <p className="logger-review-stat-label">Protein</p>
-                      <p className="logger-review-stat-value">{Math.round(totals.protein)}g</p>
-                    </div>
-                    <div className="logger-review-stat">
-                      <p className="logger-review-stat-label">Carbs</p>
-                      <p className="logger-review-stat-value">{Math.round(totals.carbs)}g</p>
-                    </div>
-                    <div className="logger-review-stat">
-                      <p className="logger-review-stat-label">Fat</p>
-                      <p className="logger-review-stat-value">{Math.round(totals.fat)}g</p>
-                    </div>
-                  </div>
-
-                  <div className="logger-review-trust-strip" aria-label="Review source and verification summary">
-                    <div className="logger-review-trust-primary">
-                      <span className="logger-review-trust-dot" aria-hidden="true" />
-                      <span>Review before save</span>
-                    </div>
-                    <span>{trustSummary.coverageSummary}</span>
-                    <span>{trustSummary.estimatedSummary}</span>
-                    <span>{confidence.description}</span>
-                  </div>
-
-                  <div className="space-y-2">
-                    {items.map((item, index) => {
-                      const expanded = expandedIndex === index;
-                      const trustPresentation = getItemTrustPresentation(item);
-                      const trusted = trustPresentation.trusted;
-                      const sourceLabel = getItemSourceLabel(item);
-
-                      return (
-                        <article key={`${item.food_name}-${index}`} className="logger-food-item">
-                          <div className="flex items-start justify-between gap-3">
-                            <button
-                              type="button"
-                              onClick={() => setExpandedIndex((current) => (current === index ? null : index))}
-                              className="flex flex-1 items-start justify-between gap-3 text-left"
-                            >
-                              <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <p className="truncate text-sm font-semibold text-slate-950">{item.food_name}</p>
-                                  <TrustBadge trusted={trusted} compact label={trustPresentation.badgeLabel} tone={trustPresentation.badgeTone} />
-                                </div>
-                                <p className="mt-1 text-xs text-slate-500">{sourceLabel} · tap to edit serving, macros, or source notes</p>
-                                <div className="mt-2 flex flex-wrap gap-2 text-[11px] text-slate-500">
-                                  <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1">{Math.round(item.calories)} cal</span>
-                                  <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1">P {Math.round(item.protein)}g</span>
-                                  <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1">{item.quantity} {item.unit}</span>
-                                </div>
-                              </div>
-                              <ChevronDown className={`mt-1 h-4 w-4 shrink-0 text-slate-400 transition ${expanded ? 'rotate-180' : ''}`} />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => toggleFavoriteFood(item)}
-                              className={clsx(
-                                'shrink-0 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition',
-                                isFavorited(item)
-                                  ? 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100'
-                                  : 'border-slate-200 bg-white text-slate-600 hover:border-amber-200 hover:text-amber-700',
-                              )}
-                              aria-label={isFavorited(item) ? 'Unfavorite' : 'Favorite'}
-                            >
-                              <Star className={clsx('h-3.5 w-3.5', isFavorited(item) ? 'fill-amber-400 text-amber-600' : 'text-slate-400')} />
-                              {isFavorited(item) ? 'Favorited' : 'Favorite'}
-                            </button>
-                          </div>
-
-                          {expanded ? (
-                            <div className="mt-3 grid gap-3 border-t border-slate-100 pt-3">
-                              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                                <label className="space-y-2 text-xs text-slate-500 lg:col-span-2">
-                                  <span>Food</span>
-                                  <input value={item.food_name} onChange={(event) => updateItem(index, 'food_name', event.target.value)} className="app-input px-3 py-2 text-sm" />
-                                </label>
-                                <label className="space-y-2 text-xs text-slate-500">
-                                  <span>Quantity</span>
-                                  <input type="number" step="0.1" value={item.quantity} onChange={(event) => updateItem(index, 'quantity', event.target.value)} className="app-input px-3 py-2 text-sm" />
-                                </label>
-                                <label className="space-y-2 text-xs text-slate-500">
-                                  <span>Unit</span>
-                                  <input value={item.unit} onChange={(event) => updateItem(index, 'unit', event.target.value)} className="app-input px-3 py-2 text-sm" />
-                                </label>
-                                <div className="rounded-[18px] border border-slate-200 bg-slate-50 px-3 py-3 text-xs text-slate-500">
-                                  <p className="font-medium text-slate-700">Source</p>
-                                  <p className="mt-1">{sourceLabel}</p>
-                                </div>
-                              </div>
-
-                              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                                {[
-                                  ['calories', 'Calories'],
-                                  ['protein', 'Protein'],
-                                  ['carbs', 'Carbs'],
-                                  ['fat', 'Fat'],
-                                ].map(([key, label]) => (
-                                  <label key={key} className="space-y-2 text-xs text-slate-500">
-                                    <span>{label}</span>
-                                    <input
-                                      type="number"
-                                      step="0.1"
-                                      value={item[key as keyof ParsedFoodItem] as number}
-                                      onChange={(event) => updateItem(index, key as keyof ParsedFoodItem, event.target.value)}
-                                      className="app-input px-3 py-2 text-sm"
-                                    />
-                                  </label>
-                                ))}
-                              </div>
-
-                              <div className="rounded-[18px] border border-slate-200 bg-white/80 p-3 text-xs leading-5 text-slate-500">
-                                <p className="font-medium text-slate-700">{trustPresentation.confidenceLabel}</p>
-                                <p className="mt-1">{trustPresentation.helperText}</p>
-                                {item.notes ? <p className="mt-2">{item.notes}</p> : null}
-                              </div>
-
-                              <div className="flex justify-end">
-                                <button type="button" onClick={() => removeItem(index)} className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-medium text-rose-700 transition hover:bg-rose-100 active:scale-[0.99]">
-                                  <X className="h-4 w-4" />
-                                  Remove item
-                                </button>
-                              </div>
-                            </div>
-                          ) : null}
-                        </article>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={saveMeal}
-                    disabled={!canSaveMeal}
-                    className="app-button-primary inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-70"
-                  >
-                    <CheckCircle2 className="h-4 w-4" />
-                    {hasSavedCurrentDraft ? 'Saved' : saving ? 'Saving…' : 'Save it'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={openTemplateDialog}
-                    disabled={!items.length}
-                    className="app-button-secondary inline-flex items-center gap-2 px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-70"
-                  >
-                    <BookmarkPlus className="h-4 w-4" />
-                    Save template
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setExpandedIndex(0)}
-                    className="app-button-secondary inline-flex items-center gap-2 px-4 py-2 text-sm font-medium"
-                  >
-                    <PencilLine className="h-4 w-4" />
-                    Adjust items
-                  </button>
-                  <button
-                    type="button"
-                    onClick={addManualItem}
-                    className="app-button-secondary inline-flex items-center gap-2 px-4 py-2 text-sm font-medium"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Add item
-                  </button>
-                  <button
-                    type="button"
-                    onClick={saveFavorite}
-                    disabled={!canSaveFavorite}
-                    className="app-button-secondary inline-flex items-center gap-2 px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-70"
-                  >
-                    <BookmarkPlus className="h-4 w-4" />
-                    {favoriteSaving
-                      ? 'Saving…'
-                      : sourceReusableMealId
-                        ? favoriteState === 'dirty'
-                          ? 'Update favorite'
-                          : 'Favorited'
-                        : 'Save favorite'}
-                  </button>
-                  {sourceReusableMealId ? (
-                    <button
-                      type="button"
-                      onClick={removeFavorite}
-                      disabled={favoriteSaving}
-                      className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-medium text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-70"
-                    >
-                      <Star className="h-4 w-4" />
-                      {favoriteSaving ? 'Removing…' : 'Remove favorite'}
-                    </button>
-                  ) : null}
-                </div>
-
-              </div>
-            </ChatBubble>
+            <MealReviewPanel
+              items={items}
+              totals={totals}
+              trustSummary={trustSummary}
+              confidence={confidence}
+              memoryCue={memoryCue}
+              estimateMode={assistantEstimateMode}
+              expandedIndex={expandedIndex}
+              onToggleExpanded={(index, open) => setExpandedIndex((current) => (open ? index : current === index ? null : index))}
+              isFavorited={isFavorited}
+              onToggleFavoriteFood={toggleFavoriteFood}
+              onUpdateItem={updateItem}
+              onRemoveItem={removeItem}
+              onSave={saveMeal}
+              canSave={canSaveMeal}
+              saving={saving}
+              hasSaved={hasSavedCurrentDraft}
+              onSaveTemplate={openTemplateDialog}
+              onAddItem={addManualItem}
+              onSaveFavorite={saveFavorite}
+              canSaveFavorite={canSaveFavorite}
+              favoriteSaving={favoriteSaving}
+              favoriteState={favoriteState}
+              sourceReusableMealId={sourceReusableMealId}
+              onRemoveFavorite={removeFavorite}
+            />
           ) : null}
 
           {saveMessage ? (
