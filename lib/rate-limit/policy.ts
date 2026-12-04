@@ -3,7 +3,8 @@ import { globalAiLimit, limits } from './config';
 import { clientIp, rateIdentity } from './identity';
 
 export const AI_BUSY = 'AI logging is busy right now. You can still search, scan, or enter a food manually.';
-export type Policy = 'ai' | 'lookup' | 'write' | 'guest' | 'diagnostics' | 'events';
+export type Policy = 'ai' | 'lookup' | 'write' | 'guest' | 'diagnostics' | 'events' | 'menu';
+export const MENU_SCAN_LIMITED = "You've scanned a lot of menus today. Try again later, or log the dish with search.";
 const burst = memoryStore();
 const previews = memoryStore();
 const development = memoryStore();
@@ -36,6 +37,11 @@ export async function limitRequest(
     lookup: [['lookup:ip:' + ip, minute, limits.lookupIpMinute], ['lookup:user:' + user, minute, limits.lookupUserMinute]],
     write: [['write:ip:' + ip, minute, limits.writeIpMinute], ['write:user:' + user, minute, limits.writeUserMinute]],
     diagnostics: [['diagnostics:ip:' + ip, minute, limits.diagnosticsIpMinute]],
+    menu: [
+      ['menu:user:' + user, hour, limits.menuScanUserHour],
+      ['menu:user:' + user, day, limits.menuScanUserDay],
+      ['menu:ip:' + ip, day, limits.menuScanIpDay],
+    ],
     events: [['events:ip:' + ip, minute, 120], ['events:install:' + user, minute, 12], ['events:install:' + user, day, 360]],
   }[policy] as Array<[string, number, number, boolean?]>;
   const store = options.store ?? (process.env.VERCEL_ENV === 'preview' ? previews
@@ -43,7 +49,7 @@ export async function limitRequest(
     : (await import('./store')).sharedCounterStore());
   const burstWindow = fixedWindow('burst:' + policy + ':' + ip, minute, policy === 'guest' ? limits.guestHour : 2 * limits.lookupIpMinute, now);
   if (!options.store && !(await burst.consume(burstWindow))) {
-    return limitedResponse(Math.ceil((burstWindow.start + minute - now) / 1000), policy === 'ai' ? AI_BUSY : undefined);
+    return limitedResponse(Math.ceil((burstWindow.start + minute - now) / 1000), policy === 'ai' ? AI_BUSY : policy === 'menu' ? MENU_SCAN_LIMITED : undefined);
   }
   async function decide([key, duration, count, failClosed]: typeof rules[number]) {
     const window = fixedWindow(key, duration, count, now, failClosed ? options.budgetCost : 1);
@@ -54,5 +60,6 @@ export async function limitRequest(
   const [ordinary, budget] = policy === 'ai' ? [rules.slice(0, -1), rules.at(-1)] : [rules, undefined];
   const blocked = (await Promise.all(ordinary.map(decide))).find((decision) => !decision.allowed)
     ?? (budget ? await decide(budget) : null);
-  return blocked && !blocked.allowed ? limitedResponse(blocked.retryAfterSeconds, policy === 'ai' ? AI_BUSY : undefined) : null;
+  const message = policy === 'ai' ? AI_BUSY : policy === 'menu' ? MENU_SCAN_LIMITED : undefined;
+  return blocked && !blocked.allowed ? limitedResponse(blocked.retryAfterSeconds, message) : null;
 }

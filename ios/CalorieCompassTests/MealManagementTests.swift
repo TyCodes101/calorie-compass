@@ -2,6 +2,7 @@
 // Calorie Compass iOS — Phase 3C meal management coverage
 import AVFoundation
 import XCTest
+import UIKit
 @testable import CalorieCompass
 
 final class BackendRetryPolicyTests: XCTestCase {
@@ -862,9 +863,42 @@ final class MealAssistantParityTests: XCTestCase {
 
     func testLogToolCatalogShowsMFPAndCameraFoundationActionsTogether() {
         XCTAssertEqual(LogToolCatalog.foodToolTitles, ["Food Search", "Enter Barcode", "Quick Add", "Custom Food"])
-        XCTAssertEqual(LogToolCatalog.cameraToolTitles, ["Scan Barcode", "Scan Label"])
+        XCTAssertEqual(LogToolCatalog.cameraToolTitles, ["Scan Barcode", "Scan Label", "Scan Menu"])
         XCTAssertTrue(LogToolCatalog.allTitles.contains("Food Search"))
         XCTAssertTrue(LogToolCatalog.allTitles.contains("Scan Barcode"))
+    }
+
+    func testMenuScanResponseDecodesAndNeverShowsFalsePrecision() throws {
+        let json = """
+        {"restaurant":"Luigi's","matchedChain":null,"remaining":{"calories":700,"protein":60,"carbs":80,"fat":25},
+         "notice":"These are AI estimates.",
+         "dishes":[{"id":"1-grilled-chicken","name":"Grilled Chicken Plate","description":null,"section":"Mains",
+           "calories":520,"protein":48,"carbs":40,"fat":16,"caloriesLow":420,"caloriesHigh":620,
+           "source":"estimate","sourceLabel":"AI estimate","confidence":"medium","confidenceLabel":"Estimated",
+           "portion":"with rice","rank":1,"score":0.91,"fit":"great","fitLabel":"Great fit","reason":"Leaves about 180 cal",
+           "reviewItem":{"food_name":"Grilled Chicken Plate","quantity":1,"unit":"serving","calories":520,"protein":48,
+             "carbs":40,"fat":16,"fiber":0,"sugar":0,"sodium":0,"source_type":"AI_ESTIMATE","confidence_label":"Estimated",
+             "is_trusted":false,"review_status":"recommended"}}]}
+        """
+        let response = try JSONDecoder().decode(MenuScanResponse.self, from: Data(json.utf8))
+        let dish = try XCTUnwrap(response.dishes.first)
+        XCTAssertEqual(dish.calorieText, "420–620 cal")
+        XCTAssertEqual(dish.macroText, "~48g P · ~40g C · ~16g F")
+        XCTAssertFalse(dish.isOfficial)
+        XCTAssertEqual(dish.reviewItem.source_type, "AI_ESTIMATE")
+        XCTAssertEqual(MealUsageSource.restaurantMenu.rawValue, "restaurant_menu")
+    }
+
+    func testMenuPhotoEncoderDownsizesLargePhotos() throws {
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        let large = UIGraphicsImageRenderer(size: CGSize(width: 4000, height: 3000), format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 4000, height: 3000))
+        }
+        let encoded = try XCTUnwrap(MenuPhotoEncoder.base64JPEG(from: large))
+        let decoded = try XCTUnwrap(UIImage(data: try XCTUnwrap(Data(base64Encoded: encoded))))
+        XCTAssertEqual(max(decoded.size.width, decoded.size.height), MenuPhotoEncoder.maxLongEdge)
     }
 
     func testNutritionLabelOCRTextNormalizesWithoutParsingMacros() {
