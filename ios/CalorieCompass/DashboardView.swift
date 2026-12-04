@@ -500,30 +500,9 @@ struct MealPreviewCard: View {
     }
 
     private var detail: some View {
-        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
-            Text(model.title)
-                .font(MacroMeshTokens.TypeStyle.callout.weight(.semibold))
-                .foregroundStyle(MacroMeshTokens.textPrimary)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: MacroMeshTokens.Space.xs) { energy; trust }
-                VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) { energy; trust }
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .contentShape(Rectangle())
-    }
-
-    private var energy: some View {
-        Text("\(model.caloriesText) kcal")
-            .font(MacroMeshTokens.TypeStyle.footnote.monospacedDigit())
-            .foregroundStyle(MacroMeshTokens.textSecondary)
-    }
-
-    private var trust: some View {
-        let verified = ["Verified", "Trusted"].contains(model.trustBadgeText)
-        return Label(model.trustBadgeText, systemImage: verified ? "checkmark.seal" : "info.circle")
-            .font(MacroMeshTokens.TypeStyle.footnote.weight(.medium))
-            .foregroundStyle(verified ? MacroMeshTokens.verified : MacroMeshTokens.estimated)
+        MMSavedMealDetail(model: model)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
     }
 }
 
