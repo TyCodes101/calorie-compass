@@ -8,8 +8,7 @@
       "codex/app-review-ready": false,
       "codex/release-candidate": false,
       "codex/first-week": false,
-      "codex/redesign": false,
-      "claude/project-thread-iianee": false
+      "codex/redesign": false
     }
   }
 }

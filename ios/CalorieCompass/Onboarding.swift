@@ -204,29 +204,11 @@ struct GoalTargetFields: View {
             }
             if let targets = draft.result?.targets {
                 Section("Daily targets") {
-                    VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
-                        Text("Calories")
-                            .font(MacroMeshTokens.TypeStyle.footnote.weight(.semibold))
-                            .foregroundStyle(MacroMeshTokens.textSecondary)
-                        HStack(alignment: .firstTextBaseline, spacing: MacroMeshTokens.Space.xxs) {
-                            Text(targets.dailyCalorieGoal.formatted())
-                                .font(MacroMeshTokens.TypeStyle.display)
-                                .foregroundStyle(MacroMeshTokens.textPrimary)
-                                .minimumScaleFactor(0.6)
-                                .lineLimit(1)
-                            Text("cal a day")
-                                .font(MacroMeshTokens.TypeStyle.callout)
-                                .foregroundStyle(MacroMeshTokens.textSecondary)
-                        }
-                    }
-                    .padding(.vertical, MacroMeshTokens.Space.xxs)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Calories")
-                    .accessibilityValue("\(targets.dailyCalorieGoal) cal")
-                    .accessibilityIdentifier("setup-calorie-target")
-                    SetupMacroTargetRow(title: "Protein", grams: targets.proteinGoal, tint: MacroMeshTokens.protein)
-                    SetupMacroTargetRow(title: "Carbs", grams: targets.carbsGoal, tint: MacroMeshTokens.carbs)
-                    SetupMacroTargetRow(title: "Fat", grams: targets.fatGoal, tint: MacroMeshTokens.fat)
+                    LabeledContent("Calories", value: "\(targets.dailyCalorieGoal) cal")
+                        .accessibilityIdentifier("setup-calorie-target")
+                    LabeledContent("Protein", value: "\(targets.proteinGoal) g")
+                    LabeledContent("Carbs", value: "\(targets.carbsGoal) g")
+                    LabeledContent("Fat", value: "\(targets.fatGoal) g")
                     if targets.dailyCalorieGoal == 1_200 {
                         Text("MacroMesh uses a minimum calorie target of 1,200 per day.")
                             .foregroundStyle(.secondary)
@@ -235,80 +217,6 @@ struct GoalTargetFields: View {
             }
             Section { Text(GoalSetupDraft.guidance).font(.footnote).foregroundStyle(.secondary) }
         }
-    }
-}
-
-private struct SetupMacroTargetRow: View {
-    let title: String
-    let grams: Int
-    let tint: Color
-
-    var body: some View {
-        LabeledContent {
-            Text("\(grams) g")
-                .font(MacroMeshTokens.TypeStyle.body.monospacedDigit().weight(.semibold))
-                .foregroundStyle(MacroMeshTokens.textPrimary)
-        } label: {
-            HStack(spacing: MacroMeshTokens.Space.xs) {
-                Circle().fill(tint).frame(width: 10, height: 10).accessibilityHidden(true)
-                Text(title)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title)
-        .accessibilityValue("\(grams) grams")
-    }
-}
-
-private struct SetupFeatureRow: View {
-    let systemImage: String
-    let title: String
-    let detail: String
-
-    var body: some View {
-        HStack(alignment: .top, spacing: MacroMeshTokens.Space.sm) {
-            ProfileSettingsIcon(systemImage: systemImage, tint: MacroMeshTokens.accent)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(MacroMeshTokens.TypeStyle.headline)
-                    .foregroundStyle(MacroMeshTokens.textPrimary)
-                Text(detail)
-                    .font(MacroMeshTokens.TypeStyle.callout)
-                    .foregroundStyle(MacroMeshTokens.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-private struct SetupProgressHeader: View {
-    let step: OnboardingStep
-
-    private var index: Int {
-        switch step {
-        case .welcome: 0
-        case .about: 1
-        case .goal: 2
-        case .reminders: 3
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xs) {
-            Text("Step \(index) of 3")
-                .font(MacroMeshTokens.TypeStyle.footnote.weight(.semibold))
-                .foregroundStyle(MacroMeshTokens.textSecondary)
-            HStack(spacing: MacroMeshTokens.Space.xxs) {
-                ForEach(1...3, id: \.self) { position in
-                    Capsule()
-                        .fill(position <= index ? MacroMeshTokens.accent : MacroMeshTokens.separator)
-                        .frame(height: 4)
-                }
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Step \(index) of 3")
     }
 }
 
@@ -329,7 +237,6 @@ struct FirstRunSetup: View {
     let onComplete: (GoalSetupResult, Bool) -> Void
     let onSkip: (OnboardingStep) -> Void
     @State private var step = OnboardingStep.welcome
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var draft: GoalSetupDraft
     @State private var saving = false
     @State private var saveError: String?
@@ -346,32 +253,12 @@ struct FirstRunSetup: View {
     var body: some View {
         NavigationStack {
             Form {
-                // At accessibility sizes the progress bar would push the fields under the pinned Continue bar,
-                // so the navigation title carries the step there instead.
-                if step != .welcome && !dynamicTypeSize.isAccessibilitySize {
-                    Section {
-                        SetupProgressHeader(step: step)
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: MacroMeshTokens.Space.xxs, bottom: 0, trailing: MacroMeshTokens.Space.xxs))
-                }
                 switch step {
                 case .welcome:
                     Section {
-                        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.lg) {
-                            MacroMeshBrandMark(size: 64)
-                            Text("Log meals in seconds, with numbers you can trust.")
-                                .font(.system(.title2, design: .rounded, weight: .bold))
-                                .foregroundStyle(MacroMeshTokens.textPrimary)
-                                .fixedSize(horizontal: false, vertical: true)
-                            SetupFeatureRow(systemImage: "text.bubble.fill", title: "Describe it", detail: "Type what you ate in plain words.")
-                            SetupFeatureRow(systemImage: "barcode.viewfinder", title: "Search or scan", detail: "Find verified foods, scan a barcode or a nutrition label.")
-                            SetupFeatureRow(systemImage: "checkmark.seal.fill", title: "Review first", detail: "Nothing is saved until you check it.")
-                        }
-                        .padding(.vertical, MacroMeshTokens.Space.xs)
-                    } footer: {
+                        Text("Describe what you ate, or search, scan or enter a label. Review everything before it’s saved.")
                         Text("Estimates are for general information, not medical advice.")
-                            .foregroundStyle(DesignTokens.readableSecondary)
+                            .font(.footnote).foregroundStyle(DesignTokens.readableSecondary)
                     }
                 case .about: GoalAboutFields(draft: $draft, keyboardField: $keyboardField)
                 case .goal: GoalTargetFields(draft: $draft, keyboardField: $keyboardField)
@@ -406,9 +293,10 @@ struct FirstRunSetup: View {
                             Button(action: advance) {
                                 Text(primaryTitle)
                                     .font(.headline)
-                                    .foregroundStyle(MacroMeshTokens.onAccent)
-                                    .frame(maxWidth: .infinity, minHeight: 50)
-                                    .background(MacroMeshTokens.accent, in: .rect(cornerRadius: MacroMeshTokens.radiusMedium))
+                                    .foregroundStyle(MacroMeshTheme.card)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 14)
+                                    .background(MacroMeshTheme.primaryDark, in: .rect(cornerRadius: 16))
                             }
                             .buttonStyle(.plain)
                             .disabled(primaryUnavailable)

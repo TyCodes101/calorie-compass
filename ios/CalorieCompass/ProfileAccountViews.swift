@@ -24,37 +24,38 @@ struct AccountStatusSection: View {
     }
 
     var body: some View {
-        ProfileSettingsGroup("Account status", footer: description) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(MacroMeshTokens.TypeStyle.body.weight(.semibold))
-                    .foregroundStyle(MacroMeshTokens.textPrimary)
-            }
-            .padding(.horizontal, MacroMeshTokens.Space.md)
-            .padding(.vertical, MacroMeshTokens.Space.sm)
-            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Account status")
+                .font(.headline)
+            Text(title)
+                .font(.subheadline)
+                .fontWeight(.semibold)
+            Text(description)
+                .font(.footnote)
+                .foregroundColor(MacroMeshTheme.muted)
             ForEach(providers) { provider in
-                ProfileSettingsDivider()
-                HStack(alignment: .firstTextBaseline, spacing: MacroMeshTokens.Space.sm) {
-                    VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack {
                         Text(provider.displayLabel)
-                            .font(MacroMeshTokens.TypeStyle.body)
-                            .foregroundStyle(MacroMeshTokens.textPrimary)
-                        if let detail = provider.detail {
-                            Text(detail)
-                                .font(MacroMeshTokens.TypeStyle.footnote)
-                                .foregroundStyle(MacroMeshTokens.textSecondary)
-                        }
+                            .font(.subheadline)
+                            .fontWeight(.medium)
+                        Spacer()
+                        Text(provider.isAvailable ? "Available" : "In progress")
+                            .font(.caption)
+                            .foregroundColor(provider.isAvailable ? .green : .secondary)
                     }
-                    Spacer(minLength: MacroMeshTokens.Space.xs)
-                    Text(provider.isAvailable ? "Available" : "In progress")
-                        .font(MacroMeshTokens.TypeStyle.footnote.weight(.semibold))
-                        .foregroundStyle(provider.isAvailable ? MacroMeshTokens.verified : MacroMeshTokens.textSecondary)
+                    if let detail = provider.detail {
+                        Text(detail)
+                            .font(.caption)
+                            .foregroundColor(MacroMeshTheme.muted)
+                    }
                 }
-                .padding(.horizontal, MacroMeshTokens.Space.md)
-                .padding(.vertical, MacroMeshTokens.Space.sm)
+                .padding(10)
+                .background(Color.secondary.opacity(0.10))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
         }
+        .padding(.top, 12)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Account status. Apple sign-in is optional and guest mode remains available.")
     }
@@ -68,92 +69,107 @@ struct AccountSignInEntryPoint: View {
     @State private var showDeleteAccountConfirmation = false
     @State private var exportRequestID: UUID?
     @State private var exportToShare: PreparedAccountExport?
-    @Environment(\.colorScheme) private var colorScheme
 
     private var accountContent: AccountManagementVisibility {
         AccountManagementContent.visibility(for: authSession)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xl) {
-            ProfileSettingsGroup(authSession.isGuest ? "Guest mode" : "Account", footer: accountContent.message) {
-                if authSession.isSignedIn {
-                    ProfileSettingsRow(
-                        title: "Migrate guest data",
-                        systemImage: "arrow.triangle.2.circlepath",
-                        tint: MacroMeshTokens.blue,
-                        showsChevron: false,
-                        hint: "Moves eligible guest meals, goals, and history into this signed-in account.",
-                        action: migrateGuestData
-                    )
-                    .disabled(interactionState.isWorking)
-                    ProfileSettingsDivider()
-                } else {
-                    SignInWithAppleButton(.continue) { request in
-                        authService.configureAppleRequest(request)
-                    } onCompletion: { result in
-                        handleAppleAuthorization(result)
-                    }
-                    .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-                    .frame(height: 50)
-                    .clipShape(RoundedRectangle(cornerRadius: MacroMeshTokens.radiusMedium, style: .continuous))
-                    .disabled(interactionState.isWorking)
-                    .accessibilityLabel("Continue with Apple")
-                    .accessibilityHint("Starts Apple's secure sign-in sheet. Guest mode remains available if sign-in fails or is cancelled.")
-                    .padding(MacroMeshTokens.Space.md)
-                    ProfileSettingsDivider()
-                }
+        VStack(alignment: .leading, spacing: 10) {
+            Text(authSession.isGuest ? "Guest mode" : "Account")
+                .font(.headline)
+            Text(accountContent.message)
+                .font(.footnote)
+                .foregroundColor(MacroMeshTheme.muted)
 
-                ProfileSettingsRow(
-                    title: "Export account data",
-                    systemImage: "square.and.arrow.up",
-                    tint: MacroMeshTokens.accent,
-                    showsChevron: false,
-                    hint: "Creates a file with your MacroMesh data that you can save to Files.",
-                    action: exportAccountData
-                )
+            if authSession.isSignedIn {
+                Button {
+                    migrateGuestData()
+                } label: {
+                    Label("Migrate guest data", systemImage: "arrow.triangle.2.circlepath")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SecondaryCTAButtonStyle())
                 .disabled(interactionState.isWorking)
-                .background {
-                    AccountExportSharePresenter(export: exportToShare) { error in
-                        exportToShare = nil
-                        interactionState = error.map(exportFailure) ?? .idle
-                    }
-                    .accessibilityHidden(true)
-                }
+                .accessibilityHint("Moves eligible guest meals, goals, and history into this signed-in account.")
 
-                if authSession.isSignedIn {
-                    ProfileSettingsDivider()
-                    ProfileSettingsRow(
-                        title: "Sign out",
-                        systemImage: "rectangle.portrait.and.arrow.right",
-                        tint: MacroMeshTokens.textSecondary,
-                        role: .destructive,
-                        showsChevron: false,
-                        hint: "Revokes the backend-issued native session when possible and clears local secure storage.",
-                        action: signOut
-                    )
-                    .disabled(interactionState.isWorking)
+                Button(role: .destructive) {
+                    signOut()
+                } label: {
+                    Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
+                        .frame(maxWidth: .infinity)
                 }
+                .buttonStyle(SecondaryCTAButtonStyle())
+                .disabled(interactionState.isWorking)
+                .accessibilityHint("Revokes the backend-issued native session when possible and clears local secure storage.")
+            } else {
+                SignInWithAppleButton(.continue) { request in
+                    authService.configureAppleRequest(request)
+                } onCompletion: { result in
+                    handleAppleAuthorization(result)
+                }
+                .signInWithAppleButtonStyle(.black)
+                .frame(height: 46)
+                .disabled(interactionState.isWorking)
+                .accessibilityLabel("Continue with Apple")
+                .accessibilityHint("Starts Apple's secure sign-in sheet. Guest mode remains available if sign-in fails or is cancelled.")
             }
 
-            statusLine
+            Button(action: exportAccountData) {
+                Label("Export account data", systemImage: "square.and.arrow.up")
+                    .frame(maxWidth: .infinity, minHeight: 20)
+            }
+            .buttonStyle(SecondaryCTAButtonStyle())
+            .disabled(interactionState.isWorking)
+            .accessibilityHint("Creates a file with your MacroMesh data that you can save to Files.")
+            .background {
+                AccountExportSharePresenter(export: exportToShare) { error in
+                    exportToShare = nil
+                    interactionState = error.map(exportFailure) ?? .idle
+                }
+                .accessibilityHidden(true)
+            }
 
-            ProfileSettingsGroup(
-                footer: authSession.isGuest
-                    ? AccountManagementContent.guestDeleteConfirmationMessage
-                    : AccountManagementContent.deleteConfirmationMessage
-            ) {
-                ProfileSettingsRow(
-                    title: authSession.isGuest ? "Delete my data" : "Delete account",
-                    systemImage: "trash",
-                    tint: MacroMeshTokens.destructive,
-                    role: .destructive,
-                    showsChevron: false,
-                    action: { showDeleteAccountConfirmation = true }
-                )
-                .disabled(interactionState.isWorking)
+            Button(role: .destructive) {
+                showDeleteAccountConfirmation = true
+            } label: {
+                Label(authSession.isGuest ? "Delete my data" : "Delete account", systemImage: "trash")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(SecondaryCTAButtonStyle())
+            .disabled(interactionState.isWorking)
+
+            switch interactionState {
+            case .idle:
+                EmptyView()
+            case .signingIn:
+                ProgressView("Signing in with Apple...")
+                    .font(.caption)
+            case .signingOut:
+                ProgressView("Signing out...")
+                    .font(.caption)
+            case .migratingGuest:
+                ProgressView("Migrating guest data...")
+                    .font(.caption)
+            case .exportingAccount:
+                if exportToShare == nil {
+                    ProgressView("Preparing your export…")
+                        .font(.caption)
+                }
+            case .deletingAccount:
+                ProgressView("Deleting account data...")
+                    .font(.caption)
+            case .success(let message):
+                Text(message)
+                    .font(.caption)
+                    .foregroundColor(.green)
+            case .error(let message):
+                Text(message)
+                    .font(.caption)
+                    .foregroundColor(.red)
             }
         }
+        .padding(.top, 12)
         .onDisappear {
             guard exportRequestID != nil else { return }
             exportRequestID = nil
@@ -169,36 +185,6 @@ struct AccountSignInEntryPoint: View {
                 secondaryButton: .cancel()
             )
         }
-    }
-
-    @ViewBuilder
-    private var statusLine: some View {
-        Group {
-            switch interactionState {
-            case .idle:
-                EmptyView()
-            case .signingIn:
-                ProgressView("Signing in with Apple...")
-            case .signingOut:
-                ProgressView("Signing out...")
-            case .migratingGuest:
-                ProgressView("Migrating guest data...")
-            case .exportingAccount:
-                if exportToShare == nil {
-                    ProgressView("Preparing your export…")
-                }
-            case .deletingAccount:
-                ProgressView("Deleting account data...")
-            case .success(let message):
-                Label(message, systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(MacroMeshTokens.verified)
-            case .error(let message):
-                Label(message, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(MacroMeshTokens.destructive)
-            }
-        }
-        .font(MacroMeshTokens.TypeStyle.footnote)
-        .padding(.horizontal, MacroMeshTokens.Space.md)
     }
 
     private func handleAppleAuthorization(_ result: Result<ASAuthorization, Error>) {
@@ -310,9 +296,9 @@ struct AccountSignInEntryPoint: View {
 struct SessionAndPrivacyNote: View {
     var body: some View {
         Text("Your nutrition data belongs to you. MacroMesh supports Sign in with Apple, export, and account deletion — and nothing is saved until you review it.")
-            .font(MacroMeshTokens.TypeStyle.footnote)
-            .foregroundStyle(MacroMeshTokens.textSecondary)
-            .padding(.horizontal, MacroMeshTokens.Space.md)
+            .font(.footnote)
+            .foregroundColor(MacroMeshTheme.muted)
+            .padding(.top, 8)
             .accessibilityLabel("Your nutrition data belongs to you. MacroMesh supports Apple sign in, export, and account deletion.")
     }
 }
