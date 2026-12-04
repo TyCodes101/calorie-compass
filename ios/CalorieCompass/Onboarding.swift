@@ -310,6 +310,7 @@ struct FirstRunSetup: View {
         }
         .tint(MacroMeshTheme.primary)
         .interactiveDismissDisabled()
+        .onAppear { Telemetry.shared.record(.setupStarted) }
     }
 
     private var primaryTitle: String {
@@ -322,6 +323,7 @@ struct FirstRunSetup: View {
 
     private func advance() {
         keyboardField = nil
+        if step != .reminders { Telemetry.shared.record(.setupStep, ["step": .text(step.rawValue)]) }
         switch step {
         case .welcome: step = .about
         case .about: step = .goal

@@ -146,6 +146,10 @@ struct MealManagementView: View {
                         meals[index] = updated
                     }
                     mutationMessage = "Meal updated. Today and History refreshed."
+                    if let kind = MealUsageSource.correction(from: meal.items ?? [], to: request.items) {
+                        Telemetry.shared.record(.corrected, ["kind": .text(kind)])
+                    }
+                    MealRatingPrompt.recordCorrection()
                     NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
                 case .failure(let err):
                     sessionStore.apply(err)
@@ -166,6 +170,8 @@ struct MealManagementView: View {
                 case .success:
                     meals.removeAll { $0.stableID == mealID }
                     mutationMessage = "Meal deleted. Today and History refreshed."
+                    Telemetry.shared.record(.corrected, ["kind": .text("delete")])
+                    MealRatingPrompt.recordCorrection()
                     NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
                 case .failure(let err):
                     sessionStore.apply(err)

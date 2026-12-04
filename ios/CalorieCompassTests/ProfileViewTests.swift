@@ -94,6 +94,72 @@ final class MealReminderTests: XCTestCase {
     }
 }
 
+final class UsageEventTests: XCTestCase {
+    func testReviewPromptRequiresThreeDistinctDaysAndHonorsCooldown() {
+        let today = Date(timeIntervalSince1970: 800_000)
+        let days: Set = ["2026-11-25", "2026-11-30", "2026-12-03"]
+        let old = today.addingTimeInterval(-3 * 24 * 60 * 60)
+        func eligible(_ days: Set<String>, prior: String? = nil, date: Date? = nil,
+                      onboarding: Bool = false, recovering: Bool = false, corrected: Bool = false) -> Bool {
+            MealRatingPrompt.eligible(days: days, version: "2.0", previousVersion: prior, previousRequest: date,
+                                     now: today, onboarding: onboarding, recovering: recovering, corrected: corrected)
+        }
+        XCTAssertTrue(eligible(days, prior: "1.0", date: old))
+        XCTAssertFalse(eligible(["2026-12-03", "2026-12-03"]))
+        XCTAssertFalse(eligible(days, prior: "2.0"))
+        XCTAssertFalse(eligible(days, prior: "1.0", date: old.addingTimeInterval(1)))
+        XCTAssertFalse(eligible(days, onboarding: true))
+        XCTAssertFalse(eligible(days, recovering: true))
+        XCTAssertFalse(eligible(days, corrected: true))
+    }
+    func testQueueCapsAndBatchesAndDropsOldestInOrder() {
+        var queue = UsageEventQueue()
+        for index in 0..<210 {
+            queue.enqueue(UsageEventPayload(.open, now: Date(timeIntervalSince1970: Double(index))))
+        }
+        XCTAssertEqual(queue.entries.count, 200)
+        XCTAssertEqual(queue.batch.count, 25)
+        XCTAssertEqual(queue.batch.first?.payload.occurredAt.timeIntervalSince1970, 10)
+        let sent = queue.beginBatch()
+        XCTAssertEqual(sent.first?.attempts, 1)
+        queue.acknowledge(sent, success: true)
+        XCTAssertEqual(queue.entries.count, 175)
+        XCTAssertEqual(queue.batch.first?.payload.occurredAt.timeIntervalSince1970, 35)
+    }
+
+    func testQueueDropsAfterThreeRetries() {
+        var queue = UsageEventQueue()
+        queue.enqueue(UsageEventPayload(.open))
+        for attempt in 1...4 {
+            let batch = queue.beginBatch()
+            XCTAssertEqual(batch.first?.attempts, attempt)
+            queue.acknowledge(batch, success: false)
+        }
+        XCTAssertTrue(queue.entries.isEmpty)
+    }
+
+    @MainActor
+    func testOptOutClearsAndDeletionResetsIdentity() {
+        let defaults = UserDefaults(suiteName: "usage-tests-\(UUID())")!
+        let telemetry = Telemetry(defaults: defaults, send: { _ in true })
+        telemetry.record(.setupStarted)
+        XCTAssertEqual(telemetry.queue.entries.count, 1)
+        XCTAssertNotNil(defaults.string(forKey: Telemetry.installKey))
+        telemetry.setEnabled(false)
+        telemetry.record(.setupCompleted)
+        XCTAssertTrue(telemetry.queue.entries.isEmpty)
+        telemetry.setEnabled(true)
+        telemetry.record(.open)
+        telemetry.dataDeleted(isGuest: true)
+        XCTAssertTrue(telemetry.queue.entries.isEmpty)
+        XCTAssertNil(defaults.string(forKey: Telemetry.installKey))
+    }
+
+    func testMealSizesAreBucketed() {
+        XCTAssertEqual([1, 2, 3, 4, 12].map(MealUsageSource.bucket), ["1", "2-3", "2-3", "4+", "4+"])
+    }
+}
+
 final class ProfileViewTests: XCTestCase {
     func testFirstRunEligibilityAndSkip() {
         let defaults = UserDefaults(suiteName: "setup-tests-\(UUID())")!

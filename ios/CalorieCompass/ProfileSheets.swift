@@ -281,6 +281,7 @@ final class MealReminderScheduler: ObservableObject {
         } else {
             settings.enabled.remove(slot)
         }
+        Telemetry.shared.record(.reminderToggled, ["slot": .text(slot.rawValue), "on": .flag(on)])
         save()
         refreshMeals()
     }
@@ -399,6 +400,7 @@ final class MealReminderScheduler: ObservableObject {
     }
 
     func open(_ slot: ReminderSlot) {
+        Telemetry.shared.record(.reminderOpened, ["slot": .text(slot.rawValue)])
         pendingDestination = slot
         NotificationCenter.default.post(name: .macroMeshReminderOpened, object: nil)
     }
@@ -471,6 +473,7 @@ struct RemindersEntrySheet: View {
 
 struct PrivacyAboutSheet: View {
     @AppStorage(AppErrorReporter.preferenceKey) private var shareDiagnostics = false
+    @AppStorage(Telemetry.preferenceKey) private var shareUsageStats = true
     let isGuest: Bool
 
     @Environment(\.dismiss) private var dismiss
@@ -501,6 +504,13 @@ struct PrivacyAboutSheet: View {
                                 PrivacyBulletRow(systemImage: "lock.fill", text: "Data stays private — nothing logs until you review it.")
                                 Toggle("Share crash and connection diagnostics", isOn: $shareDiagnostics)
                                 Text("Includes app and OS versions, crash details, and connection error types.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Toggle("Share anonymous usage stats", isOn: Binding(get: { shareUsageStats }, set: { enabled in
+                                    shareUsageStats = enabled
+                                    Telemetry.shared.setEnabled(enabled)
+                                }))
+                                Text("Counts like ‘meal saved’ or ‘setup finished’. Never what you eat.")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }

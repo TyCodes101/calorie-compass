@@ -1328,6 +1328,7 @@ class BackendService {
     private static func perform<T: Decodable>(
         _ urlRequest: URLRequest,
         recover: ((Int, Data) -> T?)? = nil,
+        observeFailure: ((Int?, Error?) -> Void)? = nil,
         completion: @escaping (Result<T, Error>) -> Void
     ) -> Task<Void, Never> {
         Task {
@@ -1338,6 +1339,7 @@ class BackendService {
                     let (data, response) = try await URLSession.shared.data(for: urlRequest)
                     if Task.isCancelled { return }
                     guard let http = response as? HTTPURLResponse else {
+                        observeFailure?(nil, nil)
                         completion(.failure(BackendError.malformedResponse))
                         return
                     }
@@ -1351,15 +1353,20 @@ class BackendService {
                             continue
                         }
                         if http.statusCode >= 500 { AppErrorReporter.shared.backendFailure(path: path, status: http.statusCode) }
+                        observeFailure?(http.statusCode, nil)
                         completion(.failure(mapHTTPError(statusCode: http.statusCode, data: data)))
                         return
                     }
                     guard !data.isEmpty else {
+                        observeFailure?(nil, nil)
                         completion(.failure(BackendError.noData))
                         return
                     }
                     do { completion(.success(try JSONDecoder().decode(T.self, from: data))) }
-                    catch { completion(.failure(BackendError.malformedResponse)) }
+                    catch {
+                        observeFailure?(nil, nil)
+                        completion(.failure(BackendError.malformedResponse))
+                    }
                     return
                 } catch {
                     if Task.isCancelled { return }
@@ -1368,6 +1375,7 @@ class BackendService {
                         continue
                     }
                     AppErrorReporter.shared.backendFailure(path: path, status: 0)
+                    observeFailure?(nil, error)
                     completion(.failure(mapTransportError(error)))
                     return
                 }
@@ -1509,11 +1517,24 @@ class BackendService {
         perform(urlRequest, completion: completion)
     }
 
-    static func saveConfirmedMeal(request body: PostMealRequest, completion: @escaping (Result<PostMealResponse, Error>) -> Void) {
-        guard var urlRequest = request(path: "api/meals", method: "POST") else { completion(.failure(BackendError.badURL)); return }
-        do { urlRequest.httpBody = try JSONEncoder().encode(body) } catch { completion(.failure(error)); return }
+    static func saveConfirmedMeal(request body: PostMealRequest, onFailure: ((String) -> Void)? = nil, completion: @escaping (Result<PostMealResponse, Error>) -> Void) {
+        guard var urlRequest = request(path: "api/meals", method: "POST") else {
+            onFailure?("server")
+            completion(.failure(BackendError.badURL))
+            return
+        }
+        do { urlRequest.httpBody = try JSONEncoder().encode(body) } catch {
+            onFailure?("validation")
+            completion(.failure(error))
+            return
+        }
         perform(urlRequest, recover: { status, data in
             recoveredMealSave(status: status, data: data, idempotencyKey: body.idempotency_key)
+        }, observeFailure: { status, error in
+            if (error as? URLError)?.code == .timedOut { onFailure?("timeout") }
+            else if let error, mapTransportError(error) == .offline { onFailure?("offline") }
+            else if let status, [400, 409, 422].contains(status) { onFailure?("validation") }
+            else { onFailure?("server") }
         }, completion: completion)
     }
 
@@ -1651,6 +1672,23 @@ class BackendService {
     static func fetchProfile(completion: @escaping (Result<ProfileData, Error>) -> Void) {
         guard let urlRequest = request(path: "api/profile", method: "GET") else { completion(.failure(BackendError.badURL)); return }
         perform(urlRequest, completion: completion)
+    }
+
+    static func sendUsageEvents(_ payload: UsageEventBatch) async -> Bool {
+        guard var request = request(path: "api/events", method: "POST", includeNativeSession: false) else { return false }
+        request.httpShouldHandleCookies = false
+        request.setValue(nil, forHTTPHeaderField: "X-MacroMesh-AI-Consent")
+        request.setValue(nil, forHTTPHeaderField: "X-Calorie-Compass-Timezone")
+        request.timeoutInterval = 8
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        do {
+            request.httpBody = try encoder.encode(payload)
+            let (_, response) = try await URLSession.shared.data(for: request)
+            return (response as? HTTPURLResponse)?.statusCode == 202
+        } catch {
+            return false
+        }
     }
 
     static func saveProfile(_ profile: ProfileData, completion: @escaping (Result<ProfileData, Error>) -> Void) {

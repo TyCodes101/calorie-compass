@@ -112,6 +112,7 @@ struct ProfileView: View {
                                                 showAIConsent = true
                                             } else {
                                                 aiConsent = .denied
+                                                Telemetry.shared.record(.consent, ["granted": .flag(false)])
                                             }
                                         }
                                     ))
@@ -154,8 +155,14 @@ struct ProfileView: View {
             }
             .navigationTitle("Profile")
             .alert("Allow AI meal logging?", isPresented: $showAIConsent) {
-                Button("Allow AI logging") { aiConsent = .granted }
-                Button("Not now", role: .cancel) { aiConsent = .denied }
+                Button("Allow AI logging") {
+                    aiConsent = .granted
+                    Telemetry.shared.record(.consent, ["granted": .flag(true)])
+                }
+                Button("Not now", role: .cancel) {
+                    aiConsent = .denied
+                    Telemetry.shared.record(.consent, ["granted": .flag(false)])
+                }
             } message: {
                 Text(AIMealLoggingConsent.disclosure)
             }
@@ -674,7 +681,7 @@ struct AccountStatusSection: View {
                 id: "apple",
                 label: "Continue with Apple",
                 status: "planned",
-                detail: "Sign in to sync your data and unlock account tools like export and deletion."
+                detail: "Sign in to access your profile and meals across devices and export your account data."
             )
         ]
     }
@@ -904,7 +911,7 @@ struct ProfileSummaryCard: View {
                         .foregroundColor(MacroMeshTheme.muted)
                 }
                 Spacer()
-                Text(isGuest ? "Guest" : "Synced")
+                Text(isGuest ? "Guest" : "Account")
                     .font(.caption2)
                     .fontWeight(.semibold)
                     .padding(.horizontal, 8)
@@ -1080,6 +1087,7 @@ struct AccountSignInEntryPoint: View {
             DispatchQueue.main.async {
                 switch serviceResult {
                 case .success(.signedIn):
+                    Telemetry.shared.record(.appleSignIn)
                     interactionState = .success("Signed in. Refreshing account status...")
                     onSessionChanged()
                 case .success(.unavailable(let message)):
@@ -1149,6 +1157,8 @@ struct AccountSignInEntryPoint: View {
                     authService.clearLocalSessionAfterAccountDeletion()
                     MealReminderScheduler.shared.reset()
                     OnboardingState.reset()
+                    MealRatingPrompt.reset()
+                    Telemetry.shared.dataDeleted(isGuest: isGuest)
                     interactionState = .success(isGuest ? "Your guest data was deleted." : "Your account was deleted. Guest mode is available.")
                     onSessionChanged()
                 case .failure(let error):

@@ -60,7 +60,7 @@ struct ContentView: View {
                         .id(dataOwnerID)
                         .tabItem { Label("Today", systemImage: "house") }
                         .tag(MainTab.today)
-                    LogChatView()
+                    LogChatView(showingOnboarding: showingSetup)
                         .id(dataOwnerID)
                         .tabItem { Label("Log", systemImage: "plus.bubble") }
                         .tag(MainTab.log)
@@ -88,7 +88,8 @@ struct ContentView: View {
         .environmentObject(sessionStore)
         .fullScreenCover(isPresented: $showingSetup) {
             if let checkedProfile {
-                FirstRunSetup(profile: checkedProfile, save: saveTargets, onComplete: finishSetup, onSkip: { _ in
+                FirstRunSetup(profile: checkedProfile, save: saveTargets, onComplete: finishSetup, onSkip: { step in
+                    Telemetry.shared.record(.setupSkipped, ["atStep": .text(step.rawValue)])
                     onboardingVersion = OnboardingState.version
                     showingSetup = false
                     selectedTab = .today
@@ -101,7 +102,19 @@ struct ContentView: View {
             openReminder()
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
-            if phase == .active { MealReminderScheduler.shared.refreshMeals() }
+            if phase == .active {
+                MealReminderScheduler.shared.refreshMeals()
+                recordUsageOpen()
+            }
+            if phase == .background { Telemetry.shared.background() }
+        }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(30)) }
+                catch { return }
+                Telemetry.shared.flush()
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .macroMeshReminderOpened)) { _ in openReminder() }
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
@@ -133,8 +146,17 @@ struct ContentView: View {
                 }
                 dataOwnerID = userID
                 loadSetupProfile()
+                if scenePhase == .active { recordUsageOpen() }
             }
             showSessionPill = true
+        }
+    }
+
+    private func recordUsageOpen() {
+        switch sessionStore.state {
+        case .guest: Telemetry.shared.recordOpen(mode: "guest")
+        case .authenticated: Telemetry.shared.recordOpen(mode: "account")
+        default: break
         }
     }
 
@@ -172,6 +194,14 @@ struct ContentView: View {
             pendingGoalData = try? JSONEncoder().encode(PendingGoalSetup(owner: owner, candidate: candidate, targets: result.targets))
         }
         UserDefaults.standard.set(result.sex, forKey: OnboardingState.sexKey)
+        let goal = switch result.goal {
+        case "LOSE_WEIGHT": "lose"
+        case "GAIN_MUSCLE": "gain"
+        default: "maintain"
+        }
+        Telemetry.shared.record(.setupStep, ["step": .text(OnboardingStep.reminders.rawValue)])
+        Telemetry.shared.record(.setupCompleted, ["goal": .text(goal),
+            "remindersOn": .flag(!MealReminderScheduler.shared.settings.enabled.isDisjoint(with: ReminderSlot.meals))])
         onboardingVersion = OnboardingState.version
         showLogExamples = true
         showingSetup = false
