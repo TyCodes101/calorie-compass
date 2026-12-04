@@ -1313,12 +1313,12 @@ enum BackendError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .badURL: return "The Calorie Compass server URL is invalid."
-        case .noData: return "The server returned no data."
+        case .badURL: return "MacroMesh couldn’t reach its server. Try again in a moment."
+        case .noData: return "MacroMesh didn’t get a response. Try again in a moment."
         case .offline: return "You appear to be offline. Check your connection and try again."
-        case .unauthorized: return "Your Calorie Compass session has expired. Please sign in again, then retry."
-        case .forbidden: return "You do not have access to this Calorie Compass data. Please check your session and try again."
-        case .malformedResponse: return "Calorie Compass returned an unexpected response. Please try again."
+        case .unauthorized: return "Your session has expired. Sign in again from Profile, or keep going as a guest."
+        case .forbidden: return "That data belongs to a different session. Refresh and try again."
+        case .malformedResponse: return "Something went wrong on our side. Try again in a moment."
         case .server(let message): return message
         case .unsupported(let message): return message
         }

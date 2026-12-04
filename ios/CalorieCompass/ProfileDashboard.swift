@@ -204,7 +204,7 @@ private struct NutritionSnapshotCard: View {
     var body: some View {
         AppCard(padding: 16) {
             VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Nutrition targets", subtitle: "A quick 2×2 view of your daily goals.")
+                SectionHeader("Nutrition targets", subtitle: "What you’re aiming for each day.")
 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                     TargetTile(title: "Calories", value: model.calorieGoalText, subtitle: "Daily Target", icon: "flame.fill", tint: MacroMeshTheme.orange)
