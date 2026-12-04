@@ -198,7 +198,11 @@ struct GoalAboutFields: View {
     private func input(_ label: String, text: Binding<String>, field: GoalSetupField, type: UIKeyboardType) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.footnote).foregroundStyle(DesignTokens.readableSecondary).accessibilityHidden(true)
-            TextField(label, text: text, prompt: Text("Enter \(label.lowercased())"))
+            TextField(
+                label,
+                text: text,
+                prompt: Text("Enter \(label.lowercased())").foregroundColor(MacroMeshTokens.textSecondary)
+            )
                 .accessibilityIdentifier("setup-\(field)")
                 .keyboardType(type)
                 .focused(keyboardField, equals: field)
@@ -369,10 +373,10 @@ struct FirstRunSetup: View {
                     .padding(.vertical, 8)
                     .frame(maxWidth: .infinity)
                     .background {
-                        if reduceTransparency {
-                            MacroMeshTokens.surface
+                        if reduceTransparency || dynamicTypeSize.isAccessibilitySize {
+                            MacroMeshTokens.surface.ignoresSafeArea(edges: .bottom)
                         } else {
-                            Rectangle().fill(.regularMaterial)
+                            Rectangle().fill(.regularMaterial).ignoresSafeArea(edges: .bottom)
                         }
                     }
                 }
