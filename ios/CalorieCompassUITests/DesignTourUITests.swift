@@ -51,7 +51,7 @@ final class DesignTourUITests: XCTestCase {
         waitForTarget(app, calories: "0")
         capture(app, "02-today-empty")
         launch(app, scenario: "error")
-        XCTAssertTrue(app.buttons["Retry"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "today-recovery").firstMatch.waitForExistence(timeout: 10))
         capture(app, "11-today-error")
         launch(app, scenario: "setup")
         XCTAssertTrue(app.buttons["Get started"].waitForExistence(timeout: 10))

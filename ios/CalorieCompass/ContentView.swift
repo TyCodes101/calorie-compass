@@ -56,7 +56,9 @@ struct ContentView: View {
                     DashboardView(localTargets: pendingGoals?.targets ?? sessionTargetPreview,
                         openSetup: canOpenSetup ? { showingSetup = true } : nil,
                         retryTargets: pendingGoals != nil ? retryLocalTargets : nil,
-                        retryingTargets: retryingTargets, targetRetryMessage: targetRetryMessage)
+                        retryingTargets: retryingTargets, targetRetryMessage: targetRetryMessage,
+                        sessionStatus: showSessionPill ? sessionStore.state.banner : nil,
+                        dismissSessionStatus: { showSessionPill = false })
                         .id(dataOwnerID)
                         .tabItem { Label("Today", systemImage: "house") }
                         .tag(MainTab.today)
@@ -79,11 +81,6 @@ struct ContentView: View {
                 .tint(MacroMeshTheme.primary)
             }
 
-            if selectedTab == .today, showSessionPill, let banner = sessionStore.state.banner {
-                SessionBannerView(model: banner, onRetry: sessionStore.refresh, onDismiss: { showSessionPill = false })
-                    .padding(.top, 6)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
         }
         .environmentObject(sessionStore)
         .fullScreenCover(isPresented: $showingSetup) {
@@ -97,7 +94,7 @@ struct ContentView: View {
             }
         }
         .onAppear {
-            configureTabBarAppearance()
+            if #unavailable(iOS 26) { configureTabBarAppearance() }
             sessionStore.refresh()
             openReminder()
         }
