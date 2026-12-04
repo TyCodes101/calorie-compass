@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Bell, ChevronRight, Dumbbell, Goal, Ruler, UserRound } from 'lucide-react';
 
-import { GoalsPreviewCard, NotificationsPreviewCard, PreferencesPreviewCard } from '@/components/profile-settings-client';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
 import { buildProfileSettingsSnapshot } from '@/lib/profile-settings';
 import { profileSections } from '@/lib/profile-sections';
@@ -26,66 +25,55 @@ export default async function ProfilePage() {
   }
 
   return (
-    <div className="app-page app-screen-narrow flex min-w-0 flex-col gap-6 py-6">
-      <section className="app-card min-w-0 rounded-[32px] p-6">
-        <p className="app-section-label">Profile</p>
-        <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div className="app-page app-screen-narrow flex min-w-0 flex-col gap-5 py-6">
+      <header>
+        <h1 className="mm-title md:text-[2rem]">Profile</h1>
+        <p className="mt-1 text-sm mm-secondary">Goals, defaults, reminders and your account.</p>
+      </header>
+
+      <section className="app-card min-w-0 rounded-[24px] p-5" aria-labelledby="profile-targets-heading">
+        <h2 id="profile-targets-heading" className="text-[0.8125rem] font-semibold mm-secondary">Daily targets</h2>
+        <div className="mt-2 grid grid-cols-2 gap-4">
           <div>
-            <h1 className="text-3xl font-semibold text-slate-950">Settings and goals</h1>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-slate-600">
-              Keep your goals, defaults, reminders, and account details cleanly tuned without leaving the calm day-to-day logging flow.
+            <p className="mm-numeric text-[2.5rem] font-extrabold leading-none text-slate-950">{profile.dailyCalorieGoal}</p>
+            <p className="mt-1.5 text-sm mm-secondary">kcal a day</p>
+          </div>
+          <div>
+            <p className="mm-numeric text-[2.5rem] font-extrabold leading-none" style={{ color: 'var(--mm-protein)' }}>
+              {profile.proteinGoal}
+              <span className="text-xl font-bold">g</span>
             </p>
-          </div>
-          <Link href="/onboarding" className="app-button-secondary inline-flex w-full items-center justify-center px-4 py-3 text-sm font-medium transition hover:border-teal-200 hover:text-teal-700 sm:w-auto">
-            Edit onboarding basics
-          </Link>
-        </div>
-      </section>
-
-      <section className="app-card min-w-0 rounded-[32px] p-6">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="rounded-[24px] border border-slate-200 bg-slate-50 p-4">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-500">Daily calories</p>
-            <p className="mt-3 text-3xl font-semibold text-slate-950">{profile.dailyCalorieGoal}</p>
-            <p className="mt-2 text-sm text-slate-500">Current steady target</p>
-          </div>
-          <div className="rounded-[24px] border border-slate-200 bg-slate-50 p-4">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] text-slate-500">Protein target</p>
-            <p className="mt-3 text-3xl font-semibold text-slate-950">{profile.proteinGoal}g</p>
-            <p className="mt-2 text-sm text-slate-500">Used across dashboard and review flows</p>
+            <p className="mt-1.5 text-sm mm-secondary">protein a day</p>
           </div>
         </div>
+        <Link href="/onboarding" className="app-button-secondary mt-5 inline-flex min-h-11 w-full items-center justify-center px-4 text-sm font-medium">
+          Edit onboarding basics
+        </Link>
       </section>
 
-      <section className="app-card min-w-0 rounded-[32px] p-2">
+      <nav className="app-card mm-list min-w-0 overflow-hidden rounded-[24px]" aria-label="Profile settings">
         {profileSections.map((section) => {
           const Icon = sectionIcons[section.slug];
           return (
             <Link
               key={section.slug}
               href={`/profile/${section.slug}`}
-              className="flex items-center justify-between gap-4 rounded-[24px] px-4 py-4 transition hover:bg-slate-50 active:scale-[0.99]"
+              className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 transition hover:bg-slate-50 focus-visible:bg-slate-50"
             >
-              <div className="flex min-w-0 items-start gap-3">
-                <div className="rounded-2xl bg-slate-100 p-2 text-slate-700">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white" style={{ background: 'var(--mm-accent)' }} aria-hidden="true">
                   <Icon className="h-4 w-4" />
-                </div>
+                </span>
                 <div className="min-w-0">
-                  <span className="text-sm font-medium text-slate-900">{section.label}</span>
-                  <p className="mt-1 text-sm leading-6 text-slate-500">{section.description}</p>
+                  <span className="block text-[0.9375rem] font-medium text-slate-950">{section.label}</span>
+                  <span className="mt-0.5 block text-[0.8125rem] leading-5 mm-secondary">{section.description}</span>
                 </div>
               </div>
-              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+              <ChevronRight className="h-4 w-4 shrink-0 mm-tertiary" aria-hidden="true" />
             </Link>
           );
         })}
-      </section>
-
-      <section className="grid gap-4 md:grid-cols-3">
-        <GoalsPreviewCard />
-        <PreferencesPreviewCard />
-        <NotificationsPreviewCard />
-      </section>
+      </nav>
     </div>
   );
 }

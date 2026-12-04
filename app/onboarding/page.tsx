@@ -10,16 +10,16 @@ export default async function OnboardingPage() {
   const user = await getCurrentUserWithProfile();
 
   return (
-    <div className="app-page app-screen-narrow min-w-0 space-y-6 py-6">
-      <section className="app-card min-w-0 rounded-[32px] p-6">
-        <div className="mb-6 space-y-3">
-          <p className="app-section-label">Onboarding</p>
-          <h1 className="text-3xl font-semibold text-slate-950">A lighter start for daily nutrition tracking</h1>
-          <p className="max-w-2xl text-sm leading-6 text-slate-600">
-            Start simple. These basics make the dashboard useful right away, and your first AI meal log is right on the other side.
-          </p>
-        </div>
-        <p className="mb-4 text-sm text-slate-600">
+    <div className="app-page app-screen-narrow min-w-0 space-y-5 py-6">
+      <header className="px-1 pt-2">
+        <span className="app-brand-mark" aria-hidden="true">M</span>
+        <h1 className="mm-title mt-4 md:text-[2rem]">Let’s set your daily targets</h1>
+        <p className="mt-2 max-w-xl text-[0.9375rem] leading-6 mm-secondary">
+          A few basics make Today useful right away. Your first meal log is right after this.
+        </p>
+      </header>
+      <section className="app-card min-w-0 rounded-[24px] p-5 md:p-6">
+        <p className="mb-5 rounded-2xl px-4 py-3 text-[0.8125rem] leading-5 mm-secondary" style={{ background: 'var(--surface-muted)' }}>
           Targets are estimates, not medical advice. Talk to a professional if you’re pregnant, have a medical condition,
           or a history of disordered eating.
         </p>
