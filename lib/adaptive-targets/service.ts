@@ -153,7 +153,21 @@ export async function getAdaptiveState(user: AdaptiveUser, today: string, db: Db
     checkInDue: isCheckInDue(lastDay, today),
     nextCheckInDay: nextCheckInDay(lastDay, today),
     history: inputs.history.map(mapCheckIn),
+    recentIntake: recentIntake(inputs.intake, today),
   };
+}
+
+/** Totals for the last 7 finished days. The app can write these to Apple Health as dietary energy. */
+function recentIntake(intake: Array<{ day: string; calories: number }>, today: string) {
+  const start = isoDay(addDaysUtc(startOfDayUtc(today), -7));
+  const totals = new Map<string, number>();
+  for (const entry of intake) {
+    if (entry.day < start || entry.day >= today) continue;
+    totals.set(entry.day, (totals.get(entry.day) ?? 0) + entry.calories);
+  }
+  return [...totals.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([day, calories]) => ({ day, calories: Math.round(calories) }));
 }
 
 /**
