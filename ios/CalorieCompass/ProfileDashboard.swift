@@ -33,7 +33,7 @@ struct ProfileDashboardModel: Equatable {
         weightEntries: WeightEntriesResponse?
     ) -> ProfileDashboardModel {
         let name = profile?.name.nilIfBlank ?? (isGuest ? "Guest" : "Profile")
-        let statusText = isGuest ? "Guest" : "Synced"
+        let statusText = isGuest ? "Guest" : "Account"
         let statusTint = isGuest ? MacroMeshTheme.orange : MacroMeshTheme.blue
 
         let calorieGoal = profile?.dailyCalorieGoal.map { "\($0)" } ?? "—"
@@ -158,7 +158,7 @@ private struct ProfileIdentityHeader: View {
                         .background(model.statusPillTint.opacity(0.14))
                         .foregroundColor(model.statusPillTint)
                         .clipShape(Capsule())
-                        .accessibilityLabel(model.isGuest ? "Guest profile" : "Synced profile")
+                        .accessibilityLabel(model.isGuest ? "Guest profile" : "Account profile")
                 }
 
                 HStack(spacing: 12) {

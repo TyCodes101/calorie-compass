@@ -332,7 +332,7 @@ struct DashboardView: View {
 
     private func recoverableDashboardMessage(_ error: String) -> String {
         if error.localizedCaseInsensitiveContains("profile") || error.localizedCaseInsensitiveContains("no data") {
-            return "Your dashboard is ready to start. Profile details can finish syncing in the background."
+            return "Try again to load Today’s meals and targets."
         }
         return "We couldn’t refresh today yet. Nothing was changed."
     }
