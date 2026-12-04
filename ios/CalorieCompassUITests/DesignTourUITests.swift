@@ -112,18 +112,18 @@ final class DesignTourUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Guest mode"].firstMatch.exists)
         export.tap()
 
-        let saveToFiles = app.descendants(matching: .any).matching(identifier: "Save to Files").firstMatch
+        let descendants = app.descendants(matching: .any)
+        let saveToFiles = descendants.matching(identifier: "Save to Files").firstMatch
+        // At accessibility sizes, iOS can group the file actions under More.
+        let fileActions = descendants.matching(NSPredicate(
+            format: "identifier == %@ OR label == %@ OR (identifier == %@ AND label == %@)",
+            "Save to Files", "Save to Files", "actionGroupCell", "More"
+        )).firstMatch
         let deadline = Date().addingTimeInterval(10)
-        if ProcessInfo.processInfo.environment["MACROMESH_TOUR_CONTENT_SIZE"] != nil {
-            // The system can group the file actions under More at accessibility sizes.
-            let moreActions = app.cells.matching(identifier: "actionGroupCell")
-                .matching(NSPredicate(format: "label == %@", "More")).firstMatch
-            let actionsReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                saveToFiles.exists || moreActions.exists
-            }, object: nil)
-            XCTAssertEqual(XCTWaiter.wait(for: [actionsReady], timeout: deadline.timeIntervalSinceNow), .completed)
-            if !saveToFiles.exists { moreActions.tap() }
-        }
+        let actionsAreReady = fileActions.waitForExistence(timeout: 10)
+        if !actionsAreReady { capture(app, "account-export-share-failure") }
+        XCTAssertTrue(actionsAreReady, "Expected the share sheet to show Save to Files or its More group.")
+        if fileActions.identifier == "actionGroupCell" { fileActions.tap() }
         XCTAssertTrue(saveToFiles.waitForExistence(timeout: max(0, deadline.timeIntervalSinceNow)))
         capture(app, "12-account-export-share")
     }
