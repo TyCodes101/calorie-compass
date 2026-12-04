@@ -329,6 +329,7 @@ struct FirstRunSetup: View {
     let onComplete: (GoalSetupResult, Bool) -> Void
     let onSkip: (OnboardingStep) -> Void
     @State private var step = OnboardingStep.welcome
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var draft: GoalSetupDraft
     @State private var saving = false
     @State private var saveError: String?
@@ -345,7 +346,9 @@ struct FirstRunSetup: View {
     var body: some View {
         NavigationStack {
             Form {
-                if step != .welcome {
+                // At accessibility sizes the progress bar would push the fields under the pinned Continue bar,
+                // so the navigation title carries the step there instead.
+                if step != .welcome && !dynamicTypeSize.isAccessibilitySize {
                     Section {
                         SetupProgressHeader(step: step)
                     }
