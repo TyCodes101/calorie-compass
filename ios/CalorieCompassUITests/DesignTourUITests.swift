@@ -48,7 +48,12 @@ final class DesignTourUITests: XCTestCase {
         capture(app, "07-history")
         app.tabBars.buttons["Progress"].tap()
         XCTAssertTrue(app.staticTexts["Weight trend"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Weigh-ins"].firstMatch.waitForExistence(timeout: 10))
         capture(app, "08-progress")
+
+        let calorieComparison = app.descendants(matching: .any).matching(identifier: "progress-calorie-comparison").firstMatch
+        reveal(calorieComparison, in: app)
+        capture(app, "18-progress-calorie-goal")
         app.tabBars.buttons["Profile"].tap()
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
         capture(app, "09-profile")
