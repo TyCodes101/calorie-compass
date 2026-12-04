@@ -4214,13 +4214,28 @@ function buildKnownEstimateLookupText(item: ParsedFoodItem) {
   return `${quantity} ${item.food_name}`.replace(/\s+/g, ' ').trim();
 }
 
-async function hydrateKnownEstimatesWithProviders(items: ParsedFoodItem[], mealType: MealAssistantState['mealType']) {
-  const hydrated: ParsedFoodItem[] = [];
+// Item lookups are independent network calls (USDA, branded providers, the food-search resolver).
+// Run a few at once instead of one after another; results keep input order.
+const ITEM_LOOKUP_CONCURRENCY = 4;
 
-  for (const item of items) {
+async function mapInOrderWithConcurrency<T, R>(items: readonly T[], limit: number, run: (item: T, index: number) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      results[index] = await run(items[index], index);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), items.length) }, worker));
+  return results;
+}
+
+async function hydrateKnownEstimatesWithProviders(items: ParsedFoodItem[], mealType: MealAssistantState['mealType']) {
+  return mapInOrderWithConcurrency(items, ITEM_LOOKUP_CONCURRENCY, async (item) => {
     if (!shouldTryOnlineHydration(item)) {
-      hydrated.push(item);
-      continue;
+      return item;
     }
 
     const resolved = await resolveNutritionEstimate({
@@ -4230,14 +4245,11 @@ async function hydrateKnownEstimatesWithProviders(items: ParsedFoodItem[], mealT
     const resolvedItem = resolved?.items[0] ?? null;
 
     if (resolvedItem && itemCoversTerm([resolvedItem], item.food_name) && !isNoisyHydrationMatch(item, resolvedItem)) {
-      hydrated.push(resolvedItem);
-      continue;
+      return resolvedItem;
     }
 
-    hydrated.push(item);
-  }
-
-  return hydrated;
+    return item;
+  });
 }
 
 const restaurantIdentityCues = [
@@ -10238,7 +10250,8 @@ async function resolveAssistantItemsWithClarification(
     };
   }
 
-  for (const item of safeItems) {
+  // Look every item up concurrently, then apply the same per-item rules in the original order.
+  const responses = await mapInOrderWithConcurrency(safeItems, ITEM_LOOKUP_CONCURRENCY, async (item) => {
     const resolverItem = removeInternalGuardrailModifiers(item);
     const lookupText = [resolverItem.brand ?? '', ...resolverItem.modifiers, resolverItem.name].filter(Boolean).join(' ');
     const forcedTrustedResponse = (messageNeedsForcedTrustedCatalogMatch(lookupText) || (!options.forceFoodItems && messageNeedsForcedTrustedCatalogMatch(message)))
@@ -10247,7 +10260,11 @@ async function resolveAssistantItemsWithClarification(
     const trustedResponse = (options.preferTrustedPackagedMatches
       ? getSafeTrustedPackagedResponse(lookupText || message, mealType)
       : null) ?? forcedTrustedResponse;
-    const response = trustedResponse?.items.length ? trustedResponse : await resolveItemNutrition({ item: resolverItem, mealType });
+    return trustedResponse?.items.length ? trustedResponse : await resolveItemNutrition({ item: resolverItem, mealType });
+  });
+
+  for (const [index, item] of safeItems.entries()) {
+    const response = responses[index];
     if (response?.needs_clarification) {
       // The parser already estimated this portion, so log that estimate instead of stopping to ask.
       const modelEstimate = buildModelEstimateItem(item, 'Estimated from your description because the database needed more detail.');
