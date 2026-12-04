@@ -5,6 +5,7 @@ import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/openaiConfig
 import { getOpenAIReplyTimeoutMs, isMockMealParserAllowed } from '@/lib/ai/runtimeConfig';
 import { createFoodPipelineTrace, recordOpenAIIntent, type FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
 import { mapFoodIntelligenceToMealAssistantDecision, runOpenAIFoodIntelligence } from '@/lib/ai/openaiFoodIntelligence';
+import { expandFoodEmoji, invalidAmountQuestion } from '@/lib/ai/messageAmounts';
 import { getTrustedCatalogEstimate } from '@/lib/ai/trusted';
 import {
   type MealAssistantAction,
@@ -10633,9 +10634,10 @@ function repairCollapsedMealDecision(
 }
 
 export async function runMealAssistant(
-  input: MealAssistantRunInput,
+  rawInput: MealAssistantRunInput,
   dependencies: MealAssistantDependencies = {},
 ): Promise<MealAssistantResponse> {
+  const input: MealAssistantRunInput = { ...rawInput, message: expandFoodEmoji(rawInput.message) };
   const classify = dependencies.classify ?? classifyWithModel;
   const trace = dependencies.trace ?? createFoodPipelineTrace();
   const context = input.context ?? emptyContext;
@@ -10673,6 +10675,12 @@ export async function runMealAssistant(
   const statefulWorkingInput: MealAssistantRunInput = { ...workingInput, state };
   const shouldUseModelIntentFirst = Boolean(getServerOpenAIApiKey()) && !dependencies.classify;
   const normalizedWorkingMessage = stripEmotionalPreface(workingInput.message).toLowerCase();
+
+  // "-3 eggs" or "0 cookies" can't be logged as written; ask instead of guessing.
+  const invalidAmount = state.pendingClarification ? null : invalidAmountQuestion(workingInput.message);
+  if (invalidAmount) {
+    return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, invalidAmount), workingInput, context);
+  }
 
   if (state.pendingMeal && isPendingMealExpired(state.pendingMeal)) {
     return finalizeResponse(buildDirectResponse({

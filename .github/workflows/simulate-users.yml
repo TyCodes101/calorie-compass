@@ -10,6 +10,9 @@ on:
       base_url:
         description: Deployment URL to test
         required: true
+      only:
+        description: Optional comma-separated user ids (for example u101,u102)
+        required: false
 
 permissions:
   contents: read
@@ -26,6 +29,7 @@ jobs:
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
       SIM_BASE_URL: ${{ github.event.inputs.base_url || github.event.deployment_status.environment_url }}
+      SIM_ONLY: ${{ github.event.inputs.only }}
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
     steps:
       - uses: actions/checkout@v4
