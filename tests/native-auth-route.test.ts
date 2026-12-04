@@ -110,6 +110,13 @@ describe('native Apple auth route safety', () => {
     expect(prismaMocks.prisma.$transaction).not.toHaveBeenCalled();
   });
 
+  it('rejects an oversized sign-in body with 413 before auth handling', async () => {
+    const response = await postAppleAuth({ provider: 'apple', identityToken: 'x'.repeat(20 * 1024) });
+
+    expect(response.status).toBe(413);
+    expect(prismaMocks.prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it('rejects missing identity tokens and never authenticates arbitrary clients', async () => {
     const response = await postAppleAuth({ provider: 'apple', email: 'attacker@example.com', name: 'Fake User' });
     const payload = await response.json();

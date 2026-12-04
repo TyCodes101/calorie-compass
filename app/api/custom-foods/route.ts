@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { guardRoute } from '@/lib/rate-limit/route';
+import { boundedJson, bodyErrorResponse } from '@/lib/rate-limit/body';
+import { limits } from '@/lib/rate-limit/config';
 import { z } from 'zod';
 
 import { createCustomFood, getCustomFoods } from '@/lib/custom-foods';
@@ -35,10 +37,12 @@ export async function POST(request: Request) {
   const limited = await guardRoute(request, 'write');
   if (limited) return limited;
   try {
-    const payload = customFoodSchema.parse(await request.json());
+    const payload = customFoodSchema.parse(await boundedJson(request, limits.writeBody));
     const customFood = await createCustomFood(payload);
     return NextResponse.json({ customFood: customFoodToSearchResult(customFood) });
   } catch (error) {
+    const bodyError = bodyErrorResponse(error);
+    if (bodyError) return bodyError;
     logWriteFailure('custom-food.route.post', error);
 
     if (error instanceof z.ZodError) {

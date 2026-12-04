@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { guardRoute } from '@/lib/rate-limit/route';
+import { boundedJson, bodyErrorResponse } from '@/lib/rate-limit/body';
+import { limits } from '@/lib/rate-limit/config';
 import { z } from 'zod';
 
 import { isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
@@ -22,7 +24,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ reusa
       return NextResponse.json({ error: 'No user found. Complete onboarding first.' }, { status: 404 });
     }
 
-    const patch = patchSchema.parse(await request.json());
+    const patch = patchSchema.parse(await boundedJson(request, limits.writeBody));
     const updated = await prisma.reusableMeal.updateMany({
       where: {
         id: reusableMealId,
@@ -39,6 +41,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ reusa
 
     return NextResponse.json({ ok: true });
   } catch (error) {
+    const bodyError = bodyErrorResponse(error);
+    if (bodyError) return bodyError;
     logWriteFailure('favorite.route.patch', error, { reusableMealId });
 
     if (error instanceof z.ZodError) {
