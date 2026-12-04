@@ -49,6 +49,9 @@ import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import { foodIdentityViolations } from '@/lib/nutrition/trust/identityGate';
 import { normalizeServingUnit as normalizeNutritionServingUnit, scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
+import { buildLearnedFoodItem, isLearnedFoodItem, type LearnedFood } from '@/lib/nutrition/learnedFoods';
+import { splitHomemadeDish } from '@/lib/nutrition/homemadeDishes';
+import { applyStandardPortion } from '@/lib/nutrition/standardPortions';
 
 const greetingRegex = /^(?:hi|hello|hey|yo|sup|good morning|good afternoon|good evening)\b/i;
 const continuationRegex = /^(?:and|also|plus|with|anyway|wait(?:\s+also)?|i also had|and i had|also add|throw in|add)\b/i;
@@ -158,7 +161,10 @@ type MealAssistantRunInput = {
   conversationHistory?: MealAssistantTranscriptMessage[];
 };
 
-type NutritionResolver = (args: { item: MealAssistantItem; mealType: MealAssistantState['mealType']; trace?: FoodPipelineTrace }) => Promise<ParsedMealResponse | null>;
+type NutritionResolver = ((args: { item: MealAssistantItem; mealType: MealAssistantState['mealType']; trace?: FoodPipelineTrace }) => Promise<ParsedMealResponse | null>) & {
+  // Foods this person corrected before; checked ahead of every database lookup.
+  learnedFoods?: LearnedFood[];
+};
 type ModelClassifier = (args: MealAssistantRunInput, trace?: FoodPipelineTrace) => Promise<MealAssistantModelOutput>;
 type SaveExecutor = (args: { state: MealAssistantState; items: ParsedFoodItem[] }) => Promise<void>;
 type NormalizedMealAssistantOperation = {
@@ -195,6 +201,7 @@ type AssistantReplyGenerator = (args: {
 type MealAssistantDependencies = {
   classify?: ModelClassifier;
   resolveItemNutrition?: NutritionResolver;
+  learnedFoods?: LearnedFood[];
   saveMeal?: SaveExecutor;
   generateAssistantReply?: AssistantReplyGenerator;
   trace?: FoodPipelineTrace;
@@ -4812,6 +4819,10 @@ function getConfidenceScore(items: ParsedFoodItem[]) {
 }
 
 function getSourceLabel(item: ParsedFoodItem) {
+  if (isLearnedFoodItem(item)) {
+    return 'Your saved version';
+  }
+
   if (item.source_type === 'OFFICIAL_RESTAURANT') {
     return 'Restaurant verified';
   }
@@ -10278,6 +10289,59 @@ function buildGuardrailFallbackEstimate(item: MealAssistantItem) {
   };
 }
 
+type PreparedLookupItems = {
+  items: MealAssistantItem[];
+  learned: Map<MealAssistantItem, ParsedFoodItem>;
+  notes: Map<MealAssistantItem, string>;
+};
+
+/**
+ * Before any database lookup: use the person's own corrected version of a food when they have one,
+ * split a homemade dish they described into its ingredients, and give foods with a standard portion
+ * (wings, theater popcorn, sized fries) that portion instead of the parser's guess.
+ */
+function prepareItemsForLookup(items: MealAssistantItem[], message: string, learnedFoods: LearnedFood[] = []): PreparedLookupItems {
+  const prepared: PreparedLookupItems = { items: [], learned: new Map(), notes: new Map() };
+  for (const item of items) {
+    const cleanItem = removeInternalGuardrailModifiers(item);
+    const learnedItem = item.action === 'remove' ? null : buildLearnedFoodItem(cleanItem, learnedFoods);
+    if (learnedItem) {
+      const withEstimate: MealAssistantItem = {
+        ...item,
+        estimate: {
+          grams: null,
+          calories: learnedItem.calories,
+          protein: learnedItem.protein,
+          carbs: learnedItem.carbs,
+          fat: learnedItem.fat,
+        },
+      };
+      prepared.items.push(withEstimate);
+      prepared.learned.set(withEstimate, learnedItem);
+      continue;
+    }
+
+    const split = splitHomemadeDish(item, message, items);
+    if (split) {
+      for (const part of split.items) {
+        prepared.items.push(part);
+        prepared.notes.set(part, `Part of your homemade ${split.dishId.replace('-', ' ')}.`);
+      }
+      continue;
+    }
+
+    const standard = applyStandardPortion(item);
+    if (standard) {
+      prepared.items.push(standard.item);
+      prepared.notes.set(standard.item, standard.note);
+      continue;
+    }
+
+    prepared.items.push(item);
+  }
+  return prepared;
+}
+
 async function resolveAssistantItemsWithClarification(
   items: MealAssistantItem[],
   mealType: MealAssistantState['mealType'],
@@ -10286,7 +10350,7 @@ async function resolveAssistantItemsWithClarification(
   options: ResolveAssistantItemsOptions = {},
 ): Promise<ResolveAssistantItemsResult> {
   const resolved: ParsedFoodItem[] = [];
-  const safeItems = !options.forceFoodItems && isNonFoodDialogueMessage(message) && !parserFoundFood(items)
+  let safeItems = !options.forceFoodItems && isNonFoodDialogueMessage(message) && !parserFoundFood(items)
     ? []
     : items.filter((item) => options.forceFoodItems || Boolean(item.estimate) || !isUnsafeLookupItem(item, message));
 
@@ -10303,8 +10367,12 @@ async function resolveAssistantItemsWithClarification(
     };
   }
 
+  const prepared = prepareItemsForLookup(safeItems, message, resolveItemNutrition.learnedFoods);
+  safeItems = prepared.items;
+
   // Look every item up concurrently, then apply the same per-item rules in the original order.
   const responses = await mapInOrderWithConcurrency(safeItems, ITEM_LOOKUP_CONCURRENCY, async (item) => {
+    if (prepared.learned.has(item)) return null;
     const resolverItem = removeInternalGuardrailModifiers(item);
     const lookupText = [resolverItem.brand ?? '', ...resolverItem.modifiers, resolverItem.name].filter(Boolean).join(' ');
     const forcedTrustedResponse = (messageNeedsForcedTrustedCatalogMatch(lookupText) || (!options.forceFoodItems && messageNeedsForcedTrustedCatalogMatch(message)))
@@ -10316,7 +10384,28 @@ async function resolveAssistantItemsWithClarification(
     return trustedResponse?.items.length ? trustedResponse : await resolveItemNutrition({ item: resolverItem, mealType });
   });
 
+  // Items given a standard portion or split from a homemade dish say so in their notes.
+  let pendingNote: { note: string; start: number } | null = null;
+  const flushNote = () => {
+    if (!pendingNote) return;
+    for (let position = pendingNote.start; position < resolved.length; position += 1) {
+      const current = resolved[position];
+      if (!current.notes?.includes(pendingNote.note)) {
+        resolved[position] = { ...current, notes: [pendingNote.note, current.notes].filter(Boolean).join(' ') };
+      }
+    }
+    pendingNote = null;
+  };
+
   for (const [index, item] of safeItems.entries()) {
+    flushNote();
+    const learnedItem = prepared.learned.get(item);
+    if (learnedItem) {
+      resolved.push(learnedItem);
+      continue;
+    }
+    const itemNote = prepared.notes.get(item);
+    pendingNote = itemNote ? { note: itemNote, start: resolved.length } : null;
     const response = responses[index];
     if (response?.needs_clarification) {
       // The parser already estimated this portion, so log that estimate instead of stopping to ask.
@@ -10360,6 +10449,8 @@ async function resolveAssistantItemsWithClarification(
       }
     }
   }
+
+  flushNote();
 
   return {
     items: hardenResolvedItems({
@@ -10706,7 +10797,7 @@ export async function runMealAssistant(
     confidenceScore: meal.confidenceScore,
     items: meal.items,
   });
-  const resolveItemNutrition = dependencies.resolveItemNutrition ?? ((args: Parameters<typeof defaultResolveItemNutrition>[0]) => defaultResolveItemNutrition({
+  const baseResolveItemNutrition = dependencies.resolveItemNutrition ?? ((args: Parameters<typeof defaultResolveItemNutrition>[0]) => defaultResolveItemNutrition({
     ...args,
     trace,
     userData: {
@@ -10714,6 +10805,10 @@ export async function runMealAssistant(
       recentMeals: context.recentMeals.map(memoryMealToSearchMeal),
     },
   }));
+  const resolveItemNutrition: NutritionResolver = Object.assign(
+    (args: Parameters<NutritionResolver>[0]) => baseResolveItemNutrition(args),
+    { learnedFoods: dependencies.learnedFoods ?? dependencies.resolveItemNutrition?.learnedFoods ?? [] },
+  );
   const saveMeal = dependencies.saveMeal ?? defaultSaveMeal;
   const generateAssistantReply = dependencies.generateAssistantReply ?? generateAssistantReplyWithModel;
   const mixedIntent = splitMixedIntentMessage(input.message);

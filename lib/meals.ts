@@ -5,6 +5,7 @@ import { getPersistableCatalogFoodIds } from '@/lib/catalog-persistence';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
 import { upsertDailyLogForDate } from '@/lib/dashboard';
 import { startOfDayUtc } from '@/lib/date';
+import { rememberFoodCorrections } from '@/lib/learned-foods';
 import { getRequestToday } from '@/lib/request-day';
 import { nonnegativeNutritionValue, sanitizeNumber, sumNutrition } from '@/lib/nutrition';
 import { logConnectionReady, logWriteFailure, logWriteStart, logWriteSuccess } from '@/lib/persistence';
@@ -259,6 +260,10 @@ export async function updateSavedMeal(mealId: string, payload: SaveMealPayload) 
     select: {
       id: true,
       date: true,
+      items: {
+        select: { foodName: true, quantity: true, unit: true, calories: true, protein: true, carbs: true, fat: true },
+        orderBy: { createdAt: 'asc' },
+      },
     },
   });
 
@@ -335,6 +340,25 @@ export async function updateSavedMeal(mealId: string, payload: SaveMealPayload) 
       mealId: meal.id,
       itemCount: meal.items.length,
       totalCalories: meal.totalCalories,
+    });
+
+    // An edit that changes what a food is gets remembered, so the next log of it comes back right.
+    await rememberFoodCorrections({
+      userId: user.id,
+      mealType,
+      before: (existingMeal.items ?? []).map((item) => ({
+        food_name: item.foodName,
+        quantity: item.quantity,
+        unit: item.unit,
+        calories: item.calories,
+        protein: item.protein,
+        carbs: item.carbs,
+        fat: item.fat,
+        fiber: 0,
+        sugar: 0,
+        sodium: 0,
+      })),
+      after: payload.items,
     });
 
     return meal;

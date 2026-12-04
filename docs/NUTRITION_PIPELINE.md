@@ -144,6 +144,27 @@ Examples:
 - “My smoothie uses almond milk” → update item and consider remembering if recurring.
 - “That brand has 180 calories” → update nutrition value and source as user-corrected.
 
+### Learned foods (implemented)
+
+Editing a saved meal (iOS meal edit, web edit, or a chat edit of a saved meal) remembers any item whose
+name or calories-for-the-same-amount changed. Portion-only edits ("2 eggs" to "3 eggs") are not
+remembered. Learned foods are stored as hidden reusable meals (`rawText` starts with `Learned food:`), so
+account export, deletion and guest-to-account moves already cover them. When the person next logs that
+food without a brand, the saved version is used before any database lookup, scaled to the count they
+name, and labeled "Your saved version". See `lib/nutrition/learnedFoods.ts` and `lib/learned-foods.ts`.
+
+## Homemade Dishes and Standard Portions
+
+- Homemade smoothies, protein shakes and stir-fries whose ingredients are named are split into one item
+  per ingredient (`lib/nutrition/homemadeDishes.ts`). Each ingredient carries a typical homemade amount
+  and a USDA reference estimate, then goes through the normal lookup. Named amounts win; ingredients the
+  person did not name are never added; store or restaurant versions stay one item.
+- Foods whose portions vary a lot use fixed serving sizes (`lib/nutrition/standardPortions.ts`): wings by
+  the piece, theater popcorn by size, snack-bag popcorn, sized generic fries and fountain soda, a bowl of
+  oatmeal, a glass of wine, a pint of beer and a shot. The person's count is kept, branded items use the
+  restaurant catalog, and amounts given by weight or volume skip the table. The item's notes say which
+  standard portion was used.
+
 ## When to Ask Follow-up Questions
 
 Ask one focused follow-up when the answer would materially change the estimate and the user has not provided enough information.

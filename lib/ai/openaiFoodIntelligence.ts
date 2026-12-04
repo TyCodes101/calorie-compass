@@ -431,6 +431,8 @@ export const foodIntelligenceSystemPrompt = [
   'Hot Cheetos, Quest chips, and Fairlife shakes must preserve brand identity when clear.',
   'A plain chicken sandwich, burger, or breakfast sandwich with no brand is still loggable as a typical version; estimate it.',
   'Keep a named dish as one item with its usual parts (spaghetti with meat sauce, chicken caesar salad, a burrito). Split into separate items only foods the user listed as separate things (a bagel and coffee) or add-ons they named (with a side of fries).',
+  'Exception: a homemade smoothie, protein shake, or stir-fry whose ingredients the user names is split into one item per named ingredient with a normal homemade amount for each (banana strawberry smoothie with almond milk = 1 medium banana, 1 cup strawberries, 1 cup unsweetened almond milk). Do not add ingredients the user did not name. A store or restaurant version (Jamba, Smoothie King, Panda Express) stays one item.',
+  'Count wings, nuggets and tenders by the piece (10 wings = quantity 10, unit wing). For sized foods keep the size the user said (small, medium, large) as the unit.',
   'Commands: yes/save it/confirm means confirm_save only when a pending meal exists; where are my macros answers macros; add appends; replace with replaces; nvm/cancel/start over cancels.',
 ].join('\n');
 
