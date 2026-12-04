@@ -7,6 +7,7 @@ on:
       - main
       - codex/first-week
       - codex/redesign
+      - claude/project-thread-iianee
       - feature/ios-phase3-meal-management
       - feature/ios-phase4-app-store-polish
       - feature/ios-phase4d-stabilization
@@ -191,7 +192,7 @@ jobs:
 
   ios-design-tour:
     name: Design tour (${{ matrix.phone }}, ${{ matrix.appearance }}, ${{ matrix.size }})
-    if: github.ref == 'refs/heads/codex/redesign' || github.head_ref == 'codex/redesign'
+    if: github.ref == 'refs/heads/codex/redesign' || github.head_ref == 'codex/redesign' || github.ref == 'refs/heads/claude/project-thread-iianee'
     runs-on: macos-latest
     timeout-minutes: 22
     strategy:

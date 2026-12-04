@@ -46,25 +46,27 @@ struct ProfileView: View {
 
     var body: some View {
         NavigationView {
-            MacroMeshScreen {
+            ZStack {
+                MacroMeshTokens.groupedBackground.ignoresSafeArea()
                 if loading && profile == nil {
-                    VStack(spacing: 12) {
+                    VStack(spacing: MacroMeshTokens.Space.sm) {
                         ProgressView()
-                        Text("Preparing your profile…")
-                            .font(.headline)
-                            .foregroundColor(MacroMeshTheme.text)
-                        Text("MacroMesh is loading your guest defaults.")
-                            .font(.caption)
-                            .foregroundColor(MacroMeshTheme.muted)
+                        Text("Loading your profile")
+                            .font(MacroMeshTokens.TypeStyle.headline)
+                            .foregroundStyle(MacroMeshTokens.textPrimary)
+                        Text("Your targets and settings will appear in a moment.")
+                            .font(MacroMeshTokens.TypeStyle.footnote)
+                            .foregroundStyle(MacroMeshTokens.textSecondary)
+                            .multilineTextAlignment(.center)
                     }
-                    .padding()
+                    .padding(MacroMeshTokens.Space.xl)
                 } else if let error = error {
                     ProfileFallbackView(message: profileFallbackMessage(error), retry: loadProfile)
                 } else if profile == nil {
                     ProfileFallbackView(message: "We couldn’t load Profile yet. Your guest session is safe — try again.", retry: loadProfile)
                 } else {
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xl) {
                             if editing {
                                 ProfileEditorCard(
                                     profile: $dirtyProfile,
@@ -81,11 +83,6 @@ struct ProfileView: View {
                                     }
                                 )
                             } else {
-                                MacroMeshGradientHeader(
-                                    eyebrow: "MacroMesh",
-                                    title: "Your profile",
-                                    subtitle: "Keep your targets, preferences, and account settings in one calm place."
-                                )
                                 let model = ProfileDashboardModel.build(
                                     profile: profile,
                                     isGuest: sessionStore.state.authSession.isGuest,
@@ -93,19 +90,17 @@ struct ProfileView: View {
                                     dashboard: dashboard,
                                     weightEntries: weightEntries
                                 )
+                                if let profileActionMessage {
+                                    Text(profileActionMessage)
+                                        .font(MacroMeshTokens.TypeStyle.footnote.weight(.semibold))
+                                        .foregroundStyle(MacroMeshTokens.textSecondary)
+                                        .padding(.horizontal, MacroMeshTokens.Space.md)
+                                        .accessibilityAddTraits(.updatesFrequently)
+                                }
                                 ProfileDashboardView(
                                     model: model,
                                     weightEntries: weightEntries,
-                                    onUpdateGoals: { showGoalWizard = true },
-                                    onLogWeight: { showWeightSheet = true },
-                                    onWeeklyReport: { showWeeklyReport = true },
-                                    onCustomFoods: { NotificationCenter.default.post(name: .macroMeshOpenLogTab, object: nil) },
-                                    onReminders: { showReminders = true },
-                                    onPrivacyAbout: { showPrivacyAbout = true }
-                                )
-
-                                AppCard(padding: 14) {
-                                    Toggle("AI meal logging", isOn: Binding(
+                                    aiMealLogging: Binding(
                                         get: { aiConsent.canSend },
                                         set: { enabled in
                                             if enabled {
@@ -115,22 +110,17 @@ struct ProfileView: View {
                                                 Telemetry.shared.record(.consent, ["granted": .flag(false)])
                                             }
                                         }
-                                    ))
-                                }
+                                    ),
+                                    onUpdateGoals: { showGoalWizard = true },
+                                    onLogWeight: { showWeightSheet = true },
+                                    onWeeklyReport: { showWeeklyReport = true },
+                                    onEditProfile: { dirtyProfile = profile; editing = true },
+                                    onCustomFoods: { NotificationCenter.default.post(name: .macroMeshOpenLogTab, object: nil) },
+                                    onReminders: { showReminders = true },
+                                    onPrivacyAbout: { showPrivacyAbout = true }
+                                )
+                                // PR #85 (adaptive calories) places AdaptiveTargetsCard here, under the targets summary.
 
-                                if let profileActionMessage {
-                                    AppCard(padding: 12) {
-                                        Text(profileActionMessage)
-                                            .font(.caption)
-                                            .foregroundColor(MacroMeshTheme.primaryDark)
-                                    }
-                                }
-
-                                Button("Edit profile") {
-                                    dirtyProfile = profile; editing = true
-                                }
-                                .buttonStyle(PrimaryCTAButtonStyle())
-                                .padding(.top, 2)
                                 AccountSignInEntryPoint(
                                     authSession: sessionStore.state.authSession,
                                     onSessionChanged: sessionStore.refresh
@@ -142,18 +132,22 @@ struct ProfileView: View {
                                     GuestProfileNote()
                                 }
                                 if showSuccess {
-                                    Text("Profile updated! Save confirmed.").foregroundColor(.green)
+                                    Label("Profile saved", systemImage: "checkmark.circle.fill")
+                                        .font(MacroMeshTokens.TypeStyle.footnote.weight(.semibold))
+                                        .foregroundStyle(MacroMeshTokens.accent)
+                                        .padding(.horizontal, MacroMeshTokens.Space.md)
                                 }
                             }
                         }
-                        .padding(.horizontal, 20)
-                        .padding(.top, 16)
-                        .padding(.bottom, 16)
+                        .padding(.horizontal, MacroMeshTokens.Space.md)
+                        .padding(.top, MacroMeshTokens.Space.xs)
+                        .padding(.bottom, MacroMeshTokens.Space.xl)
                     }
                     .macroMeshTabBarSpacer()
                 }
             }
             .navigationTitle("Profile")
+            .navigationBarTitleDisplayMode(.large)
             .alert("Allow AI meal logging?", isPresented: $showAIConsent) {
                 Button("Allow AI logging") {
                     aiConsent = .granted
@@ -331,34 +325,35 @@ struct ProfileFallbackView: View {
     let retry: () -> Void
 
     var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "person.crop.circle")
-                .font(.largeTitle)
-                .foregroundColor(.accentColor)
-            Text("Guest profile")
-                .font(.title3)
-                .fontWeight(.semibold)
-            Text(message)
-                .font(.subheadline)
-                .foregroundColor(MacroMeshTheme.muted)
-                .multilineTextAlignment(.center)
-            Button("Reload profile", action: retry)
-                .buttonStyle(PrimaryCTAButtonStyle())
+        MMCard(padding: MacroMeshTokens.Space.xl) {
+            VStack(spacing: MacroMeshTokens.Space.sm) {
+                Image(systemName: "person.crop.circle")
+                    .font(.largeTitle)
+                    .foregroundStyle(MacroMeshTokens.accent)
+                    .accessibilityHidden(true)
+                Text("Profile didn’t load")
+                    .font(MacroMeshTokens.TypeStyle.headline)
+                    .foregroundStyle(MacroMeshTokens.textPrimary)
+                Text(message)
+                    .font(MacroMeshTokens.TypeStyle.callout)
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
+                    .multilineTextAlignment(.center)
+                Button("Reload profile", action: retry)
+                    .buttonStyle(PrimaryCTAButtonStyle())
+                    .padding(.top, MacroMeshTokens.Space.xs)
+            }
+            .frame(maxWidth: .infinity)
         }
-        .padding(20)
-        .frame(maxWidth: .infinity)
-        .background(MacroMeshTheme.card)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .padding()
+        .padding(MacroMeshTokens.Space.md)
     }
 }
 
 struct GuestProfileNote: View {
     var body: some View {
-        Text("You can keep using MacroMesh as a guest. Edit Profile lets you tune local defaults without changing sign-in or account settings.")
-            .font(.footnote)
-            .foregroundColor(MacroMeshTheme.muted)
-            .padding(.top, 4)
+        Text("You can keep using MacroMesh as a guest. Signing in with Apple is optional.")
+            .font(MacroMeshTokens.TypeStyle.footnote)
+            .foregroundStyle(MacroMeshTokens.textSecondary)
+            .padding(.horizontal, MacroMeshTokens.Space.md)
     }
 }
 
