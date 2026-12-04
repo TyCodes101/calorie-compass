@@ -1075,7 +1075,7 @@ enum ProteinPreference {
     case high
 }
 
-struct GoalTargets: Equatable {
+struct GoalTargets: Codable, Equatable {
     let dailyCalorieGoal: Int
     let proteinGoal: Int
     let carbsGoal: Int

@@ -26,12 +26,12 @@ struct DashboardV1Model: Equatable {
     let secondaryInsights: [DashboardInsight]
     let quickActions: [DashboardQuickAction]
 
-    static func build(dashboard: DashboardResponse?) -> DashboardV1Model {
+    static func build(dashboard: DashboardResponse?, localTargets: GoalTargets? = nil) -> DashboardV1Model {
         let used = dashboard?.displayedCalories ?? 0
-        let goal = dashboard?.displayedGoalCalories ?? 2_000
+        let goal = localTargets.map { Double($0.dailyCalorieGoal) } ?? dashboard?.displayedGoalCalories ?? 2_000
         let remaining = max(goal - used, 0)
         let protein = dashboard?.displayedProtein ?? 0
-        let proteinGoal = dashboard?.displayedProteinGoal ?? 120
+        let proteinGoal = localTargets.map { Double($0.proteinGoal) } ?? dashboard?.displayedProteinGoal ?? 120
         let meals = dashboard?.mealCount ?? dashboard?.recentMeals?.count ?? 0
 
         let title = dashboard?.dailySummary?.title?.nilIfBlank ?? (used > 0 ? "Steady progress" : "Ready for your first log")
@@ -65,6 +65,11 @@ struct DashboardV1Model: Equatable {
 }
 
 struct DashboardView: View {
+    var localTargets: GoalTargets? = nil
+    var openSetup: (() -> Void)? = nil
+    var retryTargets: (() -> Void)? = nil
+    var retryingTargets = false
+    var targetRetryMessage: String? = nil
     @EnvironmentObject private var sessionStore: SessionStore
     @State private var dashboard: DashboardResponse? = nil
     @State private var lastLoadedAt: Date?
@@ -89,6 +94,24 @@ struct DashboardView: View {
                                 InlineRecoveryCard(message: recoverableDashboardMessage(error), retry: loadDashboard)
                             }
                             calorieSummaryCard
+                            if let openSetup {
+                                AppCard {
+                                    VStack(alignment: .leading, spacing: 12) {
+                                        SectionHeader("Set your targets", subtitle: "Choose daily calorie and macro targets for you.")
+                                        Button("Start setup", action: openSetup)
+                                            .buttonStyle(SecondaryCTAButtonStyle())
+                                    }
+                                }
+                            }
+                            if let retryTargets {
+                                AppCard {
+                                    VStack(alignment: .leading, spacing: 12) {
+                                        Text(targetRetryMessage ?? "Your targets are on this iPhone. Try saving them to your profile again.")
+                                        Button(retryingTargets ? "Saving targets…" : "Retry saving targets", action: retryTargets)
+                                            .disabled(retryingTargets)
+                                    }
+                                }
+                            }
                             dashboardQuickActionsCard
                             macroSection
                             dailyInsightsCard
@@ -129,11 +152,12 @@ struct DashboardView: View {
             .onReceive(NotificationCenter.default.publisher(for: .calorieCompassMealsDidChange)) { _ in
                 refreshDashboard()
             }
+            .onReceive(NotificationCenter.default.publisher(for: .macroMeshTargetsChanged)) { _ in refreshDashboard() }
         }
     }
 
     private var v1Model: DashboardV1Model {
-        DashboardV1Model.build(dashboard: dashboard)
+        DashboardV1Model.build(dashboard: dashboard, localTargets: localTargets)
     }
 
     private var heroV1: some View {
@@ -148,7 +172,7 @@ struct DashboardView: View {
 
     private var calorieSummaryCard: some View {
         let used = dashboard?.displayedCalories ?? 0
-        let goal = dashboard?.displayedGoalCalories ?? 2_000
+        let goal = localTargets.map { Double($0.dailyCalorieGoal) } ?? dashboard?.displayedGoalCalories ?? 2_000
         let remaining = max(goal - used, 0)
         return AppCard(padding: 20) {
             VStack(alignment: .leading, spacing: 18) {
@@ -216,9 +240,9 @@ struct DashboardView: View {
         AppCard {
             VStack(alignment: .leading, spacing: 14) {
                 SectionHeader("Macro targets", subtitle: "Protein first, then balance carbs and fats around the day.")
-                MacroProgressRow(title: "Protein", value: dashboard?.displayedProtein ?? 0, goal: dashboard?.displayedProteinGoal ?? 120, unit: "g", tint: MacroMeshTheme.primary)
-                MacroProgressRow(title: "Carbs", value: dashboard?.displayedCarbs ?? 0, goal: dashboard?.displayedCarbsGoal ?? 220, unit: "g", tint: MacroMeshTheme.orange)
-                MacroProgressRow(title: "Fat", value: dashboard?.displayedFat ?? 0, goal: dashboard?.displayedFatGoal ?? 70, unit: "g", tint: MacroMeshTheme.purple)
+                MacroProgressRow(title: "Protein", value: dashboard?.displayedProtein ?? 0, goal: localTargets.map { Double($0.proteinGoal) } ?? dashboard?.displayedProteinGoal ?? 120, unit: "g", tint: MacroMeshTheme.primary)
+                MacroProgressRow(title: "Carbs", value: dashboard?.displayedCarbs ?? 0, goal: localTargets.map { Double($0.carbsGoal) } ?? dashboard?.displayedCarbsGoal ?? 220, unit: "g", tint: MacroMeshTheme.orange)
+                MacroProgressRow(title: "Fat", value: dashboard?.displayedFat ?? 0, goal: localTargets.map { Double($0.fatGoal) } ?? dashboard?.displayedFatGoal ?? 70, unit: "g", tint: MacroMeshTheme.purple)
             }
         }
     }

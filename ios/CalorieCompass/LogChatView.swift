@@ -280,6 +280,7 @@ enum LearnedMealSuggestionBuilder {
 }
 
 struct LogChatView: View {
+    @AppStorage(OnboardingState.exampleKey) private var showSetupExamples = false
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var messages: [MealAssistantTranscriptMessage] = []
@@ -340,6 +341,9 @@ struct LogChatView: View {
                                 subtitle: "Describe the meal naturally. Review every item before anything is saved."
                             )
                             if messages.isEmpty && !showReviewCard {
+                                if showSetupExamples && inputText.isEmpty && aiConsent != .denied {
+                                    setupExamples
+                                }
                                 introCard
                             }
                             ForEach(Array(messages.enumerated()), id: \.offset) { _, msg in
@@ -411,6 +415,7 @@ struct LogChatView: View {
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
             .onAppear(perform: loadReusableMeals)
+            .onChange(of: inputText) { _, value in if !value.isEmpty { showSetupExamples = false } }
             .onReceive(NotificationCenter.default.publisher(for: .macroMeshOpenLogTool)) { notification in
                 guard let launch = notification.object as? LogToolLaunch else { return }
                 activeSheet = launch.sheet
@@ -565,6 +570,26 @@ struct LogChatView: View {
                 }
                 LogActionButton(title: LogToolCatalog.cameraToolTitles[1], icon: "doc.text.viewfinder") {
                     activeSheet = .nutritionLabel()
+                }
+            }
+        }
+    }
+
+    private var setupExamples: some View {
+        AppCard {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Try an example").font(.headline)
+                    Spacer()
+                    Button("Dismiss") { showSetupExamples = false }
+                        .frame(minHeight: 44)
+                }
+                ForEach(["2 eggs and toast", "Chipotle chicken bowl", "Greek yogurt with berries"], id: \.self) { example in
+                    Button(example) {
+                        showSetupExamples = false
+                        NotificationCenter.default.post(name: .macroMeshPrefillLogText, object: example)
+                    }
+                    .frame(minHeight: 44)
                 }
             }
         }

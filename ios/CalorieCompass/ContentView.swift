@@ -19,6 +19,7 @@ extension Notification.Name {
     static let macroMeshOpenLogTool = Notification.Name("macroMeshOpenLogTool")
     static let macroMeshPrefillLogText = Notification.Name("macroMeshPrefillLogText")
     static let macroMeshReminderOpened = Notification.Name("macroMeshReminderOpened")
+    static let macroMeshTargetsChanged = Notification.Name("macroMeshTargetsChanged")
 }
 
 struct ContentView: View {
@@ -27,12 +28,35 @@ struct ContentView: View {
     @State private var selectedTab: MainTab = .today
     @State private var showSessionPill = true
     @State private var dataOwnerID: String?
+    @AppStorage(OnboardingState.completionKey) private var onboardingVersion = 0
+    @AppStorage(OnboardingState.exampleKey) private var showLogExamples = false
+    @AppStorage(OnboardingState.pendingKey) private var pendingGoalData: Data?
+    @State private var checkedProfile: ProfileData?
+    @State private var showingSetup = false
+    @State private var sessionTargetPreview: GoalTargets?
+    @State private var retryingTargets = false
+    @State private var targetRetryMessage: String?
+
+    private var pendingGoals: PendingGoalSetup? {
+        guard let pendingGoalData,
+              let pending = try? JSONDecoder().decode(PendingGoalSetup.self, from: pendingGoalData),
+              pending.owner == sessionStore.state.authSession.userId else { return nil }
+        return pending
+    }
+
+    private var canOpenSetup: Bool {
+        guard let checkedProfile, pendingGoals == nil else { return false }
+        return OnboardingState.needsTargets(profile: checkedProfile, arguments: ProcessInfo.processInfo.arguments)
+    }
 
     var body: some View {
         ZStack(alignment: .top) {
             MacroMeshScreen {
                 TabView(selection: $selectedTab) {
-                    DashboardView()
+                    DashboardView(localTargets: pendingGoals?.targets ?? sessionTargetPreview,
+                        openSetup: canOpenSetup ? { showingSetup = true } : nil,
+                        retryTargets: pendingGoals != nil ? retryLocalTargets : nil,
+                        retryingTargets: retryingTargets, targetRetryMessage: targetRetryMessage)
                         .id(dataOwnerID)
                         .tabItem { Label("Today", systemImage: "house") }
                         .tag(MainTab.today)
@@ -62,6 +86,15 @@ struct ContentView: View {
             }
         }
         .environmentObject(sessionStore)
+        .fullScreenCover(isPresented: $showingSetup) {
+            if let checkedProfile {
+                FirstRunSetup(profile: checkedProfile, save: saveTargets, onComplete: finishSetup, onSkip: { _ in
+                    onboardingVersion = OnboardingState.version
+                    showingSetup = false
+                    selectedTab = .today
+                })
+            }
+        }
         .onAppear {
             configureTabBarAppearance()
             sessionStore.refresh()
@@ -77,6 +110,11 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .calorieCompassMealsDidChange)) { _ in
             MealReminderScheduler.shared.refreshMeals()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .macroMeshTargetsChanged)) { _ in
+            sessionTargetPreview = nil
+            if pendingGoals != nil { pendingGoalData = nil }
+            loadSetupProfile()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .macroMeshOpenLogTab)) { _ in
             selectedTab = .log
         }
@@ -88,9 +126,76 @@ struct ContentView: View {
         }
         .onChange(of: sessionStore.state) { _, state in
             if let userID = state.authSession.userId {
+                if dataOwnerID != userID {
+                    checkedProfile = nil
+                    sessionTargetPreview = nil
+                    targetRetryMessage = nil
+                }
                 dataOwnerID = userID
+                loadSetupProfile()
             }
             showSessionPill = true
+        }
+    }
+
+    private func loadSetupProfile() {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard !arguments.contains("--macromesh-ui-testing"), !arguments.contains("--macromesh-skip-onboarding"),
+              let userID = sessionStore.state.authSession.userId else { return }
+        BackendService.fetchProfile { response in
+            DispatchQueue.main.async {
+                guard sessionStore.state.authSession.userId == userID, case .success(let profile) = response else { return }
+                checkedProfile = profile
+                if case .guest = sessionStore.state, pendingGoals == nil,
+                   OnboardingState.shouldShow(completedVersion: onboardingVersion, profile: profile, arguments: arguments) {
+                    showingSetup = true
+                }
+            }
+        }
+    }
+
+    private func saveTargets(_ result: GoalSetupResult, completion: @escaping (Result<ProfileData, Error>) -> Void) {
+        BackendService.saveProfile(result.applying(to: checkedProfile)) { response in
+            DispatchQueue.main.async { completion(response) }
+        }
+    }
+
+    private func finishSetup(_ result: GoalSetupResult, saved: Bool) {
+        guard let owner = sessionStore.state.authSession.userId else { return }
+        let candidate = result.applying(to: checkedProfile)
+        if saved {
+            checkedProfile = candidate
+            pendingGoalData = nil
+            sessionTargetPreview = result.targets
+            NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+        } else {
+            pendingGoalData = try? JSONEncoder().encode(PendingGoalSetup(owner: owner, candidate: candidate, targets: result.targets))
+        }
+        UserDefaults.standard.set(result.sex, forKey: OnboardingState.sexKey)
+        onboardingVersion = OnboardingState.version
+        showLogExamples = true
+        showingSetup = false
+        selectedTab = .log
+    }
+
+    private func retryLocalTargets() {
+        guard let pending = pendingGoals, !retryingTargets else { return }
+        retryingTargets = true
+        targetRetryMessage = nil
+        BackendService.saveProfile(pending.candidate) { response in
+            DispatchQueue.main.async {
+                retryingTargets = false
+                guard pendingGoals == pending else { return }
+                switch response {
+                case .success(let profile):
+                    checkedProfile = profile
+                    sessionTargetPreview = pending.targets
+                    pendingGoalData = nil
+                    NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                case .failure(let error):
+                    targetRetryMessage = RetryCopy.nonDestructiveFailure(action: "save your goals", error: error)
+                }
+            }
         }
     }
 

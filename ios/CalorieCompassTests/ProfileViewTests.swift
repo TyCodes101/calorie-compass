@@ -95,6 +95,40 @@ final class MealReminderTests: XCTestCase {
 }
 
 final class ProfileViewTests: XCTestCase {
+    func testFirstRunEligibilityAndSkip() {
+        let defaults = UserDefaults(suiteName: "setup-tests-\(UUID())")!
+        let guest = ProfileData(name: "Guest")
+        XCTAssertTrue(OnboardingState.shouldShow(completedVersion: 0, profile: guest, arguments: []))
+        XCTAssertFalse(OnboardingState.shouldShow(completedVersion: 0, profile: ProfileData(name: "Guest", dailyCalorieGoal: 2300), arguments: []))
+        XCTAssertFalse(OnboardingState.shouldShow(completedVersion: 0, profile: guest, arguments: ["--macromesh-ui-testing"]))
+        defaults.set(OnboardingState.version, forKey: OnboardingState.completionKey)
+        XCTAssertFalse(OnboardingState.shouldShow(completedVersion: defaults.integer(forKey: OnboardingState.completionKey),
+            profile: guest, arguments: []))
+        XCTAssertTrue(OnboardingState.needsTargets(profile: guest, arguments: []))
+    }
+
+    func testAgeGateTeenGoalsAndAdultFormula() throws {
+        var draft = GoalSetupDraft(profile: ProfileData(name: "Guest", age: 12, heightCm: 170, weightLbs: 145),
+                                   locale: Locale(identifier: "en_US"), sex: "FEMALE")
+        draft.goal = "LOSE_WEIGHT"
+        XCTAssertTrue(draft.isUnderage)
+        XCTAssertNil(draft.result)
+        draft.age = "16"
+        XCTAssertEqual(draft.goals.map(\.id), ["MAINTAIN"])
+        XCTAssertEqual(draft.result?.goal, "MAINTAIN")
+        draft.age = "35"
+        let adult = try XCTUnwrap(draft.result)
+        XCTAssertEqual(adult.targets, GoalSetupCalculator.calculate(weightLbs: adult.weightLbs, goalWeightLbs: nil,
+            goal: "LOSE_WEIGHT", activityLevel: "MODERATE", ratePerWeekLbs: 1, proteinPreference: .high,
+            age: 35, heightCm: 170, sex: "FEMALE"))
+        XCTAssertEqual(adult.applying(to: nil).age, 35)
+    }
+
+    func testMeasurementConversionsRoundTrip() {
+        let (feet, inches) = SetupUnits.feetAndInches(180.5)
+        XCTAssertEqual(SetupUnits.centimeters(feet: feet, inches: inches), 180.5, accuracy: 0.000_001)
+        XCTAssertEqual(SetupUnits.kilograms(SetupUnits.pounds(74.82)), 74.82, accuracy: 0.000_001)
+    }
     func testProfileDataDecodesBackendPayload() throws {
         let data = """
         {
