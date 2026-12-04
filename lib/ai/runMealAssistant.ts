@@ -5,7 +5,7 @@ import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/openaiConfig
 import { getOpenAIReplyTimeoutMs, isMockMealParserAllowed } from '@/lib/ai/runtimeConfig';
 import { createFoodPipelineTrace, recordOpenAIIntent, type FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
 import { mapFoodIntelligenceToMealAssistantDecision, runOpenAIFoodIntelligence, type FoodIntelligenceOutcome, type FoodIntelligenceResult } from '@/lib/ai/openaiFoodIntelligence';
-import { expandFoodEmoji, invalidAmountQuestion } from '@/lib/ai/messageAmounts';
+import { expandFoodEmoji, expandFoodShorthand, invalidAmountQuestion } from '@/lib/ai/messageAmounts';
 import { getTrustedCatalogEstimate } from '@/lib/ai/trusted';
 import {
   type MealAssistantAction,
@@ -10797,7 +10797,7 @@ export async function runMealAssistant(
   rawInput: MealAssistantRunInput,
   dependencies: MealAssistantDependencies = {},
 ): Promise<MealAssistantResponse> {
-  const input: MealAssistantRunInput = { ...rawInput, message: expandFoodEmoji(rawInput.message) };
+  const input: MealAssistantRunInput = { ...rawInput, message: expandFoodShorthand(expandFoodEmoji(rawInput.message)) };
   const classify = dependencies.classify ?? classifyWithModel;
   const trace = dependencies.trace ?? createFoodPipelineTrace();
   const context = input.context ?? emptyContext;
