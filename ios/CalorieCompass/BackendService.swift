@@ -1564,6 +1564,25 @@ class BackendService {
         perform(urlRequest, completion: completion)
     }
 
+    /// Restaurant mode. Sends one downsized menu photo; only called after AI consent is granted.
+    @discardableResult
+    static func scanMenu(
+        request body: MenuScanRequest,
+        consent: AIMealLoggingConsent,
+        completion: @escaping (Result<MenuScanResponse, Error>) -> Void
+    ) -> Task<Void, Never>? {
+        guard consent.canSend else {
+            completion(.failure(BackendError.unsupported("Turn on AI meal logging in Profile to scan menus.")))
+            return nil
+        }
+        guard var urlRequest = request(path: "api/menu-scan", method: "POST") else { completion(.failure(BackendError.badURL)); return nil }
+        urlRequest.setValue("granted", forHTTPHeaderField: "X-MacroMesh-AI-Consent")
+        // Reading a full menu photo takes longer than a text meal.
+        urlRequest.timeoutInterval = 45
+        do { urlRequest.httpBody = try JSONEncoder().encode(body) } catch { completion(.failure(error)); return nil }
+        return perform(urlRequest, completion: completion)
+    }
+
     static func saveConfirmedMeal(request body: PostMealRequest, onFailure: ((String) -> Void)? = nil, completion: @escaping (Result<PostMealResponse, Error>) -> Void) {
         guard var urlRequest = request(path: "api/meals", method: "POST") else {
             onFailure?("server")
