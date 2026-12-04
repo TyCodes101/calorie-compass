@@ -82,3 +82,150 @@ final class FoodIntelligenceUITests: XCTestCase {
         XCTAssertTrue(foundSavedHistoryMeal)
     }
 }
+
+final class OnboardingUITests: XCTestCase {
+    @MainActor
+    func testSetupThenFirstMealUpdatesToday() async throws {
+        let fixture = freshApp()
+        let app = fixture.app
+        finishSetup(app)
+        XCTAssertTrue(app.buttons["2 eggs and toast"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tabBars.buttons["Log"].isSelected)
+
+        let quickAdd = app.buttons["Quick Add"]
+        for _ in 0..<5 where !quickAdd.isHittable { app.swipeUp() }
+        quickAdd.tap()
+        let calories = app.textFields["Calories required"]
+        XCTAssertTrue(calories.waitForExistence(timeout: 5))
+        calories.tap()
+        calories.typeText("250")
+        app.buttons["Review"].tap()
+        let save = app.buttons["Save meal"]
+        for _ in 0..<5 where !save.isHittable { app.swipeUp() }
+        XCTAssertTrue(save.exists)
+        save.tap()
+        XCTAssertTrue(app.staticTexts["MacroMesh: Saved. Ready for the next one?"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["Today"].tap()
+        let target = app.descendants(matching: .any).matching(identifier: "today-calorie-target").firstMatch
+        let savedTarget = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value MATCHES %@", "250 of 2,?309 calories.*"), object: target)
+        await fulfillment(of: [savedTarget], timeout: 10)
+        let streak = app.staticTexts["1d"]
+        for _ in 0..<8 where !streak.isHittable { app.swipeUp() }
+        XCTAssertTrue(streak.exists)
+        captureProfileSheets(app)
+
+        XCUIDevice.shared.press(.home)
+        let eventsURL = URL(string: "\(fixture.baseURL)/api/events")!
+        var recorded = [RecordedEvent]()
+        for _ in 0..<20 {
+            let (data, _) = try await URLSession.shared.data(from: eventsURL)
+            recorded = try JSONDecoder().decode(RecordedBatch.self, from: data).events
+            if recorded.contains(where: { $0.name == "meal_saved" }) { break }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        XCTAssertTrue(recorded.contains { $0.name == "onboarding_completed" })
+        XCTAssertTrue(recorded.contains { $0.name == "meal_saved" && $0.props?.isFirstMeal == true })
+    }
+
+    @MainActor
+    func testSkipOffersSetupOnToday() {
+        let app = freshApp().app
+        XCTAssertTrue(app.buttons["Set up later"].waitForExistence(timeout: 10))
+        app.buttons["Set up later"].tap()
+        let setup = app.buttons["Start setup"]
+        for _ in 0..<5 where !setup.isHittable { app.swipeUp() }
+        XCTAssertTrue(setup.waitForExistence(timeout: 5))
+        setup.tap()
+        XCTAssertTrue(app.buttons["Get started"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testSetupAtLargestDynamicType() {
+        let app = freshApp(large: true).app
+        finishSetup(app, suffix: " · largest text")
+        XCTAssertTrue(app.tabBars.buttons["Log"].isSelected || app.buttons["2 eggs and toast"].waitForExistence(timeout: 5))
+        captureProfileSheets(app, suffix: " · largest text")
+    }
+
+    private struct RecordedBatch: Decodable { let events: [RecordedEvent] }
+    private struct RecordedEvent: Decodable {
+        struct Properties: Decodable { let isFirstMeal: Bool? }
+        let name: String
+        let props: Properties?
+    }
+
+    @MainActor
+    private func freshApp(large: Bool = false) -> (app: XCUIApplication, baseURL: String) {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--macromesh-onboarding-testing", "-AppleLocale", "en_US"]
+        if large {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        }
+        let url = "http://127.0.0.1:8766/\(UUID().uuidString)"
+        app.launchEnvironment["CALORIE_COMPASS_BASE_URL"] = url
+        app.launch()
+        return (app, url)
+    }
+
+    @MainActor
+    private func finishSetup(_ app: XCUIApplication, suffix: String = "") {
+        XCTAssertTrue(app.buttons["Get started"].waitForExistence(timeout: 10))
+        attach(app, "Welcome" + suffix)
+        app.buttons["Get started"].tap()
+        attach(app, "About you" + suffix)
+        enter("35", in: "setup-age", app: app)
+        enter("5", in: "setup-height", app: app)
+        enter("7", in: "setup-inches", app: app)
+        enter("150", in: "setup-weight", app: app)
+        app.buttons["Continue"].tap()
+        let target = app.descendants(matching: .any).matching(identifier: "setup-calorie-target").firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 5))
+        attach(app, "Goal" + suffix)
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.switches["reminder-lunch"].waitForExistence(timeout: 5))
+        attach(app, "Reminders in setup" + suffix)
+        app.buttons["Not now"].tap()
+        XCTAssertTrue(app.navigationBars["Log"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func captureProfileSheets(_ app: XCUIApplication, suffix: String = "") {
+        app.tabBars.buttons["Profile"].tap()
+        let reminders = app.buttons["Reminders"]
+        for _ in 0..<12 where !reminders.isHittable { app.swipeUp() }
+        XCTAssertTrue(reminders.exists)
+        reminders.tap()
+        XCTAssertTrue(app.navigationBars["Reminders"].waitForExistence(timeout: 5))
+        attach(app, "Profile reminders" + suffix)
+        app.buttons["Done"].tap()
+        let privacy = app.buttons["Privacy & About"]
+        for _ in 0..<8 where !privacy.isHittable { app.swipeUp() }
+        XCTAssertTrue(privacy.exists)
+        privacy.tap()
+        let usage = app.switches["Share anonymous usage stats"]
+        for _ in 0..<10 where !usage.isHittable { app.swipeUp() }
+        XCTAssertTrue(usage.exists)
+        attach(app, "Privacy" + suffix)
+        app.buttons["Done"].tap()
+    }
+
+    @MainActor
+    private func enter(_ value: String, in field: String, app: XCUIApplication) {
+        let textField = app.textFields[field]
+        for _ in 0..<5 where !textField.isHittable { app.swipeUp() }
+        XCTAssertTrue(textField.exists)
+        textField.tap()
+        textField.typeText(value)
+        app.buttons["setup-dismiss-keyboard"].tap()
+    }
+
+    @MainActor
+    private func attach(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

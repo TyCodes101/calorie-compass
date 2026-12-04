@@ -17,7 +17,7 @@ describe('UPC Database metadata provider', () => {
   });
 
   it('preserves leading zeros and returns metadata without nutrition', async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({
       success: true,
       barcode: '012345678905',
       title: 'Creamy Crisp Protein Bar',

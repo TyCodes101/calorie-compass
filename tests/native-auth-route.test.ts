@@ -14,7 +14,14 @@ const prismaMocks = vi.hoisted(() => {
     },
     nativeSession: {
       create: vi.fn(),
+      updateMany: vi.fn(),
     },
+    user: { findUnique: vi.fn() },
+    userProfile: { findUnique: vi.fn(), update: vi.fn() },
+    meal: { updateMany: vi.fn() },
+    reusableMeal: { findMany: vi.fn() },
+    dailyLog: { findMany: vi.fn() },
+    weightEntry: { updateMany: vi.fn() },
   };
 
   const prisma = {
@@ -60,12 +67,12 @@ function createRouteJwt() {
   };
 }
 
-function postAppleAuth(body: unknown) {
+function postAppleAuth(body: unknown, guestCredential?: string) {
   return postNativeAppleAuth(
     new Request('http://localhost/api/auth/apple/native', {
       method: 'POST',
       body: typeof body === 'string' ? body : JSON.stringify(body),
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...(guestCredential ? { authorization: `Bearer ${guestCredential}` } : {}) },
     }),
   );
 }
@@ -218,6 +225,60 @@ describe('native Apple auth route safety', () => {
       expect(result.value.identityToken).toBe('token');
       expect(result.value.guestSessionId).toBe('guest-session');
     }
+  });
+
+  it('moves the authenticated guest profile and meals before issuing the Apple account session', async () => {
+    const { token, jwks } = createRouteJwt();
+    vi.stubEnv('APPLE_AUTH_AUDIENCE', 'com.caloriecompass.ios');
+    vi.stubEnv('DATABASE_URL', 'postgresql://unit-test');
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(jwks)));
+    const guest = { id: 'apple-upgrade-guest', email: null, demo: true };
+    const guestCredential = 'native-guest-fixture';
+    prismaMocks.prisma.nativeSession.findUnique.mockResolvedValueOnce({
+      user: guest, revokedAt: null, expiresAt: new Date(Date.now() + 60_000),
+    });
+    prismaMocks.tx.user.findUnique.mockResolvedValueOnce(guest);
+    prismaMocks.tx.nativeSession.updateMany.mockResolvedValueOnce({ count: 1 });
+    prismaMocks.tx.userProfile.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'guest-targets', userId: guest.id });
+    prismaMocks.tx.meal.updateMany.mockResolvedValueOnce({ count: 1 });
+    prismaMocks.tx.reusableMeal.findMany.mockResolvedValueOnce([]);
+    prismaMocks.tx.dailyLog.findMany.mockResolvedValueOnce([]);
+    prismaMocks.tx.weightEntry.updateMany.mockResolvedValueOnce({ count: 0 });
+
+    const response = await postAppleAuth({ provider: 'apple', identityToken: token, userId: 'ignored-client-id' }, guestCredential);
+    expect(response.status).toBe(200);
+    expect(prismaMocks.prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prismaMocks.tx.nativeSession.updateMany).toHaveBeenCalledWith({
+      where: { userId: guest.id, tokenHash: hashNativeSessionToken(guestCredential), revokedAt: null, expiresAt: { gt: expect.any(Date) } },
+      data: { revokedAt: expect.any(Date) },
+    });
+    expect(prismaMocks.tx.userProfile.update).toHaveBeenCalledWith({
+      where: { id: 'guest-targets' }, data: { userId: 'user-apple-1' },
+    });
+    expect(prismaMocks.tx.meal.updateMany).toHaveBeenCalledWith({
+      where: { userId: guest.id }, data: { userId: 'user-apple-1' },
+    });
+    expect(prismaMocks.tx.meal.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      prismaMocks.tx.nativeSession.create.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('still signs in when a concurrent request already consumed the guest credential', async () => {
+    const { token, jwks } = createRouteJwt();
+    vi.stubEnv('APPLE_AUTH_AUDIENCE', 'com.caloriecompass.ios');
+    vi.stubEnv('DATABASE_URL', 'postgresql://unit-test');
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(jwks)));
+    const guest = { id: 'apple-upgrade-guest-race', email: null, demo: true };
+    prismaMocks.prisma.nativeSession.findUnique.mockResolvedValueOnce({
+      user: guest, revokedAt: null, expiresAt: new Date(Date.now() + 60_000),
+    });
+    prismaMocks.tx.user.findUnique.mockResolvedValueOnce(guest);
+    prismaMocks.tx.nativeSession.updateMany.mockResolvedValueOnce({ count: 0 });
+
+    const response = await postAppleAuth({ provider: 'apple', identityToken: token, userId: 'ignored-client-id' }, 'native-guest-race');
+    expect(response.status).toBe(200);
+    expect(prismaMocks.tx.meal.updateMany).not.toHaveBeenCalled();
+    expect(prismaMocks.tx.nativeSession.create).toHaveBeenCalledTimes(1);
   });
 });
 

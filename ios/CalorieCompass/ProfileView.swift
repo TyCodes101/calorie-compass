@@ -16,6 +16,7 @@ struct ProfileData: Codable, Equatable {
     var dailyCalorieGoal: Int?
     var proteinGoal: Int?
     var nutritionPreferences: String?
+    var hasPersonalTargets: Bool? = nil
 }
 
 struct ProfileView: View {
@@ -111,6 +112,7 @@ struct ProfileView: View {
                                                 showAIConsent = true
                                             } else {
                                                 aiConsent = .denied
+                                                Telemetry.shared.record(.consent, ["granted": .flag(false)])
                                             }
                                         }
                                     ))
@@ -153,8 +155,14 @@ struct ProfileView: View {
             }
             .navigationTitle("Profile")
             .alert("Allow AI meal logging?", isPresented: $showAIConsent) {
-                Button("Allow AI logging") { aiConsent = .granted }
-                Button("Not now", role: .cancel) { aiConsent = .denied }
+                Button("Allow AI logging") {
+                    aiConsent = .granted
+                    Telemetry.shared.record(.consent, ["granted": .flag(true)])
+                }
+                Button("Not now", role: .cancel) {
+                    aiConsent = .denied
+                    Telemetry.shared.record(.consent, ["granted": .flag(false)])
+                }
             } message: {
                 Text(AIMealLoggingConsent.disclosure)
             }
@@ -264,6 +272,7 @@ struct ProfileView: View {
                 switch result {
                 case .success(let saved):
                     profile = saved; editing = false; showSuccess = true
+                    NotificationCenter.default.post(name: .macroMeshTargetsChanged, object: nil)
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { showSuccess = false }
                 case .failure(let err):
                     sessionStore.apply(err)
@@ -275,15 +284,7 @@ struct ProfileView: View {
     }
 
     private func applyGoalSetup(_ result: GoalSetupResult) {
-        var candidate = profile ?? ProfileData(name: result.name.nilIfBlank ?? "Guest", age: nil, heightCm: nil, weightLbs: nil, goal: nil, activityLevel: nil, dailyCalorieGoal: nil, proteinGoal: nil, nutritionPreferences: nil)
-        if let name = result.name.nilIfBlank {
-            candidate.name = name
-        }
-        candidate.weightLbs = result.weightLbs
-        candidate.goal = result.goal
-        candidate.activityLevel = result.activityLevel
-        candidate.dailyCalorieGoal = result.targets.dailyCalorieGoal
-        candidate.proteinGoal = result.targets.proteinGoal
+        let candidate = result.applying(to: profile)
         dirtyProfile = candidate
         saving = true
         profileActionMessage = "Saving goal setup..."
@@ -294,6 +295,8 @@ struct ProfileView: View {
                 case .success(let saved):
                     profile = saved
                     dirtyProfile = saved
+                    UserDefaults.standard.set(result.sex, forKey: OnboardingState.sexKey)
+                    NotificationCenter.default.post(name: .macroMeshTargetsChanged, object: nil)
                     profileActionMessage = "Goals updated."
                     loadGrowthData()
                 case .failure(let error):
@@ -325,11 +328,28 @@ struct ProfileView: View {
 
 struct GoalSetupResult: Equatable {
     let name: String
+    let age: Int
+    let heightCm: Int
+    let sex: String
     let weightLbs: Double
     let goalWeightLbs: Double?
     let goal: String
     let activityLevel: String
     let targets: GoalTargets
+
+    func applying(to profile: ProfileData?) -> ProfileData {
+        var candidate = profile ?? ProfileData(name: "Guest")
+        if let name = name.nilIfBlank { candidate.name = name }
+        candidate.age = age
+        candidate.heightCm = heightCm
+        candidate.weightLbs = weightLbs
+        candidate.goal = goal
+        candidate.activityLevel = activityLevel
+        candidate.dailyCalorieGoal = targets.dailyCalorieGoal
+        candidate.proteinGoal = targets.proteinGoal
+        candidate.hasPersonalTargets = true
+        return candidate
+    }
 }
 
 struct GoalSetupCard: View {
@@ -434,389 +454,44 @@ struct WeightTrackingCard: View {
 }
 
 struct GoalSetupWizardSheet: View {
-    let profile: ProfileData?
     let onSave: (GoalSetupResult) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var name: String
-    @State private var weightText: String
-    @State private var goalWeightText: String
-    @State private var goal: String
-    @State private var activityLevel: String
-    @State private var ratePerWeek: Double = 1
-    @State private var highProtein = true
+    @State private var draft: GoalSetupDraft
+    @FocusState private var keyboardField: GoalSetupField?
 
     init(profile: ProfileData?, onSave: @escaping (GoalSetupResult) -> Void) {
-        self.profile = profile
+        _draft = State(initialValue: GoalSetupDraft(profile: profile))
         self.onSave = onSave
-        _name = State(initialValue: profile?.name ?? "")
-        _weightText = State(initialValue: profile?.weightLbs.map { String(Int($0)) } ?? "")
-        _goalWeightText = State(initialValue: "")
-        _goal = State(initialValue: profile?.goal ?? "MAINTAIN")
-        _activityLevel = State(initialValue: profile?.activityLevel ?? "MODERATE")
-    }
-
-    private var weight: Double {
-        let candidate = Double(weightText.trimmingCharacters(in: .whitespacesAndNewlines))
-        guard let candidate, candidate.isFinite, candidate > 0, candidate <= 1000 else {
-            return profile?.weightLbs ?? 180
-        }
-        return candidate
-    }
-
-    private var goalWeight: Double? {
-        Double(goalWeightText.trimmingCharacters(in: .whitespacesAndNewlines))
-    }
-
-    private var targets: GoalTargets {
-        GoalSetupCalculator.calculate(
-            weightLbs: weight,
-            goalWeightLbs: goalWeight,
-            goal: goal,
-            activityLevel: activityLevel,
-            ratePerWeekLbs: ratePerWeek,
-            proteinPreference: highProtein ? .high : .moderate,
-            age: profile?.age,
-            heightCm: profile?.heightCm.map(Double.init)
-        )
     }
 
     var body: some View {
-        NavigationView {
-            MacroMeshScreen {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        AppCard(padding: 18) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("Goal setup")
-                                    .font(.title2.weight(.bold))
-                                    .foregroundColor(MacroMeshTheme.text)
-                                Text("Set targets that feel motivating — then adjust as you learn what works.")
-                                    .font(.subheadline)
-                                    .foregroundColor(MacroMeshTheme.muted)
-                            }
-                        }
-
-                        goalSummaryCard
-                        basicsCard
-                        goalTypeCard
-                        activityCard
-                        rateCard
-                        proteinForwardCard
-                        targetsCard
-                        Text("Targets are estimates, not medical advice. Talk to a professional if you’re pregnant, have a medical condition, or a history of disordered eating.")
-                            .font(.footnote)
-                            .foregroundColor(MacroMeshTheme.muted)
-                        if profile?.age == nil || profile?.heightCm == nil {
-                            Text("Add height and age in Profile for a better estimate.")
-                                .font(.footnote)
-                                .foregroundColor(MacroMeshTheme.muted)
-                        }
-                        if let age = profile?.age, age < 18, goal == "LOSE_WEIGHT" {
-                            Text("MacroMesh uses maintenance targets for people under 18.")
-                                .font(.footnote)
-                                .foregroundColor(MacroMeshTheme.muted)
-                        }
-
-                        Button {
-                            onSave(GoalSetupResult(name: name, weightLbs: weight, goalWeightLbs: goalWeight, goal: goal, activityLevel: activityLevel, targets: targets))
-                            dismiss()
-                        } label: {
-                            Label("Save goals", systemImage: "checkmark.circle.fill")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(PrimaryCTAButtonStyle())
-                        .padding(.top, 4)
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.top, 12)
-                    .padding(.bottom, 28)
+        NavigationStack {
+            Form {
+                TextField("Name", text: $draft.name)
+                    .focused($keyboardField, equals: .name)
+                GoalAboutFields(draft: $draft, keyboardField: $keyboardField)
+                GoalTargetFields(draft: $draft, keyboardField: $keyboardField)
+                Toggle("Higher protein target", isOn: $draft.highProtein)
+                Button("Save goals") {
+                    guard let result = draft.result else { return }
+                    onSave(result)
+                    dismiss()
                 }
+                .disabled(draft.result == nil)
             }
             .navigationTitle("Goal setup")
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { keyboardField = nil }
                 }
             }
         }
-    }
-
-    private var goalSummaryCard: some View {
-        AppCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Goal summary", subtitle: "A quick snapshot before you choose targets.")
-
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                    GoalSummaryTile(title: "Current", value: String(format: "%.0f lb", weight), icon: "scalemass", tint: MacroMeshTheme.primary)
-                    GoalSummaryTile(title: "Goal", value: goalWeight.map { String(format: "%.0f lb", $0) } ?? "Optional", icon: "target", tint: MacroMeshTheme.orange)
-                }
-
-                if let goalWeight {
-                    Text(String(format: "%.0f lb remaining", max(weight - goalWeight, 0)))
-                        .font(.caption.weight(.semibold))
-                        .foregroundColor(MacroMeshTheme.muted)
-                } else {
-                    Text("Add a goal weight if you want an estimated remaining amount.")
-                        .font(.caption)
-                        .foregroundColor(MacroMeshTheme.muted)
-                }
-            }
-        }
-    }
-
-    private var basicsCard: some View {
-        AppCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Basics", subtitle: "Used to personalize your targets.")
-                TextField("Name", text: $name)
-                    .textFieldStyle(.roundedBorder)
-                TextField("Current weight (lbs)", text: $weightText)
-                    .keyboardType(.decimalPad)
-                    .textFieldStyle(.roundedBorder)
-                TextField("Goal weight (optional)", text: $goalWeightText)
-                    .keyboardType(.decimalPad)
-                    .textFieldStyle(.roundedBorder)
-            }
-        }
-    }
-
-    private var goalTypeCard: some View {
-        AppCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Goal type", subtitle: "Choose one — you can change it anytime.")
-                LazyVGrid(columns: [GridItem(.flexible())], spacing: 10) {
-                    SelectableCard(title: "Lose Weight", subtitle: "Cut calories while keeping protein high.", icon: "arrow.down", selected: goal == "LOSE_WEIGHT") {
-                        goal = "LOSE_WEIGHT"
-                    }
-                    SelectableCard(title: "Maintain", subtitle: "Hold steady and build consistency.", icon: "equal", selected: goal == "MAINTAIN") {
-                        goal = "MAINTAIN"
-                    }
-                    SelectableCard(title: "Gain Weight", subtitle: "Add calories with protein support.", icon: "arrow.up", selected: goal == "GAIN_MUSCLE") {
-                        goal = "GAIN_MUSCLE"
-                    }
-                }
-            }
-        }
-    }
-
-    private var activityCard: some View {
-        AppCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Activity", subtitle: "Pick what matches your typical week.")
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    ActivityCardOption(title: "Sedentary", subtitle: "Desk-heavy days", selected: activityLevel == "LOW") { activityLevel = "LOW" }
-                    ActivityCardOption(title: "Light", subtitle: "Walks + some training", selected: activityLevel == "MODERATE") { activityLevel = "MODERATE" }
-                    ActivityCardOption(title: "High", subtitle: "Hard training most days", selected: activityLevel == "HIGH") { activityLevel = "HIGH" }
-                    ActivityCardOption(title: "Very High", subtitle: "Athletic workload", selected: activityLevel == "VERY_HIGH") { activityLevel = "VERY_HIGH" }
-                }
-            }
-        }
-    }
-
-    private var rateCard: some View {
-        AppCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Weight change rate", subtitle: "Choose a weekly pace.")
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    RateOption(title: "0.5 lb/week", selected: ratePerWeek == 0.5) { ratePerWeek = 0.5 }
-                    RateOption(title: "1.0 lb/week", selected: ratePerWeek == 1.0) { ratePerWeek = 1.0 }
-                    RateOption(title: "1.5 lb/week", selected: ratePerWeek == 1.5) { ratePerWeek = 1.5 }
-                    RateOption(title: "2.0 lb/week", selected: ratePerWeek == 2.0) { ratePerWeek = 2.0 }
-                }
-            }
-        }
-    }
-
-    private var proteinForwardCard: some View {
-        AppCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Protein forward", subtitle: "Higher protein supports satiety and muscle retention.")
-                Toggle(isOn: $highProtein) {
-                    Text("Prioritize protein")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(MacroMeshTheme.text)
-                }
-                .toggleStyle(SwitchToggleStyle(tint: MacroMeshTheme.primary))
-                Text("This nudges your protein target up while keeping calories appropriate for your goal.")
-                    .font(.caption)
-                    .foregroundColor(MacroMeshTheme.muted)
-            }
-        }
-    }
-
-    private var targetsCard: some View {
-        AppCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Macro targets", subtitle: "A 2×2 dashboard view of your daily targets.")
-
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                    MacroTargetTile(title: "Calories", value: "\(targets.dailyCalorieGoal)", subtitle: "Daily Target", icon: "flame.fill", tint: MacroMeshTheme.orange)
-                    MacroTargetTile(title: "Protein", value: "\(targets.proteinGoal)g", subtitle: "Muscle Support", icon: "bolt.heart.fill", tint: MacroMeshTheme.primary)
-                    MacroTargetTile(title: "Carbs", value: "\(targets.carbsGoal)g", subtitle: "Energy", icon: "leaf", tint: MacroMeshTheme.blue)
-                    MacroTargetTile(title: "Fat", value: "\(targets.fatGoal)g", subtitle: "Hormonal Health", icon: "drop.fill", tint: MacroMeshTheme.purple)
-                }
-            }
-        }
+        .tint(MacroMeshTheme.primary)
     }
 }
 
-private struct SelectableCard: View {
-    let title: String
-    let subtitle: String
-    let icon: String
-    let selected: Bool
-    let onTap: () -> Void
-
-    var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 12) {
-                Image(systemName: icon)
-                    .foregroundColor(selected ? .white : MacroMeshTheme.primary)
-                    .frame(width: 32, height: 32)
-                    .background((selected ? MacroMeshTheme.primary : MacroMeshTheme.cardSubtle))
-                    .clipShape(Circle())
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(MacroMeshTheme.text)
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundColor(MacroMeshTheme.muted)
-                }
-                Spacer()
-                if selected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(MacroMeshTheme.primary)
-                }
-            }
-            .padding(14)
-            .background(selected ? MacroMeshTheme.primary.opacity(0.08) : MacroMeshTheme.cardSubtle.opacity(0.7))
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(selected ? "\(title), selected" : title)
-    }
-}
-
-private struct ActivityCardOption: View {
-    let title: String
-    let subtitle: String
-    let selected: Bool
-    let onTap: () -> Void
-
-    var body: some View {
-        Button(action: onTap) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(MacroMeshTheme.text)
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundColor(MacroMeshTheme.muted)
-                Spacer(minLength: 0)
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 74, alignment: .leading)
-            .background(selected ? MacroMeshTheme.primary.opacity(0.10) : MacroMeshTheme.cardSubtle.opacity(0.7))
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(selected ? MacroMeshTheme.primary.opacity(0.45) : Color.clear, lineWidth: 1)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(selected ? "\(title), selected" : title)
-    }
-}
-
-private struct RateOption: View {
-    let title: String
-    let selected: Bool
-    let onTap: () -> Void
-
-    var body: some View {
-        Button(action: onTap) {
-            HStack {
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(MacroMeshTheme.text)
-                Spacer()
-                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
-                    .foregroundColor(selected ? MacroMeshTheme.primary : MacroMeshTheme.muted)
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity)
-            .background(selected ? MacroMeshTheme.primary.opacity(0.10) : MacroMeshTheme.cardSubtle.opacity(0.7))
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(selected ? "\(title), selected" : title)
-    }
-}
-
-private struct MacroTargetTile: View {
-    let title: String
-    let value: String
-    let subtitle: String
-    let icon: String
-    let tint: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Image(systemName: icon)
-                    .foregroundColor(tint)
-                Spacer()
-            }
-            Text(value)
-                .font(.system(.title2, design: .rounded, weight: .bold))
-                .foregroundColor(MacroMeshTheme.text)
-                .minimumScaleFactor(0.75)
-            Text(title)
-                .font(.caption.weight(.bold))
-                .foregroundColor(MacroMeshTheme.muted)
-                .textCase(.uppercase)
-                .tracking(0.8)
-            Text(subtitle)
-                .font(.caption)
-                .foregroundColor(MacroMeshTheme.muted)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 118, alignment: .leading)
-        .background(MacroMeshTheme.cardSubtle.opacity(0.7))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
-}
-
-private struct GoalSummaryTile: View {
-    let title: String
-    let value: String
-    let icon: String
-    let tint: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: icon)
-                    .foregroundColor(tint)
-                Text(title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundColor(MacroMeshTheme.muted)
-                Spacer()
-            }
-            Text(value)
-                .font(.title3.weight(.bold))
-                .foregroundColor(MacroMeshTheme.text)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 74, alignment: .leading)
-        .background(MacroMeshTheme.cardSubtle.opacity(0.7))
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
-}
 
 struct WeightEntrySheet: View {
     let weightEntries: WeightEntriesResponse?
@@ -1006,7 +681,7 @@ struct AccountStatusSection: View {
                 id: "apple",
                 label: "Continue with Apple",
                 status: "planned",
-                detail: "Sign in to sync your data and unlock account tools like export and deletion."
+                detail: "Sign in to access your profile and meals across devices and export your account data."
             )
         ]
     }
@@ -1236,7 +911,7 @@ struct ProfileSummaryCard: View {
                         .foregroundColor(MacroMeshTheme.muted)
                 }
                 Spacer()
-                Text(isGuest ? "Guest" : "Synced")
+                Text(isGuest ? "Guest" : "Account")
                     .font(.caption2)
                     .fontWeight(.semibold)
                     .padding(.horizontal, 8)
@@ -1412,6 +1087,7 @@ struct AccountSignInEntryPoint: View {
             DispatchQueue.main.async {
                 switch serviceResult {
                 case .success(.signedIn):
+                    Telemetry.shared.record(.appleSignIn)
                     interactionState = .success("Signed in. Refreshing account status...")
                     onSessionChanged()
                 case .success(.unavailable(let message)):
@@ -1479,6 +1155,10 @@ struct AccountSignInEntryPoint: View {
                 switch result {
                 case .success:
                     authService.clearLocalSessionAfterAccountDeletion()
+                    MealReminderScheduler.shared.reset()
+                    OnboardingState.reset()
+                    MealRatingPrompt.reset()
+                    Telemetry.shared.dataDeleted(isGuest: isGuest)
                     interactionState = .success(isGuest ? "Your guest data was deleted." : "Your account was deleted. Guest mode is available.")
                     onSessionChanged()
                 case .failure(let error):

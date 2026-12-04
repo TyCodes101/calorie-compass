@@ -109,7 +109,7 @@ describe('nutrition provider availability', () => {
       text: 'banana',
       mealType: 'snack',
       normalizedQuery: {
-        rawText: 'banana', normalizedText: 'banana', searchText: 'banana', matchedQuery: 'banana', quantity: 1, quantityUnit: null, unitHint: null, brandHint: null,
+        rawText: 'banana', normalizedText: 'banana', searchText: 'banana', matchedQuery: 'banana', quantity: 1, quantityUnit: null, unitHint: null, brandHint: null, requestedModifiers: [],
       },
     });
 

@@ -3,7 +3,8 @@
   "git": {
     "deploymentEnabled": {
       "codex/app-review-ready": false,
-      "codex/release-candidate": false
+      "codex/release-candidate": false,
+      "codex/first-week": false
     }
   }
 }

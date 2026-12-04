@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { getCurrentUserWithProfile } from '@/lib/current-user';
 import { getPersistenceErrorMessage, isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
-import { buildProfileSettingsSnapshot } from '@/lib/profile-settings';
+import { buildProfileSettingsSnapshot, defaultProfileSettings } from '@/lib/profile-settings';
 import { saveProfile } from '@/lib/profile';
 import { getGuestPlaceholderName } from '@/lib/auth-session';
 
@@ -27,7 +27,16 @@ const patchSchema = requestSchema
 
 export async function GET() {
   try {
-    return NextResponse.json(buildProfileSettingsSnapshot(await getCurrentUserWithProfile()));
+    const user = await getCurrentUserWithProfile();
+    const snapshot = buildProfileSettingsSnapshot(user);
+    if (!user) return NextResponse.json(snapshot);
+
+    // Guest profiles have seeded goals before the user has set any targets.
+    const hasPersonalTargets = snapshot.age != null || snapshot.heightCm != null ||
+      snapshot.weightLbs != null || snapshot.dailyCalorieGoal !== defaultProfileSettings.dailyCalorieGoal ||
+      snapshot.proteinGoal !== defaultProfileSettings.proteinGoal ||
+      snapshot.goal !== defaultProfileSettings.goal || snapshot.activityLevel !== defaultProfileSettings.activityLevel;
+    return NextResponse.json({ ...snapshot, hasPersonalTargets });
   } catch (error) {
     logWriteFailure('profile.route.get', error);
     const fallback = buildProfileSettingsSnapshot(null);

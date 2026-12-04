@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'crypto';
 import type { ActivityLevel, GoalType } from '@prisma/client';
 
 import type { VerifiedAppleIdentity } from '@/lib/auth/apple-token-verification';
+import { migrateVerifiedNativeGuest, type LifecycleTransaction } from '@/lib/account-lifecycle';
 import { prisma } from '@/lib/prisma';
 import { defaultProfileSettings } from '@/lib/profile-settings';
 
@@ -10,7 +11,7 @@ const nativeAuthProvider = 'apple';
 const nativeSessionTokenBytes = 32;
 export const nativeSessionTtlMs = 1000 * 60 * 60 * 24 * 30;
 
-type NativeSessionTransaction = {
+type NativeSessionTransaction = LifecycleTransaction & {
   user: {
     create: (args: unknown) => Promise<SessionUserPayload>;
   };
@@ -139,12 +140,14 @@ function verifiedEmailFromAppleIdentity(identity: VerifiedAppleIdentity) {
 export async function issueNativeSessionForAppleIdentity({
   identity,
   appleRefreshToken,
+  nativeGuest,
   now = new Date(),
   tokenFactory = generateNativeSessionToken,
   client = nativeSessionPrisma,
 }: {
   identity: VerifiedAppleIdentity;
   appleRefreshToken?: string;
+  nativeGuest?: { userId: string; tokenHash: string };
   now?: Date;
   tokenFactory?: () => string;
   client?: NativeSessionPrisma;
@@ -184,6 +187,8 @@ export async function issueNativeSessionForAppleIdentity({
         user: true,
       },
     });
+
+    if (nativeGuest) await migrateVerifiedNativeGuest(tx, providerLink.userId, nativeGuest, now);
 
     await tx.nativeSession.create({
       data: {

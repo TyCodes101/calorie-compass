@@ -49,7 +49,7 @@ describe('Open Food Facts provider', () => {
   });
 
   it('normalizes a current v3 per-serving barcode response without rescaling it', async () => {
-    const fetchMock = vi.fn(async () => jsonResponse({ status: 'success', product: product() }));
+    const fetchMock = vi.fn<typeof fetch>(async () => jsonResponse({ status: 'success', product: product() }));
     vi.stubGlobal('fetch', fetchMock as unknown as typeof fetch);
 
     const result = await openFoodFactsProvider.lookupBarcode?.({ barcode, mealType: 'snack' });
@@ -142,11 +142,12 @@ describe('Open Food Facts provider', () => {
   });
 
   it('fans generic and restaurant text queries into the bounded provider search', async () => {
-    const fetchMock = vi.fn(async () => jsonResponse({ count: 0, products: [] }));
+    const fetchMock = vi.fn<typeof fetch>(async () => jsonResponse({ count: 0, products: [] }));
     vi.stubGlobal('fetch', fetchMock as unknown as typeof fetch);
     const baseQuery = {
       rawText: 'banana', normalizedText: 'banana', searchText: 'banana', matchedQuery: 'banana',
       quantity: 1, quantityUnit: null, unitHint: null, brandHint: null,
+      requestedModifiers: [],
     };
 
     expect(await openFoodFactsProvider.lookup({ mealType: 'snack', normalizedQuery: baseQuery, text: 'banana' })).toBeNull();
@@ -161,7 +162,7 @@ describe('Open Food Facts provider', () => {
   });
 
   it('searches only eligible branded packaged foods and drops invalid or wrong-brand records', async () => {
-    const fetchMock = vi.fn(async () => jsonResponse({
+    const fetchMock = vi.fn<typeof fetch>(async () => jsonResponse({
       count: 3,
       products: [
         { code: '111111111111', product_name: 'Creamy Crisp Protein Bar', brands: 'Wrong Brand', nutriments: {} },
@@ -179,6 +180,7 @@ describe('Open Food Facts provider', () => {
       quantityUnit: 'bar',
       unitHint: 'bar',
       brandHint: 'Example Foods',
+      requestedModifiers: [],
     };
 
     const result = await openFoodFactsProvider.lookup({ mealType: 'snack', normalizedQuery: query, text: query.rawText });

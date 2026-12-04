@@ -112,7 +112,7 @@ enum NativeSessionState: Equatable {
 
     static func fromSessionResponse(_ response: SessionResponse) -> NativeSessionState {
         guard let user = response.user else {
-            return .unauthenticated(message: "Native sign-in is not available in this build yet. Use the web app for account sign-in, then retry here.")
+            return .unauthenticated(message: "MacroMesh couldn’t find an active session. Try again to continue.")
         }
         if user.mode?.lowercased() == "guest" || response.account?.mode?.lowercased() == "guest" {
             return .guest(response)

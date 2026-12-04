@@ -250,6 +250,7 @@ describe('Calorie API provider', () => {
         quantityUnit: null,
         unitHint: null,
         brandHint: null,
+        requestedModifiers: [],
       },
     });
     const requestedUrl = new URL(String(fetchMock.mock.calls[0]?.[0]));

@@ -42,7 +42,7 @@ function pendingMeal(state: MealAssistantState) {
   return (state as MealAssistantState & { pendingMeal?: PendingMeal | null }).pendingMeal;
 }
 
-function expectIdentity(response: ParsedMealResponse, expected: RegExp[], forbidden: RegExp[] = []) {
+function expectIdentity(response: ParsedMealResponse, expected: readonly RegExp[], forbidden: readonly RegExp[] = []) {
   const names = allNames(response.items);
   for (const pattern of expected) {
     expect(names, names).toMatch(pattern);
@@ -138,7 +138,13 @@ const genericPrompts = [
   'homemade burger and fries',
 ] as const;
 
-const servingModifierPrompts = [
+const servingModifierPrompts: readonly {
+  prompt: string;
+  name: RegExp;
+  minCalories?: number;
+  maxCalories?: number;
+  unit: RegExp;
+}[] = [
   { prompt: 'McDouble no cheese', name: /mcdouble/i, maxCalories: 390, unit: /burger/i },
   { prompt: "McDonald's McDouble without cheese", name: /mcdouble/i, maxCalories: 390, unit: /burger/i },
   { prompt: 'Chick-fil-A grilled nuggets', name: /grilled nuggets/i, maxCalories: 160, unit: /count/i },

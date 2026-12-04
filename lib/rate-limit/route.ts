@@ -24,7 +24,7 @@ export async function accountForLimit(request: Request) {
 
 export async function guardRoute(request: Request, policy: Policy, budgetCost = 1) {
   if (policy === 'ai' && !getServerOpenAIApiKey()) return null;
-  const account = policy === 'guest' || policy === 'diagnostics' ? null : await accountForLimit(request);
+  const account = policy === 'guest' || policy === 'diagnostics' || policy === 'events' ? null : await accountForLimit(request);
   return limitRequest(request.headers, policy, account, { budgetCost });
 }
 

@@ -40,7 +40,11 @@ const clearGenericPrompts = genericFoods.map((food) => ({ prompt: `2 ${food}` })
 function buildFuzzCases(count: number): ConversationCase[] {
   const random = makeSeededRandom(38_580);
   const cases: ConversationCase[] = [];
-  const basePrompts = [...clearRestaurantPrompts, ...clearBrandPrompts, ...clearGenericPrompts];
+  const basePrompts: Array<{
+    prompt: string;
+    restaurant?: ConversationCase['expectedRestaurant'];
+    brand?: ConversationCase['expectedBrand'];
+  }> = [...clearRestaurantPrompts, ...clearBrandPrompts, ...clearGenericPrompts];
   const confirmationSets = [
     ['where is my macros', 'yes', 'yes'],
     ['where is my macros', 'save it', 'save it'],
