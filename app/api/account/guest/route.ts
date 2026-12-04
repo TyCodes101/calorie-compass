@@ -1,3 +1,4 @@
+import { guardRoute } from '@/lib/rate-limit/route';
 import { NextResponse } from 'next/server';
 
 import { deleteNativeAccount } from '@/lib/account-lifecycle';
@@ -5,6 +6,9 @@ import { isGuestUser } from '@/lib/auth-session';
 import { getNativeAccountSessionFromRequest } from '@/lib/auth/native-session';
 
 export async function DELETE(request: Request) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
+
   try {
     const session = await getNativeAccountSessionFromRequest(request);
     if (!session.ok) {

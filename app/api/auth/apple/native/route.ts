@@ -1,3 +1,4 @@
+import { guardRoute } from '@/lib/rate-limit/route';
 import { NextResponse } from 'next/server';
 import { boundedJson, BoundedBodyError, bodyErrorResponse } from '@/lib/rate-limit/body';
 import { limits } from '@/lib/rate-limit/config';
@@ -20,6 +21,9 @@ function getExpectedAppleAudience() {
 }
 
 export async function POST(request: Request) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
+
   let body: unknown;
 
   try {
