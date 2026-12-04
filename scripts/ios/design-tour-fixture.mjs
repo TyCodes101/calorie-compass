@@ -1,0 +1,98 @@
+const mealsByScenario = new Map();
+const profile = {
+  name: 'Guest', age: 35, heightCm: 170, weightLbs: 150,
+  goal: 'MAINTAIN', activityLevel: 'MODERATE', dailyCalorieGoal: 2200, proteinGoal: 160,
+};
+
+function entry(name, calories, protein, carbs, fat, isTrusted = true) {
+  return {
+    food_name: name, quantity: 1, unit: 'serving', calories, protein, carbs, fat,
+    is_trusted: isTrusted, source_type: isTrusted ? 'GENERIC_REFERENCE' : 'AI_FALLBACK',
+    source_name: isTrusted ? 'Reference database' : 'Estimated serving',
+    confidence_label: isTrusted ? 'Verified' : 'Estimated',
+    notes: isTrusted ? undefined : 'Assumes one medium serving.',
+  };
+}
+
+function meal(id, mealType, items) {
+  const totals = Object.fromEntries(['calories', 'protein', 'carbs', 'fat'].map(key =>
+    [key, items.reduce((total, item) => total + (item[key] ?? 0), 0)],
+  ));
+  const trustedCount = items.filter(item => item.is_trusted).length;
+  return {
+    id, mealType, items, rawText: items.map(item => item.food_name).join(', '),
+    createdAt: new Date().toISOString(),
+    totalCalories: totals.calories, totalProtein: totals.protein, totalCarbs: totals.carbs, totalFat: totals.fat,
+    itemCount: items.length, trustedCount, estimatedCount: items.length - trustedCount,
+  };
+}
+
+function filledDay() {
+  return [
+    meal('breakfast', 'BREAKFAST', [entry('Oatmeal with berries', 320, 12, 52, 7)]),
+    meal('lunch', 'LUNCH', [entry('Chicken bowl', 440, 35, 44, 14, false)]),
+    meal('snack', 'SNACK', [entry('Greek yogurt', 120, 15, 9, 2), entry('Protein shake', 170, 28, 10, 3)]),
+    meal('dinner', 'DINNER', [entry('Salmon with rice', 400, 30, 36, 15, false)]),
+  ].reverse();
+}
+
+export async function handleDesignTour(request, response, scenario, path) {
+  const send = (status, body) => {
+    response.writeHead(status, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify(body));
+  };
+  if (!mealsByScenario.has(scenario)) mealsByScenario.set(scenario, scenario === 'filled' ? filledDay() : []);
+  const meals = mealsByScenario.get(scenario);
+  const calories = meals.reduce((total, mealEntry) => total + mealEntry.totalCalories, 0);
+  const trend = { latestWeightLbs: 150, changeLbs: -1, direction: 'down' };
+  switch (path) {
+    case '/api/dashboard':
+      if (scenario === 'error') return send(503, { error: 'Today is temporarily unavailable.' });
+      return send(200, {
+        calories, goalCalories: 2200, mealCount: meals.length, recentMeals: meals,
+        protein: meals.reduce((total, value) => total + value.totalProtein, 0),
+        carbs: meals.reduce((total, value) => total + value.totalCarbs, 0),
+        fat: meals.reduce((total, value) => total + value.totalFat, 0),
+        macroGoals: { calories: 2200, protein: 160, carbs: 220, fat: 73 },
+        streaks: { currentStreakDays: Number(meals.length > 0), mealsLoggedThisWeek: meals.length, proteinGoalHitDaysThisWeek: 0 },
+      });
+    case '/api/session':
+      return send(200, { user: { id: 'design-tour-guest', name: 'Guest', mode: 'guest' } });
+    case '/api/profile':
+      return send(200, { ...profile, hasPersonalTargets: scenario !== 'setup' });
+    case '/api/weight-entries':
+      return send(200, {
+        entries: [151.5, 150.8, 150].map((weightLbs, index) => ({
+          id: String(index), weightLbs, date: new Date(Date.now() - (2 - index) * 86_400_000).toISOString(),
+        })), trend,
+      });
+    case '/api/analytics':
+      return send(200, {
+        analytics: { sevenDayAverageCalories: 1780, sevenDayAverageProtein: 119,
+          thirtyDayAverageCalories: 1840, macroConsistencySummary: 'A steady week.' },
+        weightTrend: trend,
+      });
+    case '/api/reusable-meals':
+      return send(200, { favoriteMeals: [], recentMeals: [] });
+    case '/api/food-search':
+      return send(200, { query: 'chicken', normalizedQuery: 'chicken', results: [{
+        id: 'tour-combination', name: 'Chicken bowl and yogurt', mealType: 'lunch',
+        sourceLabel: 'Mixed sources', servingQuantity: 1, servingUnit: 'serving',
+        calories: 560, protein: 50, carbs: 53, fat: 16, confidenceScore: 0.79, needsReview: true,
+        items: [entry('Chicken bowl', 440, 35, 44, 14, false), entry('Greek yogurt', 120, 15, 9, 2)],
+      }] });
+    case '/api/meals': {
+      if (request.method !== 'POST') return send(200, { meals });
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      const saved = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      const savedMeal = meal('tour-saved-meal', saved.meal_type, saved.items);
+      meals.unshift(savedMeal);
+      return send(200, { meal: savedMeal });
+    }
+    case '/api/events':
+      return send(202, { accepted: 0 });
+    default:
+      return send(404, { error: 'Not found in design tour.' });
+  }
+}

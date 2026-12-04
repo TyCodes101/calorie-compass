@@ -55,6 +55,7 @@
 		2A9330000000000000000006 /* ProfileGoalViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A9320000000000000000006 /* ProfileGoalViews.swift */; };
 		2A9330000000000000000007 /* ProfileWeightViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A9320000000000000000007 /* ProfileWeightViews.swift */; };
 		2A9330000000000000000008 /* ProfileAccountViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A9320000000000000000008 /* ProfileAccountViews.swift */; };
+		2A9330000000000000000009 /* DesignTourUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A9320000000000000000009 /* DesignTourUITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -127,6 +128,7 @@
 		2A9320000000000000000006 /* ProfileGoalViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileGoalViews.swift; sourceTree = "<group>"; };
 		2A9320000000000000000007 /* ProfileWeightViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileWeightViews.swift; sourceTree = "<group>"; };
 		2A9320000000000000000008 /* ProfileAccountViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileAccountViews.swift; sourceTree = "<group>"; };
+		2A9320000000000000000009 /* DesignTourUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignTourUITests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -222,6 +224,7 @@
 			isa = PBXGroup;
 			children = (
 				100000000000000000000024 /* FoodIntelligenceUITests.swift */,
+				2A9320000000000000000009 /* DesignTourUITests.swift */,
 			);
 			path = ../CalorieCompassUITests;
 			sourceTree = "<group>";
@@ -315,7 +318,7 @@
 /* Begin PBXSourcesBuildPhase section */
 		100000000000000000000901 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (2A9330000000000000000008, 2A9330000000000000000007, 2A9330000000000000000006, 2A9330000000000000000005, 2A9330000000000000000004, 2A9330000000000000000003, 2A9330000000000000000002, 2A9330000000000000000001, 100000000000000000000101, 100000000000000000000102, 100000000000000000000103, 100000000000000000000104, 100000000000000000000105, 100000000000000000000106, 100000000000000000000107, 10000000000000000000011A, 10000000000000000000011B, 10000000000000000000011C, 10000000000000000000011D, 2A9310000000000000000010, 100000000000000000000108, 100000000000000000000109, 10000000000000000000010A, 10000000000000000000010B, 10000000000000000000010D, 10000000000000000000010E, 10000000000000000000010F, 100000000000000000000110, 100000000000000000000111, 100000000000000000000112, 100000000000000000000113, 100000000000000000000114, 100000000000000000000115, 100000000000000000000116, 100000000000000000000117, 100000000000000000000118, 100000000000000000000119, 2A9100000000000000000001, 2A9100000000000000000002, 2A9310000000000000000011, ); runOnlyForDeploymentPostprocessing = 0; };
 		100000000000000000000902 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (100000000000000000000201, 100000000000000000000202, 100000000000000000000203, 2A9100000000000000000003, 2A9100000000000000000004, ); runOnlyForDeploymentPostprocessing = 0; };
-		100000000000000000000904 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (100000000000000000000204, ); runOnlyForDeploymentPostprocessing = 0; };
+		100000000000000000000904 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (2A9330000000000000000009, 100000000000000000000204, ); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */

@@ -1,0 +1,96 @@
+import XCTest
+
+final class DesignTourUITests: XCTestCase {
+    @MainActor
+    func testDesignTour() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        launch(app, scenario: "filled")
+        waitForTarget(app, calories: "1450")
+        capture(app, "01-today-filled")
+
+        app.tabBars.buttons["Log"].tap()
+        XCTAssertTrue(app.navigationBars["Log"].waitForExistence(timeout: 10))
+        capture(app, "03-log-idle")
+
+        let search = app.buttons["Food Search"]
+        reveal(search, in: app)
+        search.tap()
+        let query = app.textFields["Search foods"]
+        XCTAssertTrue(query.waitForExistence(timeout: 10))
+        query.tap()
+        query.typeText("chicken")
+        let result = app.staticTexts["Chicken bowl and yogurt"]
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
+        capture(app, "04-log-search")
+        result.tap()
+
+        let review = app.staticTexts["Review meal"]
+        reveal(review, in: app)
+        capture(app, "05-review-mixed-sources")
+        let save = app.buttons["Save meal"]
+        reveal(save, in: app)
+        save.tap()
+        XCTAssertTrue(app.staticTexts["MacroMesh: Saved. Ready for the next one?"].waitForExistence(timeout: 10))
+        capture(app, "06-save-confirmation")
+
+        app.tabBars.buttons["History"].tap()
+        XCTAssertTrue(app.scrollViews["Meal history"].waitForExistence(timeout: 10))
+        capture(app, "07-history")
+        app.tabBars.buttons["Progress"].tap()
+        XCTAssertTrue(app.staticTexts["Weight trend"].firstMatch.waitForExistence(timeout: 10))
+        capture(app, "08-progress")
+        app.tabBars.buttons["Profile"].tap()
+        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
+        capture(app, "09-profile")
+
+        launch(app, scenario: "empty")
+        waitForTarget(app, calories: "0")
+        capture(app, "02-today-empty")
+        launch(app, scenario: "error")
+        XCTAssertTrue(app.buttons["Retry"].firstMatch.waitForExistence(timeout: 10))
+        capture(app, "11-today-error")
+        launch(app, scenario: "setup")
+        XCTAssertTrue(app.buttons["Get started"].waitForExistence(timeout: 10))
+        capture(app, "10-first-run")
+    }
+
+    @MainActor
+    private func launch(_ app: XCUIApplication, scenario: String) {
+        if app.state != .notRunning { app.terminate() }
+        app.launchArguments = scenario == "setup" ? ["--macromesh-onboarding-testing"] :
+            ["--macromesh-ui-testing", "--macromesh-skip-onboarding"]
+        app.launchArguments += ["-AppleLocale", "en_US"]
+        if let size = ProcessInfo.processInfo.environment["MACROMESH_TOUR_CONTENT_SIZE"] {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
+        }
+        app.launchEnvironment["CALORIE_COMPASS_BASE_URL"] = "http://127.0.0.1:8765/tour/\(scenario)"
+        app.launch()
+    }
+
+    @MainActor
+    private func waitForTarget(_ app: XCUIApplication, calories: String) {
+        let target = app.descendants(matching: .any).matching(identifier: "today-calorie-target").firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 10))
+        let match = NSPredicate { _, _ in
+            (target.value as? String)?.replacingOccurrences(of: ",", with: "")
+                .hasPrefix("\(calories) of ") == true
+        }
+        let ready = XCTNSPredicateExpectation(predicate: match, object: target)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
+    }
+
+    @MainActor
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<7 where !element.isHittable { app.swipeUp() }
+        XCTAssertTrue(element.isHittable)
+    }
+
+    @MainActor
+    private func capture(_ app: XCUIApplication, _ name: String) {
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = name
+        capture.lifetime = .keepAlways
+        add(capture)
+    }
+}
