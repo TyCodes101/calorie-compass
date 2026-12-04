@@ -66,7 +66,10 @@ enum MacroMeshTokens {
     static let surface = Color(uiColor: .secondarySystemGroupedBackground)
     static let surfaceRaised = Color(uiColor: .tertiarySystemGroupedBackground)
     static let textPrimary = Color(uiColor: .label)
-    static let textSecondary = Color(uiColor: .secondaryLabel)
+    static let textSecondary = adaptive(
+        light: UIColor(red: 0.34, green: 0.35, blue: 0.39, alpha: 1),
+        dark: UIColor(red: 0.74, green: 0.75, blue: 0.78, alpha: 1)
+    )
     static let textTertiary = Color(uiColor: .tertiaryLabel)
     static let separator = Color(uiColor: .separator)
     static let accent = primaryDark

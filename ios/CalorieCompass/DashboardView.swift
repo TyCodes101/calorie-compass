@@ -72,6 +72,7 @@ struct DashboardView: View {
     var targetRetryMessage: String? = nil
     var sessionStatus: SessionBannerModel?
     var dismissSessionStatus: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @EnvironmentObject private var sessionStore: SessionStore
@@ -240,7 +241,9 @@ struct DashboardView: View {
                             loggingToolLabel
                                 .glassEffect(.regular.interactive())
                         }
-                        Button(action: openLog) { logLabel }
+                        Button(action: openLog) {
+                            logLabel.foregroundStyle(MacroMeshTokens.onAccent)
+                        }
                             .buttonStyle(.glassProminent)
                             .buttonBorderShape(.capsule)
                             .tint(MacroMeshTokens.accent)
@@ -268,6 +271,7 @@ struct DashboardView: View {
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.horizontal, MacroMeshTokens.Space.md)
         .padding(.vertical, MacroMeshTokens.Space.xs)
+        .background { if dynamicTypeSize.isAccessibilitySize { MacroMeshTokens.groupedBackground } }
     }
 
     private var logLabel: some View {
