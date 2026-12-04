@@ -60,6 +60,7 @@ describe('USDA serving normalization', () => {
         quantityUnit: 'bar',
         unitHint: 'bar',
         brandHint: 'Example Foods',
+        requestedModifiers: [],
       },
     });
 
@@ -76,7 +77,7 @@ describe('USDA serving normalization', () => {
 
   it('preserves a leading-zero barcode and returns one natural serving', async () => {
     vi.stubEnv('USDA_FDC_API_KEY', 'usda-test-key');
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ foods: [brandedFood] }), {
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ foods: [brandedFood] }), {
       status: 200, headers: { 'content-type': 'application/json' },
     }));
     vi.stubGlobal('fetch', fetchMock as unknown as typeof fetch);
@@ -105,6 +106,7 @@ describe('USDA serving normalization', () => {
         quantityUnit: null,
         unitHint: null,
         brandHint: null,
+        requestedModifiers: [],
       },
     });
 
@@ -136,6 +138,7 @@ describe('USDA serving normalization', () => {
         quantityUnit: 'cup',
         unitHint: null,
         brandHint: null,
+        requestedModifiers: [],
       },
     });
 

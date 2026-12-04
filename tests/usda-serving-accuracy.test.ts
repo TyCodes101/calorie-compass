@@ -28,7 +28,7 @@ function usdaFood(food: FoodFixture) {
 
 function stubUsda(foods: FoodFixture[]) {
   vi.stubEnv('USDA_FDC_API_KEY', 'test-usda-key');
-  const fetchMock = vi.fn(async () => new Response(JSON.stringify({ foods: foods.map(usdaFood) }), {
+  const fetchMock = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ foods: foods.map(usdaFood) }), {
     status: 200,
     headers: { 'Content-Type': 'application/json' },
   }));

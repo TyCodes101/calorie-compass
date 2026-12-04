@@ -80,7 +80,7 @@ function assistantInput(overrides?: {
     },
     context: overrides?.context,
     conversationHistory: overrides?.conversationHistory,
-  };
+  } as unknown as Parameters<typeof runOpenAIFoodIntelligence>[0];
 }
 
 function scenarioIntent(overrides: {
@@ -192,6 +192,7 @@ describe('OpenAI food intelligence wrapper', () => {
   });
 
   it('maps structured intent into existing meal assistant decisions without trusting nutrition', () => {
+    // @ts-expect-error This fixture exercises legacy input that the mapper normalizes internally.
     const decision = mapFoodIntelligenceToMealAssistantDecision(baconatorIntent(), 'log Wendy baconnator');
 
     expect(decision).toMatchObject({
@@ -213,6 +214,7 @@ describe('OpenAI food intelligence wrapper', () => {
   });
 
   it('turns ambiguous low-confidence food into clarification instead of lookup', () => {
+    // @ts-expect-error The legacy ambiguity fixture has no mealContext before normalization.
     const decision = mapFoodIntelligenceToMealAssistantDecision({
       action: 'ask_clarification',
       confidence: 0.32,
@@ -279,7 +281,7 @@ describe('OpenAI food intelligence wrapper', () => {
       {
         apiKey: 'test-key',
         timeoutMs: 1,
-        createChatCompletion: vi.fn(() => new Promise((resolve) => setTimeout(() => resolve(completion(baconatorIntent())), 20))),
+        createChatCompletion: vi.fn(() => new Promise<ReturnType<typeof completion>>((resolve) => setTimeout(() => resolve(completion(baconatorIntent())), 20))),
       },
     );
 
@@ -374,6 +376,7 @@ describe('OpenAI food intelligence wrapper', () => {
   });
 
   it('drops model items for non-mutating actions so OpenAI cannot smuggle save-time food changes', () => {
+    // @ts-expect-error The mapper normalizes this legacy save intent before interpreting it.
     const decision = mapFoodIntelligenceToMealAssistantDecision({
       ...baconatorIntent(),
       action: 'confirm_save',
@@ -404,6 +407,7 @@ describe('OpenAI food intelligence wrapper', () => {
     ['generic chicken and asparagus', scenarioIntent({ rawText: '2 grilled chicken breasts and asparagus', normalizedName: '2 grilled chicken breasts and asparagus', foodType: 'generic', candidateQueries: ['grilled chicken breast asparagus'], quantity: { amount: 2, unit: 'breasts', servingText: '2 chicken breasts' } }), /grilled chicken breast asparagus/i],
     ['buttered corn on the cob', scenarioIntent({ rawText: 'buttered corn on the cob', normalizedName: 'buttered corn on the cob', foodType: 'generic', candidateQueries: ['buttered corn on the cob'] }), /buttered corn on the cob/i],
   ])('uses OpenAI intent as a lookup-only parsing layer for %s', (_name, intent, expectedQuery) => {
+    // @ts-expect-error These recorded lookup fixtures exercise legacy defaulting in the mapper.
     const decision = mapFoodIntelligenceToMealAssistantDecision(intent, intent.items[0]?.rawText ?? 'food');
 
     expect(decision.should_lookup_nutrition).toBe(true);
@@ -414,6 +418,7 @@ describe('OpenAI food intelligence wrapper', () => {
   });
 
   it.each(['breakfast sandwich', 'bowl', 'chicken sandwich'])('keeps ambiguous "%s" as clarification/review instead of random lookup', (prompt) => {
+    // @ts-expect-error The clarification fixture intentionally omits the normalized meal context.
     const decision = mapFoodIntelligenceToMealAssistantDecision({
       action: 'ask_clarification',
       confidence: 0.34,

@@ -199,3 +199,55 @@ describe('findings from the live 100-user run', () => {
     expect(items[0]!.food_name).not.toMatch(/pickled/i);
   });
 });
+
+describe('second live run findings', () => {
+  it('logs plain food phrases that look like dialogue to the regex detectors', async () => {
+    const tuna = await logWith('can of tuna in water', [
+      item('tuna in water', 1, 'can', { grams: 142, calories: 120, protein: 26, carbs: 0, fat: 1 }),
+    ], {});
+    expect(tuna.map((logged) => logged.food_name)).toEqual(['Tuna In Water']);
+
+    const popcorn = await logWith('medium movie theater popcorn', [
+      item('movie theater popcorn', 1, 'medium', { grams: 120, calories: 600, protein: 8, carbs: 60, fat: 35 }),
+    ], {});
+    expect(popcorn).toHaveLength(1);
+  });
+
+  it('logs "ate half" of a pizza instead of asking how many slices', async () => {
+    const items = await logWith('large pepperoni pizza, ate half', [
+      item('pepperoni pizza', 0.5, 'large pizza', { grams: 400, calories: 1150, protein: 48, carbs: 120, fat: 50 }),
+    ], {});
+    expect(items).toHaveLength(1);
+    expect(Math.round(items[0]!.calories)).toBe(1150);
+  });
+});
+
+describe('third live run findings', () => {
+  it('holds generic reference records to a tighter window (3 eggs at 264)', async () => {
+    const items = await logWith('3 eggs', [
+      item('eggs', 3, 'large', { grams: 150, calories: 216, protein: 19, carbs: 1, fat: 15 }),
+    ], {
+      eggs: createQaItem({ food_name: 'eggs, whole, cooked, NS as to cooking method', quantity: 3, unit: 'egg', calories: 264, protein: 19, carbs: 2, fat: 20 }),
+    });
+    expect(Math.round(items[0]!.calories)).toBe(216);
+  });
+
+  it('rejects a record whose head food is a different dish (meat sauce → ravioli)', async () => {
+    const items = await logWith('spaghetti with meat sauce', [
+      item('meat sauce', 0.5, 'cup', { grams: 125, calories: 180, protein: 10, carbs: 10, fat: 10 }),
+    ], {
+      'meat sauce': createQaItem({ food_name: 'Ravioli, meat-filled, with tomato sauce or meat sauce', quantity: 0.5, unit: 'cup', calories: 185, protein: 8, carbs: 20, fat: 8 }),
+    });
+    expect(items[0]!.food_name).not.toMatch(/ravioli/i);
+  });
+
+  it('keeps a USDA row whose head is only a category word', async () => {
+    const items = await logWith('4 oz salmon', [
+      item('salmon', 4, 'oz', { grams: 113, calories: 233, protein: 25, carbs: 0, fat: 14 }),
+    ], {
+      salmon: createQaItem({ food_name: 'Fish, salmon, Atlantic, cooked', quantity: 4, unit: 'oz', calories: 233, protein: 25, carbs: 0, fat: 14 }),
+    });
+    expect(items[0]!.food_name).toMatch(/salmon/i);
+    expect(items[0]!.source_type).not.toBe('AI_ESTIMATE');
+  });
+});

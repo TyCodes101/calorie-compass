@@ -4,9 +4,10 @@ import { boundedJson, BoundedBodyError, bodyErrorResponse } from '@/lib/rate-lim
 import { limits } from '@/lib/rate-limit/config';
 
 import { exchangeAppleAuthorizationCode } from '@/lib/auth/apple-account-tokens';
+import { isGuestUser } from '@/lib/auth-session';
 import { verifyAppleIdentityToken } from '@/lib/auth/apple-token-verification';
 import { getNativeAuthScaffoldStatus, validateNativeAppleAuthRequest } from '@/lib/auth/native-auth-contract';
-import { hasNativeSessionPersistence, issueNativeSessionForAppleIdentity } from '@/lib/auth/native-session';
+import { getUserForNativeSessionToken, hasNativeSessionPersistence, hashNativeSessionToken, issueNativeSessionForAppleIdentity } from '@/lib/auth/native-session';
 
 /** The shipped iOS bundle ID. Native Sign in with Apple tokens carry it as their audience. */
 const DEFAULT_NATIVE_APPLE_AUDIENCE = 'com.tycodes.macromate';
@@ -98,8 +99,14 @@ export async function POST(request: Request) {
     const appleRefreshToken = code
       ? await exchangeAppleAuthorizationCode(code, verification.identity.subject, verification.identity.audience)
       : null;
+    const guestToken = request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
+    const previousUser = await getUserForNativeSessionToken(guestToken);
+    const nativeGuest = guestToken && previousUser && isGuestUser(previousUser)
+      ? { userId: previousUser.id, tokenHash: hashNativeSessionToken(guestToken) }
+      : undefined;
     const issued = await issueNativeSessionForAppleIdentity({
       identity: verification.identity,
+      nativeGuest,
       ...(appleRefreshToken ? { appleRefreshToken } : {}),
     });
     return NextResponse.json({

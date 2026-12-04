@@ -247,6 +247,7 @@ describe('nutrition accuracy engine', () => {
               carbs: 27,
               fat: 0,
               source_name: 'USDA FoodData Central',
+              // @ts-expect-error The test intentionally exercises an unsupported provider label.
               confidence_label: 'High confidence',
             }),
           ])),

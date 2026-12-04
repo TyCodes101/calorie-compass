@@ -47,6 +47,21 @@ model RateLimitCounter {
   @@index([windowStart])
 }
 
+model AppEvent {
+  id         String   @id @default(cuid())
+  installId  String
+  name       String
+  props      Json     @default("{}")
+  appVersion String?
+  build      String?
+  platform   String
+  occurredAt DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([name, createdAt])
+  @@index([installId, createdAt])
+}
+
 model User {
   id            String         @id @default(cuid())
   name          String

@@ -3,7 +3,7 @@ import { globalAiLimit, limits } from './config';
 import { clientIp, rateIdentity } from './identity';
 
 export const AI_BUSY = 'AI logging is busy right now. You can still search, scan, or enter a food manually.';
-export type Policy = 'ai' | 'lookup' | 'write' | 'guest' | 'diagnostics';
+export type Policy = 'ai' | 'lookup' | 'write' | 'guest' | 'diagnostics' | 'events';
 const burst = memoryStore();
 const previews = memoryStore();
 const development = memoryStore();
@@ -36,6 +36,7 @@ export async function limitRequest(
     lookup: [['lookup:ip:' + ip, minute, limits.lookupIpMinute], ['lookup:user:' + user, minute, limits.lookupUserMinute]],
     write: [['write:ip:' + ip, minute, limits.writeIpMinute], ['write:user:' + user, minute, limits.writeUserMinute]],
     diagnostics: [['diagnostics:ip:' + ip, minute, limits.diagnosticsIpMinute]],
+    events: [['events:ip:' + ip, minute, 120], ['events:install:' + user, minute, 12], ['events:install:' + user, day, 360]],
   }[policy] as Array<[string, number, number, boolean?]>;
   const store = options.store ?? (process.env.VERCEL_ENV === 'preview' ? previews
     : process.env.NODE_ENV === 'test' || (!process.env.DATABASE_URL && process.env.VERCEL_ENV !== 'production') ? development

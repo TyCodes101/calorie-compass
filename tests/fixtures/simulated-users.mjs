@@ -18,7 +18,7 @@ export const simulatedUsers = [
   ] },
   { id: 'u002', who: 'nurse on night shift, typos', meals: [
     { text: 'chik fil a sandwhich and waffle fries', items: [f('chick.?fil.?a|chicken sandwich', 380, 500), f('waffle', 300, 480)] },
-    { text: 'large coffee w creamer', items: [f('coffee', 20, 120), f('cream', 0, 120)] },
+    { text: 'large coffee w creamer', items: [f('coffee', 0, 150), f('cream', 0, 120)], total: [15, 150] },
   ] },
   { id: 'u003', who: 'dad, logs for the whole meal', meals: [
     { text: 'taco bell crunchwrap supreme and a crunchy taco', items: [f('crunchwrap', 480, 580), f('crunchy taco|taco', 140, 200)] },
@@ -66,7 +66,7 @@ export const simulatedUsers = [
     { text: '3 pancakes with syrup and 2 strips of bacon', items: [f('pancake', 250, 600), f('syrup', 50, 220), f('bacon', 70, 120)] },
   ] },
   { id: 'u015', who: 'keto dieter', meals: [
-    { text: '3 eggs fried in butter and avocado', items: [f('egg', 210, 330), f('butter', 30, 110), f('avocado', 110, 330)] },
+    { text: '3 eggs fried in butter and avocado', items: [f('egg', 210, 330), f('butter|fried egg', 30, 110), f('avocado', 110, 330)] },
     { text: 'string cheese', items: [f('string cheese|mozzarella', 70, 90)] },
   ] },
   { id: 'u016', who: 'student, cereal', meals: [
@@ -95,7 +95,7 @@ export const simulatedUsers = [
     { text: 'baked salmon fillet with a sweet potato', items: [f('salmon', 230, 470), f('sweet potato', 90, 200)] },
   ] },
   { id: 'u023', who: 'italian family dinner', meals: [
-    { text: 'spaghetti with meat sauce', items: [f('spaghetti|pasta', 250, 700)] },
+    { text: 'spaghetti with meat sauce', items: [f('spaghetti|pasta', 150, 700), f('sauce|spaghetti|pasta', 0, 350)], total: [300, 800] },
     { text: 'glass of red wine', items: [f('wine', 110, 140)] },
   ] },
   { id: 'u024', who: 'steak night', meals: [
@@ -108,7 +108,7 @@ export const simulatedUsers = [
     { text: '4oz 93/7 ground turkey with 1 cup brown rice', items: [f('turkey', 140, 240), f('brown rice|rice', 200, 250)] },
   ] },
   { id: 'u027', who: 'quick lunch', meals: [
-    { text: 'turkey sandwich on wheat with mayo', items: [f('turkey', 200, 450)] },
+    { text: 'turkey sandwich on wheat with mayo', items: [f('turkey', 200, 450), f('mayo|turkey', 0, 110)] },
     { text: 'an apple', items: [f('apple', 70, 125)] },
   ] },
   { id: 'u028', who: 'soup and salad', meals: [

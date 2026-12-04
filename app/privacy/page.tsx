@@ -54,9 +54,28 @@ const sections: { heading: string; body: React.ReactNode }[] = [
     heading: 'How we use it',
     body: (
       <p>
-        Only to run the app: to turn your meal descriptions into nutrition estimates, save and show your history and
+        We use account and meal data to turn your descriptions into nutrition estimates, save and show your history and
         progress, and keep your account working across sessions. Your data is not used to train AI models by us.
       </p>
+    ),
+  },
+  {
+    heading: 'Usage statistics',
+    body: (
+      <div className="space-y-3">
+        <p>
+          MacroMesh measures app opens, setup progress, AI consent choices, meal reviews and saves, save failures,
+          corrections, reminder use, sign-in and deletion, and rating prompts. Events include a random install ID,
+          app version, build, event time, and coarse categories such as input method or a count range. App opens
+          and meal saves also include your calendar date to measure return visits.
+        </p>
+        <p>
+          Usage records are independent of your account. They contain no meal text, food names, nutrition values,
+          name, email, account ID, IP address, or advertising ID. We keep them for up to 400 days and use them to
+          improve MacroMesh. Turn off Share anonymous usage stats in Profile → Privacy &amp; About to stop sharing
+          and clear usage events waiting to send.
+        </p>
+      </div>
     ),
   },
   {

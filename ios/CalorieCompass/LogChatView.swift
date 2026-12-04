@@ -6,6 +6,7 @@
 //
 import AVFoundation
 import PhotosUI
+import StoreKit
 import SwiftUI
 import UIKit
 import Vision
@@ -280,6 +281,10 @@ enum LearnedMealSuggestionBuilder {
 }
 
 struct LogChatView: View {
+    @Environment(\.requestReview) private var requestReview
+    @AppStorage(OnboardingState.exampleKey) private var showSetupExamples = false
+    @State private var reviewSource = MealUsageSource.chat
+    @State private var initialReviewItems: [MealRequestItem] = []
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var messages: [MealAssistantTranscriptMessage] = []
@@ -311,6 +316,7 @@ struct LogChatView: View {
     @State private var composerHeight: CGFloat = 0
     @FocusState private var mealInputFocused: Bool
     private let stabilityReporter = ConsoleStabilityReporter()
+    private let showingOnboarding: Bool
     private let bottomAnchorID = "meal-log-bottom-anchor"
     private let reviewCardAnchorID = "meal-review-card-anchor"
     private let composerContentGap: CGFloat = 20
@@ -319,12 +325,14 @@ struct LogChatView: View {
     init(
         previewMessages: [MealAssistantTranscriptMessage] = [],
         previewReviewItems: [MealItem] = [],
-        previewMealType: String = "snack"
+        previewMealType: String = "snack",
+        showingOnboarding: Bool = false
     ) {
         _messages = State(initialValue: previewMessages)
         _reviewItems = State(initialValue: previewReviewItems)
         _showReviewCard = State(initialValue: !previewReviewItems.isEmpty)
         _selectedMealType = State(initialValue: previewMealType)
+        self.showingOnboarding = showingOnboarding
     }
 
     var body: some View {
@@ -340,6 +348,9 @@ struct LogChatView: View {
                                 subtitle: "Describe the meal naturally. Review every item before anything is saved."
                             )
                             if messages.isEmpty && !showReviewCard {
+                                if showSetupExamples && inputText.isEmpty && aiConsent != .denied {
+                                    setupExamples
+                                }
                                 introCard
                             }
                             ForEach(Array(messages.enumerated()), id: \.offset) { _, msg in
@@ -411,6 +422,7 @@ struct LogChatView: View {
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
             .onAppear(perform: loadReusableMeals)
+            .onChange(of: inputText) { _, value in if !value.isEmpty { showSetupExamples = false } }
             .onReceive(NotificationCenter.default.publisher(for: .macroMeshOpenLogTool)) { notification in
                 guard let launch = notification.object as? LogToolLaunch else { return }
                 activeSheet = launch.sheet
@@ -448,7 +460,7 @@ struct LogChatView: View {
                     }
                 case .barcode(let prefersCamera):
                     BarcodeLookupSheet(prefersCamera: prefersCamera) { result in
-                        reviewSearchResult(result, assistantText: "Found \(result.name) from barcode lookup. Review before saving.")
+                        reviewSearchResult(result, source: .barcode, assistantText: "Found \(result.name) from barcode lookup. Review before saving.")
                     } onCreateCustomFood: { barcode in
                         activeSheet = .customFood(barcode: barcode)
                     } onQuickAdd: { barcode in
@@ -468,12 +480,13 @@ struct LogChatView: View {
                             confidenceScore: 0.72,
                             rawText: "Manual Quick Add",
                             sourceReusableMealId: nil,
+                            source: .quickAdd,
                             assistantText: "Manual Quick Add is ready. Review it before saving."
                         )
                     }
                 case .customFood(let barcode, let name):
                     CustomFoodEditorSheet(initialBarcode: barcode, initialName: name) { result in
-                        reviewSearchResult(result, assistantText: "Custom food saved. Review it before adding to your log.")
+                        reviewSearchResult(result, source: .custom, assistantText: "Custom food saved. Review it before adding to your log.")
                         loadReusableMeals()
                     }
                 case .aiConsent:
@@ -484,11 +497,13 @@ struct LogChatView: View {
                         Link("Privacy policy", destination: AppConfig.privacyPolicyURL)
                         Button("Allow AI logging") {
                             aiConsent = .granted
+                            Telemetry.shared.record(.consent, ["granted": .flag(true)])
                             activeSheet = nil
                         }
                         .buttonStyle(PrimaryCTAButtonStyle())
                         Button("Not now") {
                             aiConsent = .denied
+                            Telemetry.shared.record(.consent, ["granted": .flag(false)])
                             activeSheet = nil
                         }
                         .buttonStyle(SecondaryCTAButtonStyle())
@@ -502,6 +517,7 @@ struct LogChatView: View {
                             confidenceScore: 0.72,
                             rawText: "Nutrition label manual entry",
                             sourceReusableMealId: nil,
+                            source: .label,
                             assistantText: "Nutrition label values are ready. Review them before saving."
                         )
                     } onQuickAdd: {
@@ -565,6 +581,26 @@ struct LogChatView: View {
                 }
                 LogActionButton(title: LogToolCatalog.cameraToolTitles[1], icon: "doc.text.viewfinder") {
                     activeSheet = .nutritionLabel()
+                }
+            }
+        }
+    }
+
+    private var setupExamples: some View {
+        AppCard {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Try an example").font(.headline)
+                    Spacer()
+                    Button("Dismiss") { showSetupExamples = false }
+                        .frame(minHeight: 44)
+                }
+                ForEach(["2 eggs and toast", "Chipotle chicken bowl", "Greek yogurt with berries"], id: \.self) { example in
+                    Button(example) {
+                        showSetupExamples = false
+                        NotificationCenter.default.post(name: .macroMeshPrefillLogText, object: example)
+                    }
+                    .frame(minHeight: 44)
                 }
             }
         }
@@ -718,13 +754,14 @@ struct LogChatView: View {
         }
     }
 
-    private func reviewSearchResult(_ result: FoodSearchResult, assistantText: String) {
+    private func reviewSearchResult(_ result: FoodSearchResult, source: MealUsageSource = .search, assistantText: String) {
         beginReview(
             items: result.reviewItems,
             mealType: result.mealType,
             confidenceScore: result.confidenceScore,
             rawText: result.name,
             sourceReusableMealId: result.sourceReusableMealId,
+            source: source,
             assistantText: assistantText
         )
     }
@@ -735,6 +772,7 @@ struct LogChatView: View {
         confidenceScore: Double,
         rawText: String,
         sourceReusableMealId: String?,
+        source: MealUsageSource,
         assistantText: String
     ) {
         let normalizedMealType = ["breakfast", "lunch", "dinner", "snack"].contains(mealType) ? mealType : selectedMealType
@@ -753,9 +791,16 @@ struct LogChatView: View {
         quickActionMessage = "Ready for review."
         messages.append(MealAssistantTranscriptMessage(role: "assistant", text: assistantText))
         if !reviewItems.isEmpty {
+            recordReview(source: source)
             UIAccessibility.post(notification: .announcement, argument: "Meal review ready with \(reviewItems.count) item\(reviewItems.count == 1 ? "" : "s")")
         }
         activeSheet = nil
+    }
+
+    private func recordReview(source: MealUsageSource) {
+        reviewSource = source
+        initialReviewItems = reviewItems.map { $0.asMealRequestItem() }
+        Telemetry.shared.record(.review, source.properties(count: reviewItems.count))
     }
 
     private func saveRecipe() {
@@ -809,6 +854,7 @@ struct LogChatView: View {
                         confidenceScore: response.confidenceScore,
                         rawText: meal.rawText ?? meal.title,
                         sourceReusableMealId: label == "favorite" ? meal.id : nil,
+                        source: .repeatMeal,
                         assistantText: "Refreshed \(meal.title). Review it before saving."
                     )
                 case .failure:
@@ -818,6 +864,7 @@ struct LogChatView: View {
                         confidenceScore: min(meal.confidenceScore ?? 0.82, 0.7),
                         rawText: meal.rawText ?? meal.title,
                         sourceReusableMealId: label == "favorite" ? meal.id : nil,
+                        source: .repeatMeal,
                         assistantText: "I couldn't refresh the database match, so I kept your previously confirmed values for review."
                     )
                 }
@@ -921,6 +968,7 @@ struct LogChatView: View {
                         syncActiveMealItems(reviewItems)
                     }
                     showReviewCard = !reviewItems.isEmpty && resp.next_state.saved == false
+                    if showReviewCard && (activeItemsBeforeResponse.isEmpty || startsNewDraft) { recordReview(source: .chat) }
                     if resp.next_state.saved {
                         reviewItems.removeAll()
                         NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
@@ -1042,6 +1090,9 @@ struct LogChatView: View {
                 switch result {
                 case .success:
                     recentSavedMeal = nil
+                    MealReminderScheduler.shared.didDelete(id: mealID)
+                    Telemetry.shared.record(.corrected, ["kind": .text("delete")])
+                    MealRatingPrompt.recordCorrection()
                     assistantState = MealAssistantState()
                     reviewItems.removeAll()
                     showReviewCard = false
@@ -1097,6 +1148,7 @@ struct LogChatView: View {
             }
             return
         }
+        let recovering = saveError != nil || error != nil
         isSavingMeal = true
         saveError = nil
         error = nil
@@ -1115,7 +1167,11 @@ struct LogChatView: View {
             date: nil,
             items: requestItems
         )
-        BackendService.saveConfirmedMeal(request: req) { result in
+        let source = reviewSource
+        let edited = !initialReviewItems.isEmpty && initialReviewItems != requestItems
+        BackendService.saveConfirmedMeal(request: req, onFailure: { category in
+            DispatchQueue.main.async { Telemetry.shared.record(.saveFailed, ["category": .text(category)]) }
+        }) { result in
             DispatchQueue.main.async {
                 isSavingMeal = false
                 switch result {
@@ -1138,6 +1194,18 @@ struct LogChatView: View {
                     messages.append(MealAssistantTranscriptMessage(role: "assistant", text: "Saved. Ready for the next one?"))
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     UIAccessibility.post(notification: .announcement, argument: "Meal saved")
+                    if let id = response.meal?.id ?? response.existingMealId, response.localOnly != true {
+                        MealReminderScheduler.shared.didSave(type: response.meal?.mealType ?? req.meal_type,
+                            id: id, date: response.meal?.localMealDate ?? Date())
+                    }
+                    if response.localOnly != true && (response.meal != nil || response.existingMealId != nil) {
+                        Telemetry.shared.savedMeal(source: source, count: requestItems.count, edited: edited)
+                        if MealRatingPrompt.successfulSave(onboarding: showingOnboarding,
+                            recovering: recovering || response.existingMealId != nil, corrected: edited) {
+                            Telemetry.shared.record(.reviewPrompt)
+                            requestReview()
+                        }
+                    }
                     NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
                     loadReusableMeals()
                 case .failure(let err):

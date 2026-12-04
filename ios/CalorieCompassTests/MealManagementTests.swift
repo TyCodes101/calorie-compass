@@ -1316,7 +1316,7 @@ final class NativeSessionStateTests: XCTestCase {
         let state = NativeSessionState.fromSessionResponse(SessionResponse(account: nil, user: nil))
 
         if case .unauthenticated(let message) = state {
-            XCTAssertTrue(message.contains("Native sign-in is not available"))
+            XCTAssertTrue(message.contains("couldn’t find an active session"))
         } else {
             XCTFail("Expected unauthenticated state")
         }

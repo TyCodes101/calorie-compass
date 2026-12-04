@@ -94,7 +94,7 @@ describe('provider HTTP client', () => {
     const error = await pending;
     expect(error).toBeInstanceOf(NutritionProviderError);
     expect(JSON.stringify(error)).not.toContain(secret);
-    expect(error.message).not.toContain(secret);
+    expect((error as NutritionProviderError).message).not.toContain(secret);
     expect(consoleSpy).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     consoleSpy.mockRestore();

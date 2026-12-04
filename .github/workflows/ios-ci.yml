@@ -1,9 +1,11 @@
 name: iOS CI
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
+      - codex/first-week
       - feature/ios-phase3-meal-management
       - feature/ios-phase4-app-store-polish
       - feature/ios-phase4d-stabilization
@@ -17,7 +19,7 @@ on:
       - feature/ios-phase4b-native-auth
 
 concurrency:
-  group: ios-ci-${{ github.event.pull_request.number || github.ref }}
+  group: ios-ci-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -131,6 +133,43 @@ jobs:
             -resultBundlePath ios-ui-test-results.xcresult \
             test | tee ios-ui-test.log
 
+      - name: Test first-week onboarding
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          node scripts/ios/onboarding-ui-mock.mjs &
+          trap 'kill "$!"' EXIT
+          for attempt in {1..20}; do
+            if curl --silent --fail 'http://127.0.0.1:8766/health/api/session' >/dev/null; then break; fi
+            sleep 0.25
+          done
+          curl --silent --fail 'http://127.0.0.1:8766/health/api/session' >/dev/null
+          xcodebuild \
+            -project ios/CalorieCompass/CalorieCompass.xcodeproj \
+            -scheme CalorieCompass \
+            -destination '${{ steps.simulator.outputs.destination }}' \
+            -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 180 \
+            -only-testing:CalorieCompassUITests/OnboardingUITests \
+            -resultBundlePath ios-onboarding-results.xcresult \
+            test | tee ios-onboarding.log
+
+      - name: Export first-week screenshots
+        if: always()
+        run: |
+          if [ -d ios-onboarding-results.xcresult ]; then
+            xcrun xcresulttool export attachments --path ios-onboarding-results.xcresult --output-path first-week-screenshots
+          fi
+
+      - name: Upload first-week screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: first-week-screenshots
+          path: first-week-screenshots
+          if-no-files-found: ignore
+
       - name: Upload iOS logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -142,4 +181,6 @@ jobs:
             ios-unit-test-results.xcresult
             ios-ui-test.log
             ios-ui-test-results.xcresult
+            ios-onboarding.log
+            ios-onboarding-results.xcresult
             food-intelligence-ui-server.log

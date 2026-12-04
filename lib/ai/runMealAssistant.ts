@@ -1712,6 +1712,12 @@ function isNonMutatingIntent(intent: MealAssistantModelOutput['intent']) {
   );
 }
 
+// The AI parser read the message as food and sized every item. Regex dialogue detectors misfire on
+// plain food phrases ("can of tuna in water" reads as "can I..."), so they must not override it.
+function parserFoundFood(items: MealAssistantItem[]) {
+  return items.length > 0 && items.every((item) => Boolean(item.estimate));
+}
+
 function shouldLookupNutritionForDecision(decision: MealAssistantModelOutput, message: string) {
   if (!decision.should_lookup_nutrition) {
     return false;
@@ -1721,7 +1727,7 @@ function shouldLookupNutritionForDecision(decision: MealAssistantModelOutput, me
     return false;
   }
 
-  if (isNonMutatingIntent(decision.intent) || isNonFoodDialogueMessage(message)) {
+  if (isNonMutatingIntent(decision.intent) || (isNonFoodDialogueMessage(message) && !parserFoundFood(decision.items))) {
     return false;
   }
 
@@ -4525,6 +4531,14 @@ function shouldAskPizzaPortion(message: string, items: MealAssistantItem[]) {
     return false;
   }
   if (/\b(?:whole|entire)\s+(?:little caesars\s+|cheese\s+|pepperoni\s+)?(?:pizza|pie)\b/.test(normalized)) {
+    return false;
+  }
+  // "ate half", "a quarter of", "1/2 a large" already say the portion.
+  if (/\b(?:half|quarter|third|1\/2|1\/4|1\/3|2\/3|3\/4)\b/.test(normalized)) {
+    return false;
+  }
+  // The AI parser already sized the portion.
+  if (items.length && items.every((item) => Boolean(item.estimate))) {
     return false;
   }
   return items.length <= 1;
@@ -10074,10 +10088,33 @@ function buildModelEstimateItem(item: MealAssistantItem, reason: string): Parsed
 
 // Two calorie figures for the same portion "agree" when they are within 60 kcal or a 1.67x ratio.
 // Database records and a careful estimate land well inside that; a wrong food or a wrong serving basis does not.
-function caloriesAgree(a: number, b: number) {
-  // Within 30 kcal, or within 25% of the larger value. The live 100-user run showed a looser
-  // window kept records that were plainly the wrong portion (4 oz salmon at 311, a slice of toast at 42).
-  return Math.abs(a - b) <= Math.max(30, 0.25 * Math.max(a, b));
+function caloriesAgree(a: number, b: number, strict = false) {
+  // Official restaurant and branded records: within 30 kcal or 25% of the larger value.
+  // Generic reference records (USDA "NFS" rows, per-100 g servings) drift more, so they must land
+  // within 20 kcal or 15%. The live runs kept toast at 42, 3 eggs at 264, tomato soup at 47 and a
+  // peanut butter sandwich at 458 under the looser window.
+  const [floor, ratio] = strict ? [20, 0.15] : [30, 0.25];
+  return Math.abs(a - b) <= Math.max(floor, ratio * Math.max(a, b));
+}
+
+function isGenericReferenceRecord(item: ParsedFoodItem) {
+  if (item.source_type === 'OFFICIAL_RESTAURANT' || item.confidence_label === 'Verified') return false;
+  return !['exact_barcode', 'exact_branded', 'exact_restaurant'].includes(item.match_type ?? '');
+}
+
+// USDA rows put the main food first ("Ravioli, meat-filled, with ... meat sauce"). When that head
+// food is not something the user said, the record is a different dish, unless the head is only a
+// category word ("Fish, salmon", "Soup, tomato").
+const usdaCategoryHeads = new Set(['fish', 'soup', 'soups', 'beverages', 'beverage', 'cereals', 'cereal', 'candies', 'cheese', 'snacks', 'spices', 'sauce', 'beef', 'pork', 'chicken', 'turkey', 'lamb', 'egg', 'eggs', 'bread', 'crackers', 'cookies', 'pasta', 'rice', 'nuts', 'seeds', 'fruit', 'vegetables', 'milk', 'yogurt', 'sandwich', 'pizza', 'potatoes', 'potato', 'babyfood', 'alcoholic', 'coffee', 'tea', 'juice', 'oil', 'salad', 'dressing', 'fast', 'restaurant']);
+
+function recordHeadIsDifferentFood(query: string, recordName: string) {
+  if (!recordName.includes(',')) return false;
+  const head = recordName.split(',')[0]!.toLowerCase().replace(/[^a-z ]+/g, ' ').trim();
+  const headWords = head.split(/\s+/).filter(Boolean);
+  if (!headWords.length || headWords.some((word) => usdaCategoryHeads.has(word))) return false;
+  const queryText = query.toLowerCase();
+  const stem = (word: string) => word.replace(/(?:es|s)$/, '');
+  return !headWords.some((word) => queryText.includes(stem(word)));
 }
 
 // Preparation words that change the food when the user never said them.
@@ -10138,14 +10175,15 @@ function reconcileWithModelEstimate(item: MealAssistantItem, resolvedItems: Pars
   const cleanItem = removeInternalGuardrailModifiers(item);
   const query = [cleanItem.brand ?? '', cleanItem.name].filter(Boolean).join(' ');
   const identityProblems = foodIdentityViolations(query, resolved.food_name);
-  if (identityProblems.length || recordAddsUnrequestedPrep(query, resolved.food_name)) {
+  if (identityProblems.length || recordAddsUnrequestedPrep(query, resolved.food_name) || recordHeadIsDifferentFood(query, resolved.food_name)) {
     return [buildModelEstimateItem(item, `The closest database record (${resolved.food_name}) was a different food, so this is an estimate.`) ?? resolved];
   }
 
-  if (caloriesAgree(resolved.calories, estimate.calories)) return resolvedItems;
+  const strict = isGenericReferenceRecord(resolved);
+  if (caloriesAgree(resolved.calories, estimate.calories, strict)) return resolvedItems;
 
   const rescaled = estimate.grams ? rescaleToEstimatedWeight(resolved, estimate.grams) : null;
-  if (rescaled && caloriesAgree(rescaled.calories, estimate.calories)) return [rescaled];
+  if (rescaled && caloriesAgree(rescaled.calories, estimate.calories, strict)) return [rescaled];
 
   return [buildModelEstimateItem(
     item,
@@ -10183,9 +10221,9 @@ async function resolveAssistantItemsWithClarification(
   options: ResolveAssistantItemsOptions = {},
 ): Promise<ResolveAssistantItemsResult> {
   const resolved: ParsedFoodItem[] = [];
-  const safeItems = !options.forceFoodItems && isNonFoodDialogueMessage(message)
+  const safeItems = !options.forceFoodItems && isNonFoodDialogueMessage(message) && !parserFoundFood(items)
     ? []
-    : items.filter((item) => options.forceFoodItems || !isUnsafeLookupItem(item, message));
+    : items.filter((item) => options.forceFoodItems || Boolean(item.estimate) || !isUnsafeLookupItem(item, message));
 
   const trustedMessageResponse = !options.forceFoodItems && messageNeedsForcedTrustedCatalogMatch(message)
     ? getTrustedCatalogEstimate(message, mealType)
@@ -10405,10 +10443,10 @@ function buildReplyFromItems(args: {
 }
 
 function guardAssistantDecision(decision: MealAssistantModelOutput, input: MealAssistantRunInput): MealAssistantModelOutput {
-  const safeItems = decision.items.filter((item) => !isUnsafeLookupItem(item, input.message));
+  const safeItems = decision.items.filter((item) => Boolean(item.estimate) || !isUnsafeLookupItem(item, input.message));
   const sanitizedOperations = decision.operations?.map((operation) => ({
     ...operation,
-    items: operation.items.filter((item) => !isUnsafeLookupItem(item, input.message)),
+    items: operation.items.filter((item) => Boolean(item.estimate) || !isUnsafeLookupItem(item, input.message)),
   })) ?? [];
   const safeOperations = sanitizedOperations.filter((operation) =>
     operation.should_save_meal ||
@@ -10425,7 +10463,8 @@ function guardAssistantDecision(decision: MealAssistantModelOutput, input: MealA
     decision.contains_quantity_update === true ||
     decision.action === 'remove_item';
   const isReplacementClarification = isFoodReplacementClarification(input.message, input.state);
-  const isNonFoodDialogue = isNonFoodDialogueMessage(input.message) && !isReplacementClarification;
+  const isNonFoodDialogue = isNonFoodDialogueMessage(input.message) && !isReplacementClarification
+    && !(decision.contains_food_to_log !== false && parserFoundFood(decision.items));
   const scopedModifierItems = isScopedFoodModifierMessage(input.message)
     ? buildScopedModifierItems(input.message, input.state)
     : [];
@@ -10518,6 +10557,27 @@ function guardAssistantDecision(decision: MealAssistantModelOutput, input: MealA
   };
 }
 
+function estimateMatchKey(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// Decision repairs rebuild items and can drop the parser's portion estimate. Put it back on any
+// item whose name still matches a parsed item, so the record check and estimate fallback still run.
+function reattachParserEstimates(decision: MealAssistantModelOutput, parserItems: MealAssistantItem[]): MealAssistantModelOutput {
+  const withEstimates = parserItems.filter((item) => item.estimate);
+  if (!withEstimates.length || !decision.items.some((item) => !item.estimate)) return decision;
+  const items = decision.items.map((item) => {
+    if (item.estimate) return item;
+    const key = estimateMatchKey(item.name);
+    const match = withEstimates.find((parsed) => estimateMatchKey(parsed.name) === key)
+      ?? (withEstimates.length === decision.items.length ? withEstimates[decision.items.indexOf(item)] : undefined);
+    if (!match) return item;
+    const sameQuantity = (match.quantity ?? 1) === (item.quantity ?? 1) && (match.unit ?? null) === (item.unit ?? null);
+    return sameQuantity ? { ...item, estimate: match.estimate } : item;
+  });
+  return { ...decision, items };
+}
+
 function repairCollapsedMealDecision(
   decision: MealAssistantModelOutput,
   input: MealAssistantRunInput,
@@ -10528,6 +10588,12 @@ function repairCollapsedMealDecision(
     || !decision.contains_food_to_log
     || !['new_food_item', 'add_to_current_meal', 'clarification_answer'].includes(decision.intent)
   ) {
+    return decision;
+  }
+
+  // The AI parser's split is the source of truth when it estimated every item; the regex
+  // decomposition would replace those items with bare words and drop the estimates.
+  if (decision.items.length && decision.items.every((item) => Boolean(item.estimate))) {
     return decision;
   }
 
@@ -11314,9 +11380,11 @@ export async function runMealAssistant(
   let decision = dependencies.classify
     ? await classify(classifierInput)
     : await classify(classifierInput, trace);
+  const parserItems = decision.items;
   decision = normalizeAssistantDecision(decision, workingInput);
   decision = guardAssistantDecision(decision, workingInput);
   decision = repairCollapsedMealDecision(decision, workingInput, state);
+  decision = reattachParserEstimates(decision, parserItems);
   if (state.pendingClarification && decision.intent === 'new_food_item' && decision.should_lookup_nutrition) {
     decision = {
       ...decision,

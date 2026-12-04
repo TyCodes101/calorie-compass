@@ -66,6 +66,7 @@ function aiClient(row: CorpusCase, mode: Mode): FoodSearchAiClient {
   const correctName = row.correct?.[0];
   return {
     resolveQuery: () => null,
+    // @ts-expect-error The adversarial fixture supplies an ordering without the optional runtime ranking hints.
     rankCandidates: ({ candidates }) => ({
       orderedCandidateIds: [...candidates]
         .sort((left, right) => Number(left.name === correctName) - Number(right.name === correctName))

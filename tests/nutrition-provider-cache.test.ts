@@ -29,7 +29,7 @@ describe('nutrition provider cache', () => {
     const load = vi.fn(() => new Promise<{ name: string }>((resolve) => { resolveLoad = resolve; }));
     const first = withProviderCache({ key: 'test:coalesce', ttlMs: 1_000, load });
     const second = withProviderCache({ key: 'test:coalesce', ttlMs: 1_000, load });
-    resolveLoad?.({ name: 'rice' });
+    (resolveLoad as ((value: { name: string }) => void) | null)?.({ name: 'rice' });
     expect((await first).value).toEqual({ name: 'rice' });
     expect((await second).outcome).toBe('coalesced');
     expect(load).toHaveBeenCalledTimes(1);
