@@ -262,6 +262,24 @@ describe('native Apple auth route safety', () => {
       prismaMocks.tx.nativeSession.create.mock.invocationCallOrder[0],
     );
   });
+
+  it('still signs in when a concurrent request already consumed the guest credential', async () => {
+    const { token, jwks } = createRouteJwt();
+    vi.stubEnv('APPLE_AUTH_AUDIENCE', 'com.caloriecompass.ios');
+    vi.stubEnv('DATABASE_URL', 'postgresql://unit-test');
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(jwks)));
+    const guest = { id: 'apple-upgrade-guest-race', email: null, demo: true };
+    prismaMocks.prisma.nativeSession.findUnique.mockResolvedValueOnce({
+      user: guest, revokedAt: null, expiresAt: new Date(Date.now() + 60_000),
+    });
+    prismaMocks.tx.user.findUnique.mockResolvedValueOnce(guest);
+    prismaMocks.tx.nativeSession.updateMany.mockResolvedValueOnce({ count: 0 });
+
+    const response = await postAppleAuth({ provider: 'apple', identityToken: token, userId: 'ignored-client-id' }, 'native-guest-race');
+    expect(response.status).toBe(200);
+    expect(prismaMocks.tx.meal.updateMany).not.toHaveBeenCalled();
+    expect(prismaMocks.tx.nativeSession.create).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('native logout contract', () => {

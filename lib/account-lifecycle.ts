@@ -276,10 +276,10 @@ export async function migrateVerifiedNativeGuest(
   guest: NativeGuestUpgrade,
   now: Date,
 ) {
-  const result = await moveGuestData(tx, accountUserId, { nativeGuest: guest, now });
-  if (result.status !== 'migrated' && result.status !== 'already_migrated') {
-    throw new Error('Native guest transfer could not be completed.');
-  }
+  // A guest credential that was already consumed (for example by a second, concurrent
+  // sign-in tap) moves nothing, but must not fail the Apple sign-in itself.
+  // Database errors still throw and roll back the whole transaction.
+  return moveGuestData(tx, accountUserId, { nativeGuest: guest, now });
 }
 
 async function moveGuestData(
