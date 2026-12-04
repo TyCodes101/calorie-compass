@@ -628,12 +628,12 @@ export function AccountSettingsForm({ initial, account }: { initial: ProfileSett
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `calorie-compass-export-${new Date().toISOString().slice(0, 10)}.json`;
+      link.download = `macromesh-export-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-      setDataActionNotice('Export ready. Your meal history snapshot downloaded as JSON.');
+      setDataActionNotice('Export downloaded. It has your profile, meals, favorites and weigh-ins as a JSON file.');
     } catch {
       setDataActionNotice('We couldn’t export your data right now. Please try again.');
     } finally {

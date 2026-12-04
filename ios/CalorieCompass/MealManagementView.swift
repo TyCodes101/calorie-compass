@@ -4,6 +4,7 @@ import SwiftUI
 
 extension Notification.Name {
     static let calorieCompassMealsDidChange = Notification.Name("calorieCompassMealsDidChange")
+    static let calorieCompassMealMutationFailed = Notification.Name("calorieCompassMealMutationFailed")
 }
 
 enum MealTypeOption: String, CaseIterable, Identifiable {
@@ -282,6 +283,90 @@ struct MealRow: View {
     }
 }
 
+/// Self-contained edit and delete sheet for a saved meal, for screens that don't keep their own meal list (Today).
+/// Saves and deletes post `.calorieCompassMealsDidChange`, so Today and History refresh themselves.
+struct SavedMealEditorSheet: View {
+    @EnvironmentObject private var sessionStore: SessionStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var meal: MealResponse
+    @State private var isMutating = false
+    @State private var failureMessage: String?
+
+    init(meal: MealResponse) {
+        _meal = State(initialValue: meal)
+    }
+
+    var body: some View {
+        NavigationView {
+            VStack(spacing: 0) {
+                if let failureMessage {
+                    Text(failureMessage)
+                        .font(.caption)
+                        .foregroundColor(MacroMeshTheme.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 10)
+                        .accessibilityAddTraits(.updatesFrequently)
+                }
+                MealDetailView(meal: meal, isMutating: isMutating, onSave: save, onDelete: delete)
+                    .id(meal.updatedSignature)
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func save(_ original: MealResponse, _ request: PostMealRequest) {
+        guard let mealID = original.id, !isMutating else { return }
+        isMutating = true
+        failureMessage = nil
+        BackendService.updateMeal(id: mealID, request: request) { result in
+            DispatchQueue.main.async {
+                isMutating = false
+                switch result {
+                case .success(let response):
+                    if let updated = response.meal { meal = updated }
+                    NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                case .failure(let error):
+                    sessionStore.apply(error)
+                    failureMessage = RetryCopy.nonDestructiveFailure(action: "save those changes", error: error)
+                }
+            }
+        }
+    }
+
+    private func delete(_ target: MealResponse) {
+        guard let mealID = target.id, !isMutating else { return }
+        isMutating = true
+        BackendService.deleteMeal(id: mealID) { result in
+            DispatchQueue.main.async {
+                isMutating = false
+                switch result {
+                case .success:
+                    NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                case .failure(let error):
+                    sessionStore.apply(error)
+                    // MealDetailView already dismissed itself; tell Today so the user knows the meal is still there.
+                    NotificationCenter.default.post(
+                        name: .calorieCompassMealMutationFailed,
+                        object: RetryCopy.nonDestructiveFailure(action: "delete that meal", error: error)
+                    )
+                }
+            }
+        }
+    }
+}
+
+extension MealResponse {
+    /// Changes whenever the saved values change, so an open detail view resets to the new version after a save.
+    var updatedSignature: String {
+        [id ?? "", mealType ?? "", rawText ?? "", date ?? "", String(safeTotalCalories), String(items?.count ?? 0)].joined(separator: "|")
+    }
+}
+
 struct MealDetailView: View {
     let meal: MealResponse
     let isMutating: Bool
@@ -292,7 +377,6 @@ struct MealDetailView: View {
     @State private var editing = false
     @State private var draft: MealDraft
     @State private var showDeleteConfirmation = false
-    @State private var showSaveConfirmation = false
     @State private var showDiscardConfirmation = false
     @State private var validationMessages: [String] = []
 
@@ -332,27 +416,36 @@ struct MealDetailView: View {
                     Text("No item details are available for this meal.")
                         .foregroundColor(.secondary)
                 } else {
-                    ForEach($draft.items) { $item in
+                    // Index identity: an item's own `id` is built from its name, unit and quantity, so it would
+                    // change on every keystroke (dropping focus) and collide for two identical items.
+                    ForEach(draft.items.indices, id: \.self) { index in
+                        let item = draft.items[index]
                         VStack(alignment: .leading, spacing: 8) {
                             if editing {
-                                TextField("Food", text: $item.food_name)
+                                TextField("Food", text: textBinding(index, \.food_name))
                                     .textInputAutocapitalization(.words)
                                 HStack {
-                                    TextField("Qty", value: $item.quantity, formatter: NumberFormatter.decimal)
+                                    TextField("Qty", value: quantityBinding(index), formatter: NumberFormatter.decimal)
                                         .keyboardType(.decimalPad)
-                                    TextField("Unit", text: $item.unit)
+                                        .accessibilityLabel("Quantity. Changing it rescales calories and macros.")
+                                    TextField("Unit", text: textBinding(index, \.unit))
                                 }
                                 HStack {
-                                    TextField("Calories", value: $item.calories, formatter: NumberFormatter.decimal)
+                                    TextField("Calories", value: nutrientBinding(index, \.calories), formatter: NumberFormatter.decimal)
                                         .keyboardType(.decimalPad)
-                                    TextField("Protein", value: $item.protein, formatter: NumberFormatter.decimal)
+                                    TextField("Protein", value: nutrientBinding(index, \.protein), formatter: NumberFormatter.decimal)
                                         .keyboardType(.decimalPad)
                                 }
                                 HStack {
-                                    TextField("Carbs", value: $item.carbs, formatter: NumberFormatter.decimal)
+                                    TextField("Carbs", value: nutrientBinding(index, \.carbs), formatter: NumberFormatter.decimal)
                                         .keyboardType(.decimalPad)
-                                    TextField("Fat", value: $item.fat, formatter: NumberFormatter.decimal)
+                                    TextField("Fat", value: nutrientBinding(index, \.fat), formatter: NumberFormatter.decimal)
                                         .keyboardType(.decimalPad)
+                                }
+                                if item.source_name == MealDraft.userEditSourceName {
+                                    Text("Edited by you. Shown as an estimate.")
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
                                 }
                             } else {
                                 Text(item.food_name.capitalized).font(.headline)
@@ -383,7 +476,7 @@ struct MealDetailView: View {
 
             Section {
                 if editing {
-                    Button("Save meal changes") { validateAndConfirmSave() }
+                    Button("Save changes") { validateAndSave() }
                         .disabled(isMutating)
                     Button("Discard changes", role: .cancel) {
                         if draft == MealDraft(meal: meal) {
@@ -412,35 +505,48 @@ struct MealDetailView: View {
             }
             Button("Cancel", role: .cancel) { }
         } message: {
-            Text("This removes the saved meal only after the backend confirms the delete.")
+            Text("\(meal.safeTotalCalories.displayWhole) cal will be removed from \(meal.displayDate).")
         }
-        .alert("Save meal changes?", isPresented: $showSaveConfirmation) {
-            Button("Save", role: .destructive) {
-                onSave(meal, draft.request)
-                editing = false
-            }
-            Button("Cancel", role: .cancel) { }
-        } message: {
-            Text("Your local meal list updates only after the backend confirms the save.")
-        }
-        .alert("Discard unsaved changes?", isPresented: $showDiscardConfirmation) {
+        .alert("Discard your changes?", isPresented: $showDiscardConfirmation) {
             Button("Discard", role: .destructive) { cancelEditing() }
             Button("Keep editing", role: .cancel) { }
         } message: {
-            Text("This returns the meal form to the last saved backend version.")
+            Text("The meal stays as it was last saved.")
         }
     }
 
-    private func validateAndConfirmSave() {
+    private func textBinding(_ index: Int, _ keyPath: WritableKeyPath<MealRequestItem, String>) -> Binding<String> {
+        Binding(
+            get: { draft.items.indices.contains(index) ? draft.items[index][keyPath: keyPath] : "" },
+            set: { draft.setText($0, keyPath, at: index) }
+        )
+    }
+
+    private func quantityBinding(_ index: Int) -> Binding<Double> {
+        Binding(
+            get: { draft.items.indices.contains(index) ? draft.items[index].quantity : 0 },
+            set: { draft.setQuantity($0, at: index) }
+        )
+    }
+
+    private func nutrientBinding(_ index: Int, _ keyPath: WritableKeyPath<MealRequestItem, Double>) -> Binding<Double> {
+        Binding(
+            get: { draft.items.indices.contains(index) ? draft.items[index][keyPath: keyPath] : 0 },
+            set: { draft.setNutrient($0, keyPath, at: index) }
+        )
+    }
+
+    private func validateAndSave() {
         guard meal.id != nil else {
-            validationMessages = ["This meal cannot be edited because it has no backend id."]
+            validationMessages = ["This meal hasn't finished saving yet. Try again in a moment."]
             return
         }
 
         let validation = draft.validate()
         validationMessages = validation.messages
         guard validation.isValid else { return }
-        showSaveConfirmation = true
+        onSave(meal, draft.request)
+        editing = false
     }
 
     private func cancelEditing() {
@@ -467,6 +573,63 @@ struct MealDraft: Equatable {
 
     var request: PostMealRequest {
         PostMealRequest(meal_type: mealType, confidence_score: confidenceScore, raw_text: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : title.trimmingCharacters(in: .whitespacesAndNewlines), notes: nil, date: DateParser.calendarDayString(from: date), items: items)
+    }
+
+    /// Source name for an item whose nutrition the user typed in themselves.
+    static let userEditSourceName = "Edited by you"
+
+    /// Changing a portion rescales every nutrient by the same ratio, so "1 cup" to "2 cups" doubles the calories.
+    /// The item keeps its source and trust label, because the per-unit values still come from that source.
+    mutating func setQuantity(_ quantity: Double, at index: Int) {
+        guard items.indices.contains(index) else { return }
+        let old = items[index].quantity
+        items[index].quantity = quantity
+        guard quantity.isFinite, quantity > 0, old.isFinite, old > 0, quantity != old else { return }
+
+        let ratio = quantity / old
+        var item = items[index]
+        item.calories *= ratio
+        item.protein *= ratio
+        item.carbs *= ratio
+        item.fat *= ratio
+        item.fiber *= ratio
+        item.sugar *= ratio
+        item.sodium *= ratio
+        item.normalizedGrams = item.normalizedGrams.map { $0 * ratio }
+        item.normalizedOunces = item.normalizedOunces.map { $0 * ratio }
+        if item.userQuantity != nil { item.userQuantity = quantity }
+        if var basis = item.nutrition_basis {
+            basis.scale_factor *= ratio
+            item.nutrition_basis = basis
+        }
+        items[index] = item
+    }
+
+    /// Typing a nutrient value replaces what the source said, so the item is relabeled as the user's own estimate.
+    mutating func setNutrient(_ value: Double, _ keyPath: WritableKeyPath<MealRequestItem, Double>, at index: Int) {
+        guard items.indices.contains(index), items[index][keyPath: keyPath] != value else { return }
+        items[index][keyPath: keyPath] = value
+        markEditedByUser(at: index)
+    }
+
+    /// Renaming a food or changing its unit means the stored nutrition may no longer describe it.
+    mutating func setText(_ value: String, _ keyPath: WritableKeyPath<MealRequestItem, String>, at index: Int) {
+        guard items.indices.contains(index), items[index][keyPath: keyPath] != value else { return }
+        items[index][keyPath: keyPath] = value
+        markEditedByUser(at: index)
+    }
+
+    private mutating func markEditedByUser(at index: Int) {
+        var item = items[index]
+        guard item.source_name != Self.userEditSourceName else { return }
+        item.source_type = "AI_ESTIMATE"
+        item.source_name = Self.userEditSourceName
+        item.confidence_label = "Estimated"
+        item.is_trusted = false
+        item.catalog_food_id = nil
+        item.nutrition_basis = nil
+        item.review_status = nil
+        items[index] = item
     }
 
     var totalCalories: Double { items.reduce(0) { $0 + max($1.calories, 0) } }

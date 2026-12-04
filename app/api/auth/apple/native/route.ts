@@ -1,4 +1,7 @@
+import { guardRoute } from '@/lib/rate-limit/route';
 import { NextResponse } from 'next/server';
+import { boundedJson, BoundedBodyError, bodyErrorResponse } from '@/lib/rate-limit/body';
+import { limits } from '@/lib/rate-limit/config';
 
 import { exchangeAppleAuthorizationCode } from '@/lib/auth/apple-account-tokens';
 import { isGuestUser } from '@/lib/auth-session';
@@ -19,11 +22,15 @@ function getExpectedAppleAudience() {
 }
 
 export async function POST(request: Request) {
+  const limited = await guardRoute(request, 'write');
+  if (limited) return limited;
+
   let body: unknown;
 
   try {
-    body = await request.json();
-  } catch {
+    body = await boundedJson(request, limits.authBody);
+  } catch (error) {
+    if (error instanceof BoundedBodyError && error.status === 413) return bodyErrorResponse(error)!;
     return NextResponse.json(
       {
         ok: false,

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { guardRoute } from '@/lib/rate-limit/route';
+import { boundedJson, bodyErrorResponse } from '@/lib/rate-limit/body';
+import { limits } from '@/lib/rate-limit/config';
 import { z } from 'zod';
 
 import { getPersistenceErrorMessage, isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
@@ -36,7 +38,7 @@ const requestSchema = z.object({
   confidence_score: z.number().min(0).max(1),
   raw_text: z.string().nullable().optional(),
   servings: z.number().int().min(1).max(100).optional(),
-  items: z.array(parsedItemSchema).min(1),
+  items: z.array(parsedItemSchema).min(1).max(limits.mealItems),
 });
 
 export async function GET() {
@@ -52,12 +54,14 @@ export async function POST(request: Request) {
   const limited = await guardRoute(request, 'write');
   if (limited) return limited;
   try {
-    const body = await request.json();
+    const body = await boundedJson(request, limits.writeBody);
     const payload = requestSchema.parse(body);
     const favoriteMeal = buildReusableMealSummaryFromRecord(await createFavoriteMealTemplate(payload));
 
     return NextResponse.json({ favoriteMeal });
   } catch (error) {
+    const bodyError = bodyErrorResponse(error);
+    if (bodyError) return bodyError;
     logWriteFailure('favorite.route', error);
 
     if (error instanceof z.ZodError) {

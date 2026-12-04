@@ -53,6 +53,8 @@ struct HistoryMealCard: View {
     let meal: MealResponse
     var onFavorite: (() -> Void)? = nil
     var onRepeat: (() -> Void)? = nil
+    var onOpen: (() -> Void)? = nil
+    var onDelete: (() -> Void)? = nil
 
     private var model: HistoryMealCardModel {
         HistoryMealCardModel.build(meal: meal)
@@ -103,8 +105,13 @@ struct HistoryMealCard: View {
 
                     Spacer(minLength: 0)
 
-                    if onFavorite != nil || onRepeat != nil {
+                    if onFavorite != nil || onRepeat != nil || onOpen != nil || onDelete != nil {
                         Menu {
+                            if let onOpen {
+                                Button(action: onOpen) {
+                                    Label("Edit meal", systemImage: "pencil")
+                                }
+                            }
                             if let onFavorite {
                                 Button(action: onFavorite) {
                                     Label("Add to Favorites", systemImage: "star")
@@ -113,6 +120,11 @@ struct HistoryMealCard: View {
                             if let onRepeat {
                                 Button(action: onRepeat) {
                                     Label("Log again", systemImage: "arrow.clockwise")
+                                }
+                            }
+                            if let onDelete {
+                                Button(role: .destructive, action: onDelete) {
+                                    Label("Delete meal", systemImage: "trash")
                                 }
                             }
                         } label: {
@@ -128,10 +140,19 @@ struct HistoryMealCard: View {
                 }
             }
         }
+        .contentShape(Rectangle())
+        .onTapGesture { onOpen?() }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("History meal \(model.title)")
         .accessibilityLabel(model.accessibilityLabelText)
-        .accessibilityHint("Double tap for details. Use actions menu for favorites and repeat.")
+        .accessibilityHint(onOpen == nil ? "" : "Double tap to view or edit. Swipe up or down for more actions.")
+        .accessibilityAddTraits(onOpen == nil ? [] : .isButton)
+        .accessibilityAction { onOpen?() }
+        .accessibilityActions {
+            if let onRepeat { Button("Log again", action: onRepeat) }
+            if let onFavorite { Button("Add to Favorites", action: onFavorite) }
+            if let onDelete { Button("Delete meal", action: onDelete) }
+        }
     }
 }
 
