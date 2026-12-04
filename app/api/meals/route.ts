@@ -7,6 +7,13 @@ import { getDashboardData } from '@/lib/dashboard';
 import { ApiRequestParseError, parseJsonRequest } from '@/lib/api-request';
 import { getCurrentUserWithProfile, hasDatabaseConnectionString } from '@/lib/current-user';
 import { DuplicateMealSaveError, saveConfirmedMeal } from '@/lib/meals';
+import {
+  buildMealHistoryWhere,
+  MealHistoryCursorError,
+  mealHistoryOrderBy,
+  parseMealHistoryPageRequest,
+  splitMealHistoryPage,
+} from '@/lib/meal-history-page';
 import { mapMealForNative } from '@/lib/native-meals';
 import { normalizeNutritionVerificationLabel, nutritionVerificationLabels } from '@/lib/nutrition/verification';
 import { prisma } from '@/lib/prisma';
@@ -81,31 +88,42 @@ const requestSchema = z.object({
   items: z.array(parsedItemSchema).min(1),
 });
 
-export async function GET() {
+export async function GET(request: Request) {
   const timing = startTiming('/api/meals');
   const traceId = createPersistenceTraceId('meal-history');
   let userId: string | null = null;
 
   try {
+    let page;
+    try {
+      page = parseMealHistoryPageRequest(request.url);
+    } catch (error) {
+      if (error instanceof MealHistoryCursorError) {
+        return NextResponse.json({ error: 'Pull to refresh your meal history.', code: 'MEAL_HISTORY_CURSOR_INVALID' }, { status: 400 });
+      }
+      throw error;
+    }
+
     const user = await getCurrentUserWithProfile();
     userId = user?.id ?? null;
 
     if (!user) {
-      return NextResponse.json({ meals: [] });
+      return NextResponse.json({ meals: [], nextCursor: null });
     }
 
     if (!hasDatabaseConnectionString()) {
-      return NextResponse.json({ meals: [] });
+      return NextResponse.json({ meals: [], nextCursor: null });
     }
 
-    const meals = await timing.data(() => prisma.meal.findMany({
-      where: { userId: user.id },
+    const rows = await timing.data(() => prisma.meal.findMany({
+      where: buildMealHistoryWhere(user.id, page.cursor),
       include: { items: true },
-      orderBy: { date: 'desc' },
-      take: 50,
+      orderBy: mealHistoryOrderBy,
+      take: page.limit + 1,
     }));
+    const { meals, nextCursor } = splitMealHistoryPage(rows, page.limit);
 
-    return NextResponse.json({ meals: meals.map(mapMealForNative) });
+    return NextResponse.json({ meals: meals.map(mapMealForNative), nextCursor });
   } catch (error) {
     logWriteFailure('meal.route.get', error, {
       traceId,

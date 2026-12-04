@@ -702,6 +702,13 @@ struct MealResponse: Codable, Equatable, Identifiable {
 struct MealsListResponse: Codable {
     let meals: [MealResponse]
     let error: String?
+    /// Present when older meals exist. Pass it back as `before` to load the next page.
+    var nextCursor: String? = nil
+}
+
+struct MealHistoryPage: Equatable {
+    let meals: [MealResponse]
+    let nextCursor: String?
 }
 
 struct MealMutationResponse: Codable {
@@ -1599,6 +1606,19 @@ class BackendService {
         perform(urlRequest) { (result: Result<MealsListResponse, Error>) in
             switch result {
             case .success(let response): completion(.success(response.meals))
+            case .failure(let error): completion(.failure(error))
+            }
+        }
+    }
+
+    /// Loads one page of History, newest first. Pass the previous page's `nextCursor` to load older meals.
+    static func fetchMealHistoryPage(before cursor: String? = nil, limit: Int = 50, completion: @escaping (Result<MealHistoryPage, Error>) -> Void) {
+        var query = [URLQueryItem(name: "limit", value: String(limit))]
+        if let cursor, !cursor.isEmpty { query.append(URLQueryItem(name: "before", value: cursor)) }
+        guard let urlRequest = request(path: "api/meals", method: "GET", queryItems: query) else { completion(.failure(BackendError.badURL)); return }
+        perform(urlRequest) { (result: Result<MealsListResponse, Error>) in
+            switch result {
+            case .success(let response): completion(.success(MealHistoryPage(meals: response.meals, nextCursor: response.nextCursor)))
             case .failure(let error): completion(.failure(error))
             }
         }

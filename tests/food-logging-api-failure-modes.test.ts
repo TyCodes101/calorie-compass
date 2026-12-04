@@ -269,7 +269,7 @@ describe('food logging API failure modes', () => {
     mocks.getCurrentUserWithProfile.mockResolvedValue({ id: 'user-1' });
     mocks.prisma.meal.findMany.mockRejectedValue(databaseError);
 
-    const response = await getMeals();
+    const response = await getMeals(new Request('https://app.test/api/meals'));
     const payload = await response.json();
 
     expect(response.status).toBe(500);
