@@ -35,8 +35,12 @@ const prismaMocks = vi.hoisted(() => {
       deleteMany: vi.fn(),
     },
     weightEntry: {
+      findMany: vi.fn(),
       updateMany: vi.fn(),
       deleteMany: vi.fn(),
+    },
+    adaptiveCheckIn: {
+      updateMany: vi.fn(),
     },
     userAuthProvider: {
       deleteMany: vi.fn(),

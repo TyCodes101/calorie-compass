@@ -45,6 +45,9 @@ type NativeSessionUserPayload = SessionUserPayload & {
     dailyCalorieGoal: number;
     proteinGoal: number;
     aiPreferenceNotes: string | null;
+    goalWeightLbs: number | null;
+    weeklyRateLbs: number | null;
+    adaptiveTargetsEnabled: boolean;
     createdAt: Date;
     updatedAt: Date;
   } | null;
