@@ -134,6 +134,7 @@ struct GoalSetupDraft {
 enum GoalSetupField: Hashable { case name, age, height, inches, weight, goalWeight }
 
 struct GoalAboutFields: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Binding var draft: GoalSetupDraft
     var keyboardField: FocusState<GoalSetupField?>.Binding
 
@@ -143,10 +144,24 @@ struct GoalAboutFields: View {
             if draft.isUnderage {
                 Text("MacroMesh is for ages 13 and up. You can close setup at any time.")
             } else {
-                Picker("Sex for calorie estimate", selection: $draft.sex) {
-                    Text("Prefer not to say").tag("NEUTRAL")
-                    Text("Female").tag("FEMALE")
-                    Text("Male").tag("MALE")
+                if dynamicTypeSize.isAccessibilitySize {
+                    Menu {
+                        sexPicker
+                    } label: {
+                        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
+                            Text("Sex for calorie estimate")
+                                .foregroundStyle(MacroMeshTokens.textPrimary)
+                            Text(sexLabel)
+                                .foregroundStyle(MacroMeshTokens.accent)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Sex for calorie estimate")
+                    .accessibilityValue(sexLabel)
+                } else {
+                    sexPicker
                 }
                 input(draft.metric ? "Height (cm)" : "Height (feet)", text: $draft.height, field: .height, type: draft.metric ? .decimalPad : .numberPad)
                 if !draft.metric { input("Height (inches)", text: $draft.inches, field: .inches, type: .decimalPad) }
@@ -164,10 +179,30 @@ struct GoalAboutFields: View {
         }
     }
 
+    private var sexPicker: some View {
+        Picker("Sex for calorie estimate", selection: $draft.sex) {
+            Text("Prefer not to say").tag("NEUTRAL")
+            Text("Female").tag("FEMALE")
+            Text("Male").tag("MALE")
+        }
+    }
+
+    private var sexLabel: String {
+        switch draft.sex {
+        case "FEMALE": "Female"
+        case "MALE": "Male"
+        default: "Prefer not to say"
+        }
+    }
+
     private func input(_ label: String, text: Binding<String>, field: GoalSetupField, type: UIKeyboardType) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.footnote).foregroundStyle(DesignTokens.readableSecondary).accessibilityHidden(true)
-            TextField(label, text: text, prompt: Text("Enter \(label.lowercased())"))
+            TextField(
+                label,
+                text: text,
+                prompt: Text("Enter \(label.lowercased())").foregroundColor(MacroMeshTokens.textSecondary)
+            )
                 .accessibilityIdentifier("setup-\(field)")
                 .keyboardType(type)
                 .focused(keyboardField, equals: field)
@@ -240,6 +275,8 @@ struct FirstRunSetup: View {
     @State private var draft: GoalSetupDraft
     @State private var saving = false
     @State private var saveError: String?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @FocusState private var keyboardField: GoalSetupField?
 
     init(profile: ProfileData, save: @escaping (GoalSetupResult, @escaping (Result<ProfileData, Error>) -> Void) -> Void,
@@ -252,24 +289,46 @@ struct FirstRunSetup: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                switch step {
-                case .welcome:
-                    Section {
-                        Text("Describe what you ate, or search, scan or enter a label. Review everything before it’s saved.")
-                        Text("Estimates are for general information, not medical advice.")
-                            .font(.footnote).foregroundStyle(DesignTokens.readableSecondary)
+            VStack(spacing: 0) {
+                Form {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        Section {
+                            setupProgress
+                                .listRowInsets(EdgeInsets())
+                                .listRowBackground(Color.clear)
+                        }
                     }
-                case .about: GoalAboutFields(draft: $draft, keyboardField: $keyboardField)
-                case .goal: GoalTargetFields(draft: $draft, keyboardField: $keyboardField)
-                case .reminders:
-                    Section { Text("Want a nudge at mealtimes?") }
-                    ReminderControls(slots: ReminderSlot.meals)
-                    if let saveError { Section { Text(saveError).foregroundStyle(.secondary) } }
+                    switch step {
+                    case .welcome:
+                        Section {
+                            VStack(alignment: .leading, spacing: MacroMeshTokens.Space.md) {
+                                MacroMeshBrandMark(size: 64)
+                                    .accessibilityHidden(true)
+                                Text("Describe what you ate, or search, scan or enter a label. Review everything before it’s saved.")
+                                    .font(MacroMeshTokens.TypeStyle.body)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text("Estimates are for general information, not medical advice.")
+                                    .font(MacroMeshTokens.TypeStyle.footnote)
+                                    .foregroundStyle(MacroMeshTokens.textSecondary)
+                            }
+                            .padding(.vertical, MacroMeshTokens.Space.sm)
+                        }
+                    case .about: GoalAboutFields(draft: $draft, keyboardField: $keyboardField)
+                    case .goal: GoalTargetFields(draft: $draft, keyboardField: $keyboardField)
+                    case .reminders:
+                        Section { Text("Want a nudge at mealtimes?") }
+                        ReminderControls(slots: ReminderSlot.meals)
+                        if let saveError { Section { Text(saveError).foregroundStyle(.secondary) } }
+                    }
                 }
+                .id(step)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if !dynamicTypeSize.isAccessibilitySize, keyboardField == nil { setupProgress }
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .clipped()
+                if keyboardField == nil { setupFooter }
             }
-            .id(step)
-            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(step.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -285,45 +344,75 @@ struct FirstRunSetup: View {
                         .accessibilityIdentifier("setup-dismiss-keyboard")
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                if keyboardField == nil {
-                    VStack(spacing: 4) {
-                        if saving { ProgressView("Saving your targets…") }
-                        if !draft.isUnderage {
-                            Button(action: advance) {
-                                Text(primaryTitle)
-                                    .font(.headline)
-                                    .foregroundStyle(MacroMeshTheme.card)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 14)
-                                    .background(MacroMeshTheme.primaryDark, in: .rect(cornerRadius: 16))
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(primaryUnavailable)
-                            .opacity(primaryUnavailable ? 0.55 : 1)
-                        }
-                        if step == .reminders {
-                            Button(saveError == nil ? "Not now" : "Continue with targets on this iPhone") {
-                                if saveError == nil { finish() }
-                                else if let result = draft.result { onComplete(result, false) }
-                            }
-                            .frame(minHeight: 44)
-                            .disabled(saving)
-                        }
-                        Button("Set up later") { onSkip(step) }
-                            .frame(minHeight: 44)
-                            .disabled(saving)
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity)
-                    .background(.regularMaterial)
-                }
-            }
         }
         .tint(MacroMeshTheme.primaryDark)
         .interactiveDismissDisabled()
         .onAppear { Telemetry.shared.record(.setupStarted) }
+    }
+
+    private var setupFooter: some View {
+        VStack(spacing: 4) {
+            if saving { ProgressView("Saving your targets…") }
+            if !draft.isUnderage {
+                Button(action: advance) {
+                    Text(primaryTitle)
+                        .font(.headline)
+                        .foregroundStyle(MacroMeshTokens.onAccent)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(MacroMeshTokens.accent, in: .rect(cornerRadius: 16))
+                }
+                .buttonStyle(.plain)
+                .disabled(primaryUnavailable)
+                .opacity(primaryUnavailable ? 0.55 : 1)
+            }
+            if step == .reminders {
+                Button(saveError == nil ? "Not now" : "Continue with targets on this iPhone") {
+                    if saveError == nil { finish() }
+                    else if let result = draft.result { onComplete(result, false) }
+                }
+                .frame(minHeight: 44)
+                .disabled(saving)
+            }
+            Button("Set up later") { onSkip(step) }
+                .frame(minHeight: 44)
+                .disabled(saving)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background {
+            if reduceTransparency || dynamicTypeSize.isAccessibilitySize {
+                MacroMeshTokens.surface.ignoresSafeArea(edges: .bottom)
+            } else {
+                Rectangle().fill(.regularMaterial).ignoresSafeArea(edges: .bottom)
+            }
+        }
+    }
+
+    private var setupProgress: some View {
+        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
+            Text("Step \(stepNumber) of 4")
+                .font(MacroMeshTokens.TypeStyle.footnote.monospacedDigit())
+                .foregroundStyle(MacroMeshTokens.textSecondary)
+            SwiftUI.ProgressView(value: Double(stepNumber), total: 4)
+                .tint(MacroMeshTokens.accent)
+        }
+        .padding(.horizontal, MacroMeshTokens.Space.lg)
+        .padding(.vertical, MacroMeshTokens.Space.xs)
+        .background(MacroMeshTokens.groupedBackground)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Setup progress")
+        .accessibilityValue("Step \(stepNumber) of 4")
+    }
+
+    private var stepNumber: Int {
+        switch step {
+        case .welcome: 1
+        case .about: 2
+        case .goal: 3
+        case .reminders: 4
+        }
     }
 
     private var primaryTitle: String {

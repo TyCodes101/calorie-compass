@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { handleDesignTour } from './ios/design-tour-fixture.mjs';
 
 const port = Number(process.env.MACROMESH_UI_TEST_PORT || 8765);
 let savedItems = [];
@@ -68,6 +69,14 @@ function send(request, response, status, payload) {
 
 const server = http.createServer((request, response) => {
   const url = new URL(request.url ?? '/', `http://127.0.0.1:${port}`);
+  const tour = /^\/tour\/(filled|empty|error|setup|export)(\/api\/.*)$/.exec(url.pathname);
+  if (tour) {
+    void handleDesignTour(request, response, tour[1], tour[2]).catch(() => {
+      response.writeHead(500, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ error: 'Design tour fixture failed.' }));
+    });
+    return;
+  }
   if (request.method === 'GET' && url.pathname === '/api/reusable-meals') {
     return send(request, response, 200, { favoriteMeals: [], recentMeals: [] });
   }

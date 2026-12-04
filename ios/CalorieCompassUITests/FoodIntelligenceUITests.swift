@@ -60,7 +60,8 @@ final class FoodIntelligenceUITests: XCTestCase {
         let retry = app.buttons["Retry"].firstMatch
         XCTAssertTrue(retry.waitForExistence(timeout: 3))
         retry.tap()
-        XCTAssertTrue(app.staticTexts["MacroMesh: Saved. Ready for the next one?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Meal saved"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)
 
         app.tabBars.buttons["History"].tap()
         let historyList = app.scrollViews["Meal history"]
@@ -92,8 +93,11 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["2 eggs and toast"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.tabBars.buttons["Log"].isSelected)
 
+        let tools = app.buttons["More food tools"]
+        XCTAssertTrue(tools.waitForExistence(timeout: 5))
+        tools.tap()
         let quickAdd = app.buttons["Quick Add"]
-        for _ in 0..<5 where !quickAdd.isHittable { app.swipeUp() }
+        XCTAssertTrue(quickAdd.isHittable)
         quickAdd.tap()
         let calories = app.textFields["Calories required"]
         XCTAssertTrue(calories.waitForExistence(timeout: 5))
@@ -104,7 +108,8 @@ final class OnboardingUITests: XCTestCase {
         for _ in 0..<5 where !save.isHittable { app.swipeUp() }
         XCTAssertTrue(save.exists)
         save.tap()
-        XCTAssertTrue(app.staticTexts["MacroMesh: Saved. Ready for the next one?"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Meal saved"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)
         app.tabBars.buttons["Today"].tap()
         let target = app.descendants(matching: .any).matching(identifier: "today-calorie-target").firstMatch
         let savedTarget = XCTNSPredicateExpectation(
@@ -193,17 +198,13 @@ final class OnboardingUITests: XCTestCase {
     @MainActor
     private func captureProfileSheets(_ app: XCUIApplication, suffix: String = "") {
         app.tabBars.buttons["Profile"].tap()
-        let reminders = app.buttons["Reminders"]
-        for _ in 0..<12 where !reminders.isHittable { app.swipeUp() }
-        XCTAssertTrue(reminders.exists)
-        reminders.tap()
+        let settings = app.descendants(matching: .any).matching(identifier: "profile-settings").firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        tapProfileSetting("Reminders", in: settings, app: app, maxScrolls: 12)
         XCTAssertTrue(app.navigationBars["Reminders"].waitForExistence(timeout: 5))
         attach(app, "Profile reminders" + suffix)
         app.buttons["Done"].tap()
-        let privacy = app.buttons["Privacy & About"]
-        for _ in 0..<8 where !privacy.isHittable { app.swipeUp() }
-        XCTAssertTrue(privacy.exists)
-        privacy.tap()
+        tapProfileSetting("Privacy & About", in: settings, app: app, maxScrolls: 8)
         let usage = app.switches["Share anonymous usage stats"]
         for _ in 0..<10 where !usage.isHittable { app.swipeUp() }
         XCTAssertTrue(usage.exists)
@@ -212,10 +213,51 @@ final class OnboardingUITests: XCTestCase {
     }
 
     @MainActor
+    private func tapProfileSetting(_ title: String, in settings: XCUIElement, app: XCUIApplication, maxScrolls: Int) {
+        let row = app.buttons[title]
+        let navigationBar = app.navigationBars["Profile"]
+        XCTAssertTrue(navigationBar.waitForExistence(timeout: 5))
+        let top = navigationBar.frame.maxY
+        let bottom = app.tabBars.firstMatch.frame.minY
+        let upper = settings.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.37))
+        let lower = settings.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62))
+        // A partially exposed row can be hittable while its center is covered by the tab bar.
+        for _ in 0..<maxScrolls {
+            guard row.exists else {
+                app.swipeUp()
+                continue
+            }
+            let frame = row.frame
+            if frame.minY >= top, frame.maxY <= bottom, row.isHittable { break }
+            let (start, end) = frame.minY < top ? (upper, lower) : (lower, upper)
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        XCTAssertTrue(row.isHittable && row.frame.minY >= top && row.frame.maxY <= bottom,
+                      "Expected \(title) fully visible between Profile’s navigation bar and tab bar.")
+        row.tap()
+    }
+
+    @MainActor
     private func enter(_ value: String, in field: String, app: XCUIApplication) {
         let textField = app.textFields[field]
-        for _ in 0..<5 where !textField.isHittable { app.swipeUp() }
+        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.59))
+        let window = app.frame
+        let formViewport = CGRect(
+            x: window.minX,
+            y: window.minY + window.height * 0.15,
+            width: window.width,
+            height: window.height * 0.56
+        )
+        for _ in 0..<5 {
+            let frame = textField.exists ? textField.frame : .null
+            if formViewport.contains(frame), textField.isHittable { break }
+            let (start, end) = !frame.isNull && frame.midY < formViewport.minY
+                ? (upper, lower) : (lower, upper)
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
         XCTAssertTrue(textField.exists)
+        XCTAssertTrue(formViewport.contains(textField.frame), "Expected \(field) above the pinned setup buttons.")
         textField.tap()
         // At the largest text size the form is still settling after the swipe, so the first tap can land
         // without giving the field focus, and typeText then fails. Wait for focus and tap once more if needed.

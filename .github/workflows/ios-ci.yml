@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - codex/first-week
+      - codex/redesign
       - feature/ios-phase3-meal-management
       - feature/ios-phase4-app-store-polish
       - feature/ios-phase4d-stabilization
@@ -114,7 +115,7 @@ jobs:
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
 
-      - name: Test Food Intelligence UI flow
+      - name: Test Food Intelligence and guest export UI
         timeout-minutes: 10
         env:
           MACROMESH_UI_TEST_BASE_URL: http://127.0.0.1:8765
@@ -130,6 +131,7 @@ jobs:
             -default-test-execution-time-allowance 180 \
             -maximum-test-execution-time-allowance 240 \
             -only-testing:CalorieCompassUITests/FoodIntelligenceUITests/testLiveSearchReviewSaveAndHistoryUseOneNormalizedFood \
+            -only-testing:CalorieCompassUITests/DesignTourUITests/testGuestCanOpenAccountExportShareSheet \
             -resultBundlePath ios-ui-test-results.xcresult \
             test | tee ios-ui-test.log
 
@@ -184,3 +186,91 @@ jobs:
             ios-onboarding.log
             ios-onboarding-results.xcresult
             food-intelligence-ui-server.log
+
+
+
+  ios-design-tour:
+    name: Design tour (${{ matrix.phone }}, ${{ matrix.appearance }}, ${{ matrix.size }})
+    if: github.ref == 'refs/heads/codex/redesign' || github.head_ref == 'codex/redesign'
+    runs-on: macos-latest
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { phone: small, appearance: light, size: default }
+          - { phone: small, appearance: dark, size: default }
+          - { phone: large, appearance: light, size: default }
+          - { phone: large, appearance: dark, size: default }
+          - { phone: small, appearance: light, size: accessibility }
+    env:
+      TOUR_PHONE: ${{ matrix.phone }}
+      TOUR_APPEARANCE: ${{ matrix.appearance }}
+      TOUR_SIZE: ${{ matrix.size }}
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Resolve and boot requested simulator
+        id: device
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcrun simctl list -j devices available > tour-devices.json
+          udid="$(node -e '
+            const devices = Object.values(require("./tour-devices.json").devices).flat();
+            const patterns = process.env.TOUR_PHONE === "small"
+              ? [/^iPhone SE/, /^iPhone \d+e$/, /^iPhone \d+ mini$/, /^iPhone \d+$/]
+              : [/^iPhone \d+ Pro Max$/];
+            const device = patterns.map(pattern => devices.findLast(item => item.isAvailable && pattern.test(item.name))).find(Boolean);
+            if (!device) { console.error("No available " + process.env.TOUR_PHONE + " iPhone"); process.exit(1); }
+            console.error("Selected " + device.name);
+            console.log(device.udid);
+          ')"
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl ui "$udid" appearance "$TOUR_APPEARANCE"
+          if [ "$TOUR_SIZE" = "accessibility" ]; then
+            xcrun simctl ui "$udid" content_size accessibility-extra-extra-extra-large
+            echo "MACROMESH_TOUR_CONTENT_SIZE=UICTContentSizeCategoryAccessibilityXXXL" >> "$GITHUB_ENV"
+          fi
+
+      - name: Test design tour with loopback fixtures
+        shell: bash
+        env:
+          TOUR_UDID: ${{ steps.device.outputs.udid }}
+        run: |
+          set -euo pipefail
+          node scripts/food-intelligence-ui-mock-server.mjs > tour-mock.log 2>&1 &
+          mock_pid=$!
+          trap 'kill "$mock_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --silent --fail http://127.0.0.1:8765/tour/filled/api/dashboard >/dev/null; then break; fi
+            sleep 0.25
+          done
+          curl --silent --fail http://127.0.0.1:8765/tour/filled/api/dashboard >/dev/null
+          xcodebuild -project ios/CalorieCompass/CalorieCompass.xcodeproj \
+            -scheme CalorieCompass -destination "platform=iOS Simulator,id=$TOUR_UDID" \
+            -parallel-testing-enabled NO -only-testing:CalorieCompassUITests/DesignTourUITests \
+            -resultBundlePath ios-tour-results.xcresult test | tee tour-xcodebuild.log
+
+      - name: Export screenshots
+        if: always()
+        run: |
+          if [ -d ios-tour-results.xcresult ]; then
+            xcrun xcresulttool export attachments --path ios-tour-results.xcresult --output-path design-tour
+          fi
+
+      - name: Upload design tour
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: design-tour-codex-redesign-${{ matrix.phone }}-${{ matrix.appearance }}-${{ matrix.size }}
+          path: |
+            design-tour
+            tour-xcodebuild.log
+            tour-mock.log

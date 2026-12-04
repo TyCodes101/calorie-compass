@@ -49,6 +49,53 @@ struct HistoryMealCardModel: Equatable {
     }
 }
 
+struct MMSavedMealDetail: View {
+    let model: HistoryMealCardModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
+            Text(model.title)
+                .font(MacroMeshTokens.TypeStyle.callout.weight(.semibold))
+                .foregroundStyle(MacroMeshTokens.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: MacroMeshTokens.Space.xs) {
+                    energy.fixedSize()
+                    trust.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
+                    energy
+                    trust
+                }
+            }
+            if model.isZeroCalorie {
+                Label("Needs review", systemImage: "info.circle")
+                    .font(MacroMeshTokens.TypeStyle.footnote.weight(.medium))
+                    .foregroundStyle(MacroMeshTokens.estimated)
+                    .accessibilityLabel("Missing nutrition details")
+            }
+        }
+    }
+
+    private var energy: some View {
+        Text("\(model.caloriesText) kcal")
+            .font(MacroMeshTokens.TypeStyle.footnote.monospacedDigit())
+            .foregroundStyle(MacroMeshTokens.textSecondary)
+            .accessibilityLabel("\(model.caloriesText) calories")
+    }
+
+    @ViewBuilder
+    private var trust: some View {
+        if !(model.isZeroCalorie && model.trustBadgeText == "Verified") {
+            let estimated = ["Estimated", "Mixed"].contains(model.trustBadgeText)
+            Label(model.trustBadgeText, systemImage: estimated ? "info.circle" : "checkmark.seal")
+                .font(MacroMeshTokens.TypeStyle.footnote.weight(.medium))
+                .foregroundStyle(estimated ? MacroMeshTokens.estimated : MacroMeshTokens.verified)
+                .accessibilityLabel("Trust level \(model.trustBadgeText)")
+        }
+    }
+}
+
 struct HistoryMealCard: View {
     let meal: MealResponse
     var onFavorite: (() -> Void)? = nil
@@ -61,81 +108,50 @@ struct HistoryMealCard: View {
     }
 
     var body: some View {
-        AppCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(model.title)
-                        .font(.headline.weight(.semibold))
-                        .foregroundColor(MacroMeshTheme.text)
-                        .lineLimit(2)
-                        .truncationMode(.tail)
-
-                    Spacer(minLength: 10)
-
-                    Text("\(model.caloriesText) cal")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(MacroMeshTheme.text)
-                        .accessibilityLabel("\(model.caloriesText) calories")
+        MMCard(padding: MacroMeshTokens.Space.sm) {
+            HStack(alignment: .top, spacing: MacroMeshTokens.Space.xs) {
+                VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
+                    MMSavedMealDetail(model: model)
+                    Text(model.subtitleText)
+                        .font(MacroMeshTokens.TypeStyle.footnote)
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
+                    Text(model.macroLineText ?? "This meal is missing nutrition details.")
+                        .font(MacroMeshTokens.TypeStyle.footnote)
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
                 }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
 
-                Text(model.subtitleText)
-                    .font(.caption)
-                    .foregroundColor(MacroMeshTheme.muted)
-
-                if let macroLineText = model.macroLineText {
-                    Text(macroLineText)
-                        .font(.caption)
-                        .foregroundColor(MacroMeshTheme.muted)
-                } else {
-                    Text("This meal is missing nutrition details.")
-                        .font(.caption)
-                        .foregroundColor(MacroMeshTheme.muted)
-                }
-
-                HStack(alignment: .center, spacing: 8) {
-                    if !(model.isZeroCalorie && model.trustBadgeText == "Verified") {
-                        Badge(model.trustBadgeText, color: MacroMeshTheme.primary)
-                            .accessibilityLabel("Trust level \(model.trustBadgeText)")
-                    }
-
-                    if model.isZeroCalorie {
-                        Badge("Needs review", color: MacroMeshTheme.orange)
-                            .accessibilityLabel("Missing nutrition details")
-                    }
-
-                    Spacer(minLength: 0)
-
-                    if onFavorite != nil || onRepeat != nil || onOpen != nil || onDelete != nil {
-                        Menu {
-                            if let onOpen {
-                                Button(action: onOpen) {
-                                    Label("Edit meal", systemImage: "pencil")
-                                }
+                if onFavorite != nil || onRepeat != nil || onOpen != nil || onDelete != nil {
+                    Menu {
+                        if let onOpen {
+                            Button(action: onOpen) {
+                                Label("Edit meal", systemImage: "pencil")
                             }
-                            if let onFavorite {
-                                Button(action: onFavorite) {
-                                    Label("Add to Favorites", systemImage: "star")
-                                }
-                            }
-                            if let onRepeat {
-                                Button(action: onRepeat) {
-                                    Label("Log again", systemImage: "arrow.clockwise")
-                                }
-                            }
-                            if let onDelete {
-                                Button(role: .destructive, action: onDelete) {
-                                    Label("Delete meal", systemImage: "trash")
-                                }
-                            }
-                        } label: {
-                            Image(systemName: "ellipsis")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundColor(MacroMeshTheme.muted)
-                                .padding(8)
-                                .background(MacroMeshTheme.cardSubtle)
-                                .clipShape(Circle())
-                                .accessibilityLabel("Meal actions")
                         }
+                        if let onFavorite {
+                            Button(action: onFavorite) {
+                                Label("Add to Favorites", systemImage: "star")
+                            }
+                        }
+                        if let onRepeat {
+                            Button(action: onRepeat) {
+                                Label("Log again", systemImage: "arrow.clockwise")
+                            }
+                        }
+                        if let onDelete {
+                            Button(role: .destructive, action: onDelete) {
+                                Label("Delete meal", systemImage: "trash")
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(MacroMeshTokens.textSecondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                            .background(MacroMeshTokens.surfaceRaised)
+                            .clipShape(Circle())
+                            .accessibilityLabel("Meal actions")
                     }
                 }
             }

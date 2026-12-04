@@ -6,8 +6,7 @@ import SwiftUI
 struct ProgressScreenView: View {
     @EnvironmentObject private var sessionStore: SessionStore
 
-    // Range was previously used for charting. Progress no longer shows a chart,
-    // so we keep the screen simple and avoid a misleading "range" control.
+    @State private var range: ProgressRange = .days30
     @State private var loading = false
     @State private var error: String?
 
@@ -18,23 +17,22 @@ struct ProgressScreenView: View {
     private let stabilityReporter = ConsoleStabilityReporter()
 
     var body: some View {
-        NavigationView {
-            MacroMeshScreen {
+        NavigationStack {
+            ZStack {
+                MacroMeshTokens.groupedBackground.ignoresSafeArea()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        heroCard
-
                         if loading, weightEntries == nil {
-                            AppCard(padding: 18) {
+                            MMCard(padding: 18) {
                                 HStack(spacing: 12) {
                                     ProgressView()
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("Loading progress")
                                             .font(.headline)
-                                            .foregroundColor(MacroMeshTheme.text)
+                                            .foregroundColor(MacroMeshTokens.textPrimary)
                                         Text("Fetching your weight trend and weekly summary…")
                                             .font(.caption)
-                                            .foregroundColor(MacroMeshTheme.muted)
+                                            .foregroundColor(MacroMeshTokens.textSecondary)
                                     }
                                     Spacer()
                                 }
@@ -45,19 +43,26 @@ struct ProgressScreenView: View {
                             }
 
                             WeightTrendSummaryCard(
-                                currentWeight: currentWeight,
+                                currentWeight: currentWeight ?? latestWeight,
                                 trendDeltaLast7Days: trustedWeightDeltaLast7Days,
-                                hasTrend: hasTrustedTrend,
-                                excludedCount: excludedTrendCount
+                                hasTrend: hasTrustedTrend
                             )
-                            .transition(.opacity.combined(with: .move(edge: .bottom)))
+                            if let chartTrendModel, !(weightEntries?.entries.isEmpty ?? true) {
+                                WeightTrendChartCard(
+                                    points: chartTrendModel.trustedPoints,
+                                    range: $range,
+                                    excludedCount: chartTrendModel.excludedCount
+                                )
+                            }
 
+                            WeeklySummaryCard(
+                                analytics: analytics,
+                                weightDeltaLast7Days: trustedWeightDeltaLast7Days,
+                                dailyCalorieGoal: profile?.dailyCalorieGoal
+                            )
                             WeightHistoryTimelineView(
                                 rows: WeightHistoryTimelineViewBuilder.build(weightEntries: weightEntries)
                             )
-
-                            GoalProgressCard(profile: profile, latestWeight: latestWeight)
-                            WeeklySummaryCard(analytics: analytics, weightDeltaLast7Days: trustedWeightDeltaLast7Days)
                             MilestonesCard(milestones: milestones)
                         }
                     }
@@ -68,11 +73,13 @@ struct ProgressScreenView: View {
             }
             .macroMeshTabBarSpacer()
             .navigationBarTitleDisplayMode(.inline)
-            .navigationTitle("")
+            .navigationTitle("Progress")
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button(action: load) {
                         Image(systemName: "arrow.clockwise")
+                            .foregroundStyle(MacroMeshTokens.accent)
+                            .frame(minWidth: 44, minHeight: 44)
                     }
                     .disabled(loading)
                     .accessibilityLabel("Refresh Progress")
@@ -86,49 +93,15 @@ struct ProgressScreenView: View {
         weightEntries?.trend.latestWeightLbs ?? analytics?.weightTrend.latestWeightLbs ?? profile?.weightLbs
     }
 
-    private var heroCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            MacroMeshGradientHeader(
-                eyebrow: "MacroMesh",
-                title: "Progress",
-                subtitle: latestWeight == nil
-                    ? "Log a weigh-in to start seeing trends."
-                    : "Trends update as you log weigh-ins and meals."
-            )
-            AppCard(padding: 18) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .lastTextBaseline, spacing: 10) {
-                    Text(latestWeight.map { String(format: "%.1f", $0) } ?? "—")
-                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                        .foregroundColor(MacroMeshTheme.text)
-                        .minimumScaleFactor(0.7)
-                        .accessibilityLabel(latestWeight.map { "Current weight \(String(format: "%.1f", $0)) pounds" } ?? "Current weight not set")
-                    Text("lbs")
-                        .font(.headline)
-                        .foregroundColor(MacroMeshTheme.muted)
-                    Spacer()
-                        .accessibilityHidden(true)
-                }
-
-            }
-            }
-        }
-    }
-
-    private var chartPoints: [WeightChartPoint]? {
-        // IMPORTANT: the chart uses only trusted points (filtered for unusual day-to-day jumps)
-        // so we never render misleading “crash” trends.
-        guard let model = trendModel else { return weightEntries == nil ? nil : [] }
-        return model.trustedPoints
+    private var chartTrendModel: WeightTrendModel? {
+        guard let entries = weightEntries?.entries else { return nil }
+        if range == .days30 { return trendModel }
+        return WeightTrendModel.build(entries: entries, range: range)
     }
 
     private var trendModel: WeightTrendModel? {
         guard let entries = weightEntries?.entries else { return nil }
         return WeightTrendModel.build(entries: entries, range: .days30)
-    }
-
-    private var excludedTrendCount: Int {
-        trendModel?.excludedCount ?? 0
     }
 
     private var hasTrustedTrend: Bool {
@@ -150,10 +123,6 @@ struct ProgressScreenView: View {
         let trustedPairs: [(date: Date, weight: Double)] = (trendModel?.trustedPoints ?? [])
             .map { (date: $0.date, weight: $0.weightLbs) }
         return ProgressMilestoneBuilder.build(weightEntries: weightEntries, analytics: analytics, trustedTrendPoints: trustedPairs)
-    }
-
-    private func openLog() {
-        NotificationCenter.default.post(name: .macroMeshOpenLogTab, object: nil)
     }
 
     private func load() {
@@ -223,66 +192,29 @@ private struct WeightTrendSummaryCard: View {
     let currentWeight: Double?
     let trendDeltaLast7Days: Double?
     let hasTrend: Bool
-    let excludedCount: Int
 
     var body: some View {
-        AppCard(padding: 16) {
+        MMCard(padding: 16) {
             VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Weight trend", subtitle: "Reliable trend from consistent weigh-ins")
+                SectionHeader("Weight trend")
 
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Current weight")
-                            .font(.caption.weight(.semibold))
-                            .foregroundColor(MacroMeshTheme.muted)
-                        Text(currentWeightText)
-                            .font(.system(.title, design: .rounded, weight: .bold))
-                            .foregroundColor(MacroMeshTheme.text)
-                    }
-
-                    Spacer(minLength: 0)
-
-                    Text(statusText)
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(statusTint.opacity(0.14))
-                        .foregroundColor(statusTint)
-                        .clipShape(Capsule())
-                }
+                Text(currentWeightText)
+                    .font(.system(.title, design: .rounded, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(MacroMeshTokens.textPrimary)
+                    .accessibilityLabel("Current weight")
+                    .accessibilityValue(currentWeightText)
 
                 Text(detailText)
                     .font(.subheadline)
-                    .foregroundColor(MacroMeshTheme.muted)
-
-                if excludedCount > 0 {
-                    Text("Some weigh-ins look unusual and are excluded from trends.")
-                        .font(.caption)
-                        .foregroundColor(MacroMeshTheme.orange)
-                }
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
             }
         }
     }
 
     private var currentWeightText: String {
-        guard let currentWeight else { return "—" }
+        guard let currentWeight else { return "No weigh-ins" }
         return String(format: "%.1f lbs", currentWeight)
-    }
-
-    private var statusText: String {
-        guard hasTrend else { return "Trend building" }
-        guard let delta = trendDeltaLast7Days else { return "Stable" }
-        if abs(delta) < 0.2 { return "Stable" }
-        return delta < 0 ? "Trending down" : "Trending up"
-    }
-
-    private var statusTint: Color {
-        switch statusText {
-        case "Trending down": return MacroMeshTheme.primary
-        case "Trending up": return MacroMeshTheme.orange
-        case "Stable": return MacroMeshTheme.muted
-        default: return MacroMeshTheme.muted
-        }
     }
 
     private var detailText: String {
@@ -303,27 +235,49 @@ enum ProgressRange: String, CaseIterable, Identifiable {
     case all = "All"
 
     var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .days7: "Last 7 days"
+        case .days30: "Last 30 days"
+        case .days90: "Last 90 days"
+        case .all: "All time"
+        }
+    }
 }
 
 struct ProgressRangePicker: View {
     @Binding var range: ProgressRange
 
     var body: some View {
-        Picker("Range", selection: $range) {
-            ForEach(ProgressRange.allCases) { option in
-                Text(option.rawValue).tag(option)
+        Menu {
+            Picker("Time range", selection: $range) {
+                ForEach(ProgressRange.allCases) { option in
+                    Text(option.title).tag(option)
+                }
             }
+        } label: {
+            HStack(spacing: MacroMeshTokens.Space.xs) {
+                Text(range.title)
+                Image(systemName: "chevron.down")
+                    .imageScale(.small)
+                    .accessibilityHidden(true)
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(MacroMeshTokens.accent)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
-        .pickerStyle(.segmented)
-        .frame(width: 240)
         .accessibilityLabel("Select time range")
+        .accessibilityValue(range.title)
     }
 }
 
 struct WeightChartPoint: Identifiable, Equatable {
-    let id = UUID()
     let date: Date
     let weightLbs: Double
+
+    var id: Date { date }
 }
 
 private struct WeightTrendModel: Equatable {
@@ -413,99 +367,118 @@ private struct WeightTrendModel: Equatable {
 
 private struct WeightTrendChartCard: View {
     let points: [WeightChartPoint]
-    let range: ProgressRange
+    @Binding var range: ProgressRange
     let excludedCount: Int
-    let trustedDeltaLast7Days: Double?
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedPoint: WeightChartPoint? = nil
 
     private var latestPoint: WeightChartPoint? {
-        points.max(by: { $0.date < $1.date })
+        points.last
     }
 
     var body: some View {
-        AppCard(padding: 16) {
+        MMCard(padding: 16) {
             VStack(alignment: .leading, spacing: 14) {
-                chartHeader
+                Text("Weigh-ins")
+                    .font(MacroMeshTokens.TypeStyle.headline)
+                    .accessibilityAddTraits(.isHeader)
+                ProgressRangePicker(range: $range)
 
-                Chart {
-                    chartContent
-                }
-                .chartYScale(domain: yDomain)
-                .chartXScale(domain: xDomain)
-                .chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 5)) { value in
-                        AxisGridLine().foregroundStyle(.clear)
-                        AxisTick().foregroundStyle(.clear)
-                        AxisValueLabel {
-                            if let date = value.as(Date.self) {
-                                Text(Self.axisDateFormatter.string(from: date))
-                                    .font(.caption2)
-                                    .foregroundColor(MacroMeshTheme.muted)
-                            }
-                        }
-                    }
-                }
-                .chartYAxis {
-                    AxisMarks(values: .automatic(desiredCount: 3)) { _ in
-                        AxisGridLine()
-                            .foregroundStyle(MacroMeshTheme.border.opacity(0.7))
-                        AxisTick().foregroundStyle(.clear)
-                        AxisValueLabel().foregroundStyle(.clear)
-                    }
-                }
-                .frame(height: 240)
-                .animation(.easeInOut(duration: 0.25), value: points)
-                .accessibilityLabel("Weight trend chart")
-                .chartOverlay { proxy in
-                    GeometryReader { geometry in
-                        Rectangle().fill(.clear).contentShape(Rectangle())
-                            .gesture(
-                                DragGesture(minimumDistance: 0)
-                                    .onChanged { value in
-                                        // Don’t steal vertical scrolling inside the parent ScrollView.
-                                        // Only treat the gesture as a chart interaction when it’s primarily horizontal.
-                                        guard abs(value.translation.width) >= abs(value.translation.height) else { return }
-                                        guard let plotFrame = proxy.plotFrame else { return }
-                                        let origin = geometry[plotFrame].origin
-                                        let location = CGPoint(x: value.location.x - origin.x, y: value.location.y - origin.y)
-                                        guard let date: Date = proxy.value(atX: location.x) else { return }
-                                        selectedPoint = nearestPoint(to: date)
-                                    }
-                                    .onEnded { _ in
-                                        // Keep the last selection; it acts like a lightweight tooltip.
-                                    }
-                            )
-                    }
-                }
-                .overlay(alignment: .topLeading) {
-                    if let selectedPoint {
-                        chartTooltip(point: selectedPoint)
-                            .padding(.top, 8)
-                            .padding(.leading, 8)
-                            .transition(.opacity)
-                    }
+                if points.count >= 3 {
+                    chart
+                } else {
+                    Text("No trend for this range yet. A trend needs three consistent weigh-ins.")
+                        .font(.subheadline)
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
                 }
 
                 if excludedCount > 0 {
                     Text("Some weigh-ins look unusual and are excluded from your trend.")
                         .font(.caption)
-                        .foregroundColor(MacroMeshTheme.muted)
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
                 }
+            }
+        }
+        .onChange(of: points) { _, _ in selectedPoint = nil }
+    }
+
+    private var chart: some View {
+        Chart {
+            chartContent
+        }
+        .chartYScale(domain: yDomain)
+        .chartXScale(domain: xDomain)
+        .chartXAxis {
+            AxisMarks(values: axisDates) { value in
+                AxisGridLine().foregroundStyle(.clear)
+                AxisTick().foregroundStyle(.clear)
+                AxisValueLabel(
+                    centered: false,
+                    anchor: dynamicTypeSize.isAccessibilitySize ? .top : nil,
+                    collisionResolution: dynamicTypeSize.isAccessibilitySize ? .disabled : .automatic
+                ) {
+                    if let date = value.as(Date.self) {
+                        Text(Self.axisDateFormatter.string(from: date))
+                            .font(.caption2)
+                            .foregroundStyle(MacroMeshTokens.textSecondary)
+                            .fixedSize(horizontal: dynamicTypeSize.isAccessibilitySize, vertical: true)
+                    }
+                }
+            }
+        }
+        .chartYAxis {
+            AxisMarks(values: .automatic(desiredCount: 3)) { value in
+                AxisGridLine().foregroundStyle(MacroMeshTokens.separator)
+                AxisValueLabel {
+                    if let weight = value.as(Double.self) {
+                        Text(weight.formatted(.number.precision(.fractionLength(0...1))))
+                            .font(.caption2)
+                            .foregroundStyle(MacroMeshTokens.textSecondary)
+                    }
+                }
+            }
+        }
+        .frame(height: 240)
+        .animation(MacroMeshTokens.Motion.smooth(reduceMotion: reduceMotion), value: points)
+        .accessibilityLabel("Weight trend chart")
+        .accessibilityValue("\(range.title), \(points.count) weigh-ins")
+        .accessibilityIdentifier("progress-weigh-ins-chart")
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                Rectangle().fill(.clear).contentShape(Rectangle())
+                    .onTapGesture(coordinateSpace: .local) { location in
+                        guard let plotFrame = proxy.plotFrame else { return }
+                        let plot = geometry[plotFrame]
+                        guard plot.contains(location) else { return }
+                        guard let date: Date = proxy.value(atX: location.x - plot.minX) else { return }
+                        selectedPoint = nearestPoint(to: date)
+                    }
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            if let selectedPoint {
+                chartTooltip(point: selectedPoint)
+                    .padding(.top, 8)
+                    .padding(.leading, 8)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
         }
     }
 
     @ChartContentBuilder
     private var chartContent: some ChartContent {
-        ForEach(Array(segments.enumerated()), id: \.offset) { segmentIndex, segment in
-            ForEach(segment) { point in
-                chartLineMark(point: point, segmentIndex: segmentIndex)
-            }
-
-            ForEach(segment) { point in
-                chartAreaMark(point: point, segmentIndex: segmentIndex)
-            }
+        ForEach(points) { point in
+            LineMark(
+                x: .value("Date", point.date),
+                y: .value("Weight in pounds", point.weightLbs)
+            )
+            .foregroundStyle(MacroMeshTokens.accent)
+            .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+            .accessibilityLabel(Text(point.date, format: .dateTime.month().day().year()))
+            .accessibilityValue(Text("\(point.weightLbs, specifier: "%.1f") pounds"))
         }
 
         if let latestPoint {
@@ -516,40 +489,8 @@ private struct WeightTrendChartCard: View {
             RuleMark(x: .value("Selected", selectedPoint.date))
                 .foregroundStyle(MacroMeshTheme.border)
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                .accessibilityHidden(true)
         }
-    }
-
-    @ChartContentBuilder
-    private func chartLineMark(point: WeightChartPoint, segmentIndex: Int) -> some ChartContent {
-        let xDate = point.date
-        let yWeight = point.weightLbs
-        let series = segmentIndex
-        LineMark(
-            x: .value("Day", xDate),
-            y: .value("Weight", yWeight),
-            series: .value("Segment", series)
-        )
-        .foregroundStyle(MacroMeshTheme.primary)
-        .lineStyle(StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
-    }
-
-    @ChartContentBuilder
-    private func chartAreaMark(point: WeightChartPoint, segmentIndex: Int) -> some ChartContent {
-        let xDate = point.date
-        let yWeight = point.weightLbs
-        let series = segmentIndex
-        AreaMark(
-            x: .value("Day", xDate),
-            y: .value("Weight", yWeight),
-            series: .value("Segment", series)
-        )
-        .foregroundStyle(
-            LinearGradient(
-                colors: [MacroMeshTheme.primary.opacity(0.16), MacroMeshTheme.primary.opacity(0.04), .clear],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        )
     }
 
     @ChartContentBuilder
@@ -561,116 +502,40 @@ private struct WeightTrendChartCard: View {
             y: .value("Weight", yWeight)
         )
         .symbolSize(90)
-        .foregroundStyle(MacroMeshTheme.primary)
+        .foregroundStyle(MacroMeshTokens.accent)
+        .accessibilityHidden(true)
     }
 
     private var xDomain: ClosedRange<Date> {
-        let sorted = points.sorted { $0.date < $1.date }
-        guard let first = sorted.first?.date, let last = sorted.last?.date else {
+        guard let first = points.first?.date, let last = points.last?.date else {
             let now = Date()
             return now...now
         }
 
-        // Add a small pad so the latest point isn't clipped against the edge.
-        let start = Calendar.current.date(byAdding: .day, value: -1, to: first) ?? first
-        let end = Calendar.current.date(byAdding: .day, value: 1, to: last) ?? last
-        return start...end
+        let fraction = dynamicTypeSize.isAccessibilitySize ? 0.28 : 0.10
+        let padding = max(last.timeIntervalSince(first) * fraction, 86_400)
+        return first.addingTimeInterval(-padding)...last.addingTimeInterval(padding)
+    }
+
+    private var axisDates: [Date] {
+        let count = min(points.count, dynamicTypeSize.isAccessibilitySize ? 2 : 4)
+        guard count > 1 else { return points.map(\.date) }
+        return (0..<count).map { tick in
+            points[tick * (points.count - 1) / (count - 1)].date
+        }
     }
 
     private static let axisDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.dateFormat = "M/d"
+        formatter.setLocalizedDateFormatFromTemplate("Md")
         return formatter
     }()
-
-    private var chartHeader: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Current Weight")
-                .font(.caption.weight(.bold))
-                .foregroundColor(MacroMeshTheme.muted)
-                .textCase(.uppercase)
-                .tracking(1.1)
-
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(latestWeightText)
-                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                    .foregroundColor(MacroMeshTheme.text)
-                Text("lbs")
-                    .font(.headline.weight(.semibold))
-                    .foregroundColor(MacroMeshTheme.muted)
-                Spacer(minLength: 0)
-            }
-
-            Text(summaryDeltaText)
-                .font(.subheadline.weight(.semibold))
-                .foregroundColor(summaryDeltaTint)
-
-            Text(chartSubtitle)
-                .font(.caption)
-                .foregroundColor(MacroMeshTheme.muted)
-        }
-    }
-
-    private var segments: [[WeightChartPoint]] {
-        let sorted = points.sorted { $0.date < $1.date }
-        return sorted.count >= 2 ? [sorted] : []
-    }
-
-    private var chartSubtitle: String {
-        points.count < 2 ? "Log a few weigh-ins to start tracking trends." : "Showing \(range.rawValue.lowercased()) trend from your weigh-ins."
-    }
 
     private var yDomain: ClosedRange<Double> {
         let values = points.map(\.weightLbs)
         guard let minValue = values.min(), let maxValue = values.max() else { return 0...1 }
         let padding = max((maxValue - minValue) * 0.12, 1)
         return (minValue - padding)...(maxValue + padding)
-    }
-
-
-    private var latestWeightText: String {
-        guard let latestPoint else { return "—" }
-        return String(format: "%.1f", latestPoint.weightLbs)
-    }
-
-    private var summaryDeltaText: String {
-        guard latestPoint != nil else { return "Trend building" }
-
-        if let weekDelta = trustedDeltaLast7Days {
-            if abs(weekDelta) < 0.2 {
-                return "Stable recently"
-            }
-            return deltaCopy(delta: weekDelta, suffix: "over 7 days")
-        }
-
-        if let sinceStart = deltaSinceStart, abs(sinceStart) <= 15 {
-            return deltaCopy(delta: sinceStart, suffix: "since start")
-        }
-
-        return "Trend building"
-    }
-
-    private var summaryDeltaTint: Color {
-        if let weekDelta = trustedDeltaLast7Days {
-            if abs(weekDelta) < 0.2 { return MacroMeshTheme.muted }
-            return weekDelta < 0 ? MacroMeshTheme.primary : MacroMeshTheme.orange
-        }
-        if let sinceStart = deltaSinceStart, abs(sinceStart) <= 15 {
-            if abs(sinceStart) < 0.01 { return MacroMeshTheme.muted }
-            return sinceStart < 0 ? MacroMeshTheme.primary : MacroMeshTheme.orange
-        }
-        return MacroMeshTheme.muted
-    }
-
-    private var deltaSinceStart: Double? {
-        let sorted = points.sorted { $0.date < $1.date }
-        guard let first = sorted.first?.weightLbs, let last = sorted.last?.weightLbs, sorted.count >= 2 else { return nil }
-        return last - first
-    }
-
-    private func deltaCopy(delta: Double, suffix: String) -> String {
-        let arrow = delta < -0.01 ? "↓" : (delta > 0.01 ? "↑" : "→")
-        return "\(arrow) \(String(format: "%.1f", abs(delta))) lbs \(suffix)"
     }
 
     private func nearestPoint(to date: Date) -> WeightChartPoint? {
@@ -690,14 +555,14 @@ private struct WeightTrendChartCard: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(String(format: "%.1f lbs", point.weightLbs))
                 .font(.caption.weight(.bold))
-                .foregroundColor(MacroMeshTheme.text)
+                .foregroundColor(MacroMeshTokens.textPrimary)
             Text(Self.tooltipDateFormatter.string(from: point.date))
                 .font(.caption2)
-                .foregroundColor(MacroMeshTheme.muted)
+                .foregroundColor(MacroMeshTokens.textSecondary)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(.thinMaterial)
+        .background(MacroMeshTokens.surface)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -706,111 +571,38 @@ private struct WeightTrendChartCard: View {
     }
 }
 
-private struct GoalProgressCard: View {
-    let profile: ProfileData?
-    let latestWeight: Double?
-
-    var body: some View {
-        AppCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Goal progress", subtitle: subtitle)
-
-                if goalWeightLbs == nil {
-                    EmptyStateCard(
-                        icon: "target",
-                        title: "Set a goal weight to unlock progress tracking",
-                        message: "Go to Profile → Update goals and add an optional goal weight.",
-                        buttonTitle: nil,
-                        action: nil
-                    )
-                } else if latestWeight == nil {
-                    EmptyStateCard(
-                        icon: "scalemass",
-                        title: "Log a weigh-in to start tracking",
-                        message: "Your goal progress will update after your first weigh-in.",
-                        buttonTitle: nil,
-                        action: nil
-                    )
-                } else {
-                    HStack(spacing: 12) {
-                        MetricTile(title: "Current", value: latestWeightText, icon: "scalemass", tint: MacroMeshTheme.primary)
-                        MetricTile(title: "Goal", value: goalWeightText, icon: "target", tint: MacroMeshTheme.orange)
-                    }
-                    if let remainingText {
-                        Text(remainingText)
-                            .font(.caption.weight(.semibold))
-                            .foregroundColor(MacroMeshTheme.muted)
-                    }
-
-                    if let progress {
-                        ProgressBar(progress: progress, color: MacroMeshTheme.primary)
-                            .accessibilityLabel("Goal progress \((progress * 100).displayWhole) percent")
-                    }
-                }
-            }
-        }
-    }
-
-    // Goal weight is not currently persisted in ProfileData.
-    private var goalWeightLbs: Double? { nil }
-
-    private var subtitle: String {
-        if goalWeightLbs == nil {
-            return "Set a goal weight to unlock remaining and percent progress."
-        }
-        if latestWeight == nil {
-            return "Log a weigh-in to start tracking progress."
-        }
-        return "Progress updates as you log weigh-ins."
-    }
-
-    private var latestWeightText: String {
-        latestWeight.map { String(format: "%.1f lbs", $0) } ?? "—"
-    }
-
-    private var goalWeightText: String {
-        goalWeightLbs.map { String(format: "%.1f lbs", $0) } ?? "—"
-    }
-
-    private var remainingText: String? {
-        guard let current = latestWeight, let goal = goalWeightLbs else { return nil }
-        let remaining = goal - current
-        // Lose vs gain messaging based on direction.
-        if remaining > 0 {
-            return String(format: "%.1f lbs to go", remaining)
-        }
-        if remaining < 0 {
-            return String(format: "%.1f lbs past goal", abs(remaining))
-        }
-        return "Goal reached"
-    }
-
-    private var progress: Double? {
-        // Requires a starting weight and goal weight to compute safely.
-        nil
-    }
-}
-
 private struct WeeklySummaryCard: View {
     let analytics: AnalyticsResponse?
     let weightDeltaLast7Days: Double?
+    let dailyCalorieGoal: Int?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        AppCard(padding: 16) {
+        MMCard(padding: 16) {
             VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Weekly summary", subtitle: "A quick look at the last 7 days.")
+                SectionHeader("Weekly summary")
 
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                    SummaryTile(title: "Avg calories", value: avgCaloriesText, icon: "flame.fill", tint: MacroMeshTheme.orange)
-                    SummaryTile(title: "Avg protein", value: avgProteinText, icon: "bolt.heart.fill", tint: MacroMeshTheme.primary)
+                let average = analytics?.analytics.sevenDayAverageCalories ?? 0
+                let goal = dailyCalorieGoal ?? 0
+                let showComparison = average.isFinite && average > 0 && goal > 0
+                if showComparison {
+                    calorieComparison(average: average, goal: Double(goal))
+                }
+
+                let columns = Array(repeating: GridItem(.flexible()), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2)
+                LazyVGrid(columns: columns, spacing: 12) {
+                    if !showComparison {
+                        SummaryTile(title: "Avg calories", value: avgCaloriesText, icon: "flame.fill", tint: MacroMeshTokens.calories)
+                    }
+                    SummaryTile(title: "Avg protein", value: avgProteinText, icon: "bolt.heart.fill", tint: MacroMeshTokens.protein)
                     SummaryTile(title: "Weight change", value: weightChangeText, icon: "scalemass", tint: MacroMeshTheme.blue)
-                    SummaryTile(title: "Calorie goal", value: calorieGoalDaysText, icon: "target", tint: MacroMeshTheme.purple)
+                    SummaryTile(title: "Days at calorie goal", value: calorieGoalDaysText, icon: "target", tint: MacroMeshTheme.purple)
                 }
 
                 if let summary = analytics?.analytics.weeklySummary, !summary.isEmpty {
                     Label(summary, systemImage: "sparkles")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundColor(MacroMeshTheme.text)
+                        .foregroundColor(MacroMeshTokens.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -819,13 +611,38 @@ private struct WeeklySummaryCard: View {
                         ForEach(learnedPatternRows, id: \.self) { row in
                             Text(row)
                                 .font(.caption)
-                                .foregroundColor(MacroMeshTheme.muted)
+                                .foregroundColor(MacroMeshTokens.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
             }
         }
+    }
+
+    private func calorieComparison(average: Double, goal: Double) -> some View {
+        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
+            Text("Daily average and goal")
+                .font(MacroMeshTokens.TypeStyle.callout.weight(.semibold))
+            Chart {
+                BarMark(x: .value("7-day average", average))
+                    .foregroundStyle(MacroMeshTokens.calories.opacity(0.6))
+                RuleMark(x: .value("Daily calorie goal", goal))
+                    .foregroundStyle(MacroMeshTokens.calories)
+                    .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 3]))
+            }
+            .chartXScale(domain: 0...(max(average, goal) * 1.08))
+            .chartXAxis(.hidden)
+            .chartYAxis(.hidden)
+            .frame(height: 28)
+            .accessibilityHidden(true)
+            Text("\(average.displayWhole) kcal average · \(goal.displayWhole) kcal daily goal")
+                .font(MacroMeshTokens.TypeStyle.footnote)
+                .foregroundStyle(MacroMeshTokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("progress-calorie-comparison")
     }
 
     private var avgCaloriesText: String {
@@ -875,24 +692,23 @@ private struct SummaryTile: View {
     let tint: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
             HStack(spacing: 8) {
                 Image(systemName: icon)
-                    .foregroundColor(tint)
+                    .foregroundStyle(tint)
+                    .accessibilityHidden(true)
                 Text(title)
                     .font(.caption.weight(.semibold))
-                    .foregroundColor(MacroMeshTheme.muted)
+                    .foregroundColor(MacroMeshTokens.textSecondary)
                 Spacer()
             }
             Text(value)
-                .font(.title3.weight(.bold))
-                .foregroundColor(MacroMeshTheme.text)
+                .font(MacroMeshTokens.TypeStyle.numeric)
+                .foregroundColor(MacroMeshTokens.textPrimary)
                 .minimumScaleFactor(0.8)
         }
-        .padding(12)
+        .padding(.vertical, MacroMeshTokens.Space.xs)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(MacroMeshTheme.cardSubtle.opacity(0.85))
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
@@ -901,14 +717,14 @@ private struct MilestonesCard: View {
     let milestones: [ProgressMilestone]
 
     var body: some View {
-        AppCard(padding: 16) {
+        MMCard(padding: 16) {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader("Milestones", subtitle: "Small wins that compound.")
 
                 if milestones.isEmpty {
                     Text("Keep logging to unlock milestones.")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundColor(MacroMeshTheme.text)
+                        .foregroundColor(MacroMeshTokens.textPrimary)
                 } else {
                     VStack(spacing: 10) {
                         ForEach(milestones) { milestone in
@@ -937,12 +753,12 @@ private struct MilestoneRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(milestone.title)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundColor(MacroMeshTheme.text)
+                    .foregroundColor(MacroMeshTokens.textPrimary)
                     .lineLimit(1)
 
                 Text(detailText)
                     .font(.caption)
-                    .foregroundColor(MacroMeshTheme.muted)
+                    .foregroundColor(MacroMeshTokens.textSecondary)
                     .lineLimit(2)
             }
 
@@ -957,7 +773,7 @@ private struct MilestoneRow: View {
                     .frame(width: 84, height: 10)
             case .locked:
                 Image(systemName: "lock.fill")
-                    .foregroundColor(MacroMeshTheme.muted)
+                    .foregroundColor(MacroMeshTokens.textSecondary)
             }
         }
         .padding(12)
@@ -970,7 +786,7 @@ private struct MilestoneRow: View {
         switch milestone.status {
         case .completed: return MacroMeshTheme.primary
         case .inProgress: return MacroMeshTheme.primary
-        case .locked: return MacroMeshTheme.muted
+        case .locked: return MacroMeshTokens.textSecondary
         }
     }
 

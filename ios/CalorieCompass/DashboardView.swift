@@ -70,6 +70,12 @@ struct DashboardView: View {
     var retryTargets: (() -> Void)? = nil
     var retryingTargets = false
     var targetRetryMessage: String? = nil
+    var sessionStatus: SessionBannerModel?
+    var dismissSessionStatus: (() -> Void)?
+    var showMealSaveConfirmation = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @EnvironmentObject private var sessionStore: SessionStore
     @State private var dashboard: DashboardResponse? = nil
     @State private var editingMeal: MealResponse?
@@ -83,66 +89,65 @@ struct DashboardView: View {
     private let stabilityReporter = ConsoleStabilityReporter()
 
     var body: some View {
-        NavigationView {
-            MacroMeshScreen {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        OfflineStatusBanner()
-                        heroV1
-                        if loading && dashboard == nil {
-                            DashboardSkeletonView()
-                        } else {
-                            if let error {
-                                InlineRecoveryCard(message: recoverableDashboardMessage(error), retry: loadDashboard)
-                            }
-                            calorieSummaryCard
-                            if let openSetup {
-                                AppCard {
-                                    VStack(alignment: .leading, spacing: 12) {
-                                        SectionHeader("Set your targets", subtitle: "Choose daily calorie and macro targets for you.")
-                                        Button("Start setup", action: openSetup)
-                                            .buttonStyle(SecondaryCTAButtonStyle())
-                                    }
-                                }
-                            }
-                            if let retryTargets {
-                                AppCard {
-                                    VStack(alignment: .leading, spacing: 12) {
-                                        Text(targetRetryMessage ?? "Your targets are on this iPhone. Try saving them to your profile again.")
-                                        Button(retryingTargets ? "Saving targets…" : "Retry saving targets", action: retryTargets)
-                                            .disabled(retryingTargets)
-                                    }
-                                }
-                            }
-                            dashboardQuickActionsCard
-                            macroSection
-                            dailyInsightsCard
-                            streaksCard
-                            Button(action: openLog) {
-                                Label(hasLoggedMeal ? "Log another meal" : "Log first meal", systemImage: "plus.circle.fill")
-                            }
-                            .buttonStyle(PrimaryCTAButtonStyle())
-                            recentMealsSection
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: MacroMeshTokens.Space.lg) {
+                    todayHeader
+                    todayStatusLine
+                    if loading && dashboard == nil {
+                        calorieSummaryCard
+                            .redacted(reason: .placeholder)
+                            .accessibilityHidden(true)
+                        ProgressView("Loading Today")
+                    } else {
+                        if let error {
+                            MMInlineError(message: recoverableDashboardMessage(error), retry: loadDashboard)
+                                .accessibilityIdentifier("today-recovery")
                         }
+                        calorieSummaryCard
+                        if let openSetup {
+                            MMCard {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    MMSectionHeader("Set your targets", subtitle: "Choose daily calorie and macro targets for you.")
+                                    Button("Start setup", action: openSetup)
+                                        .buttonStyle(MMSecondaryButton())
+                                }
+                            }
+                        }
+                        if let retryTargets {
+                            MMCard {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    Text(targetRetryMessage ?? "Your targets are on this iPhone. Try saving them to your profile again.")
+                                    Button(retryingTargets ? "Saving targets…" : "Retry saving targets", action: retryTargets)
+                                        .disabled(retryingTargets)
+                                }
+                            }
+                        }
+                        recentMealsSection
+                        weeklyRecapSlot
+                        streaksCard
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.top, 12)
-                    .padding(.bottom, 16)
-                    .refreshable { refreshDashboard() }
                 }
-                .macroMeshTabBarSpacer()
+                .padding(.horizontal, MacroMeshTokens.Space.md)
+                .padding(.vertical, MacroMeshTokens.Space.md)
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: refreshDashboard) {
-                        if refreshing { ProgressView() } else { Image(systemName: "arrow.clockwise") }
-                    }
-                    .disabled(loading || refreshing)
-                    .foregroundColor(MacroMeshTheme.primary)
-                    .accessibilityLabel("Refresh Today")
+            .refreshable { refreshDashboard() }
+            .background(MacroMeshTokens.groupedBackground)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if showMealSaveConfirmation {
+                    Label("Meal saved", systemImage: "checkmark.circle.fill")
+                        .font(MacroMeshTokens.TypeStyle.callout.weight(.semibold))
+                        .foregroundStyle(MacroMeshTokens.verified)
+                        .padding(.horizontal, MacroMeshTokens.Space.md)
+                        .padding(.vertical, MacroMeshTokens.Space.xs)
+                        .background(MacroMeshTokens.surface, in: Capsule())
+                        .padding(.bottom, MacroMeshTokens.Space.xs)
+                        .frame(maxWidth: .infinity)
+                        .background(MacroMeshTokens.groupedBackground)
                 }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { loggingDock }
+            .toolbar(.hidden, for: .navigationBar)
             .onAppear {
                 if loadedUserID != sessionUserID || (lastLoadedAt.map({ Date().timeIntervalSince($0) >= 30 }) ?? true) { loadDashboard() }
             }
@@ -166,171 +171,226 @@ struct DashboardView: View {
         }
     }
 
-    private var v1Model: DashboardV1Model {
-        DashboardV1Model.build(dashboard: dashboard, localTargets: localTargets)
+    private var todayHeader: some View {
+        HStack(alignment: .top, spacing: MacroMeshTokens.Space.xs) {
+            VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
+                Text("Today")
+                    .font(.largeTitle.bold())
+                    .accessibilityAddTraits(.isHeader)
+                Text(Date.now, format: .dateTime.weekday(.wide).month(.abbreviated).day())
+                    .font(MacroMeshTokens.TypeStyle.callout)
+                    .foregroundStyle(MacroMeshTokens.textSecondary)
+            }
+            Spacer(minLength: 0)
+            Button(action: refreshDashboard) {
+                Group {
+                    if refreshing { ProgressView() } else { Image(systemName: "arrow.clockwise") }
+                }
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(MacroMeshTokens.accent)
+            .disabled(loading || refreshing)
+            .accessibilityLabel("Refresh Today")
+        }
     }
 
-    private var heroV1: some View {
-        MacroMeshGradientHeader(
-            eyebrow: "MacroMesh",
-            title: "Today's nutrition",
-            subtitle: hasLoggedMeal
-                ? "Momentum is building. Keep protein visible and servings reviewed."
-                : "Start with one meal and build a clean picture of the day."
-        )
+    // The launch branch can insert its status beneath the Today heading.
+    @ViewBuilder private var todayStatusLine: some View {
+        OfflineStatusBanner()
+        if let sessionStatus, let dismissSessionStatus, sessionStore.state.authSession.mode != .guest {
+            SessionBannerView(model: sessionStatus, onRetry: sessionStore.refresh, onDismiss: dismissSessionStatus)
+        }
+    }
+
+    // The launch branch can insert its weekly recap after the meal timeline.
+    private var weeklyRecapSlot: some View { EmptyView() }
+
+    private var v1Model: DashboardV1Model {
+        DashboardV1Model.build(dashboard: dashboard, localTargets: localTargets)
     }
 
     private var calorieSummaryCard: some View {
         let used = dashboard?.displayedCalories ?? 0
         let goal = localTargets.map { Double($0.dailyCalorieGoal) } ?? dashboard?.displayedGoalCalories ?? 2_000
         let remaining = max(goal - used, 0)
-        return AppCard(padding: 20) {
-            VStack(alignment: .leading, spacing: 18) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center, spacing: 18) {
-                        calorieRing(used: used, goal: goal)
-                        remainingCalories(remaining)
-                    }
-                    VStack(alignment: .leading, spacing: 12) {
-                        calorieRing(used: used, goal: goal)
-                        remainingCalories(remaining)
-                    }
+        let progress = goal > 0 ? min(max(used / goal, 0), 1) : 0
+        return MMCard(padding: MacroMeshTokens.Space.lg) {
+            VStack(alignment: .leading, spacing: MacroMeshTokens.Space.md) {
+                VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xxs) {
+                    Text(remaining > 0 ? "Calories remaining" : "Calorie target reached")
+                        .font(MacroMeshTokens.TypeStyle.headline)
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
+                    Text("\(remaining.displayWhole)")
+                        .font(MacroMeshTokens.TypeStyle.display)
+                        .foregroundStyle(MacroMeshTokens.textPrimary)
+                        .contentTransition(reduceMotion ? .identity : .numericText(value: remaining))
+                        .animation(MacroMeshTokens.Motion.smooth(reduceMotion: reduceMotion), value: remaining)
+                    Text("\(used.displayWhole) of \(goal.displayWhole) kcal logged")
+                        .font(MacroMeshTokens.TypeStyle.callout.monospacedDigit())
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
+                    ProgressView(value: progress)
+                        .tint(MacroMeshTokens.calories)
+                        .animation(MacroMeshTokens.Motion.smooth(reduceMotion: reduceMotion), value: progress)
                 }
-                HStack(spacing: 10) {
-                    MacroMeshStatCard(title: "Protein", value: "\((dashboard?.displayedProtein ?? 0).displayWhole)g", icon: "bolt.heart.fill", tint: MacroMeshTheme.primary)
-                    MacroMeshStatCard(title: "Meals", value: "\(dashboard?.mealCount ?? dashboard?.recentMeals?.count ?? 0)", icon: "fork.knife", tint: MacroMeshTheme.orange)
-                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Calories")
+                .accessibilityValue("\(used.displayWhole) of \(goal.displayWhole) calories, \(remaining.displayWhole) remaining")
+                .accessibilityIdentifier("today-calorie-target")
+
+                Divider()
+                MMMacroBar(title: "Protein", value: dashboard?.displayedProtein ?? 0, goal: localTargets.map { Double($0.proteinGoal) } ?? dashboard?.displayedProteinGoal ?? 120, unit: "g", tint: MacroMeshTokens.protein)
+                MMMacroBar(title: "Carbs", value: dashboard?.displayedCarbs ?? 0, goal: localTargets.map { Double($0.carbsGoal) } ?? dashboard?.displayedCarbsGoal ?? 220, unit: "g", tint: MacroMeshTokens.carbs)
+                MMMacroBar(title: "Fat", value: dashboard?.displayedFat ?? 0, goal: localTargets.map { Double($0.fatGoal) } ?? dashboard?.displayedFatGoal ?? 70, unit: "g", tint: MacroMeshTokens.fat)
             }
         }
     }
 
-    private func calorieRing(used: Double, goal: Double) -> some View {
-        let percent: Double = goal > 0 ? used / goal * 100.0 : 0
-        return MacroMeshProgressRing(value: used, goal: goal, size: 132)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Calories")
-            .accessibilityValue("\(used.displayWhole) of \(goal.displayWhole) calories, \(percent.displayWhole) percent")
-            .accessibilityIdentifier("today-calorie-target")
-    }
-
-    private func remainingCalories(_ remaining: Double) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Remaining")
-                .font(.caption.weight(.bold))
-                .foregroundColor(DesignTokens.readableSecondary)
-                .textCase(.uppercase)
-                .tracking(0.8)
-            Text("\(remaining.displayWhole) cal")
-                .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                .foregroundColor(MacroMeshTheme.text)
-            Text(remaining > 0 ? "left for today" : "goal reached")
-                .font(.subheadline.weight(.semibold))
-                .foregroundColor(MacroMeshTheme.primary)
-            Text("\(v1Model.caloriesUsedText) of \(v1Model.calorieGoalText)")
-                .font(.caption)
-                .foregroundColor(DesignTokens.readableSecondary)
-        }
-    }
-
-    private var dashboardQuickActionsCard: some View {
-        AppCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Log faster", subtitle: "Jump into the logging path that fits the food in front of you.")
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    ForEach(v1Model.quickActions) { action in
-                        DashboardQuickActionButton(action: action) {
-                            openLog(tool: action.launch)
+    private var loggingDock: some View {
+        Group {
+            if #available(iOS 26, *), !reduceTransparency {
+                GlassEffectContainer(spacing: MacroMeshTokens.Space.xs) {
+                    HStack(spacing: MacroMeshTokens.Space.xs) {
+                        loggingTools {
+                            loggingToolLabel
+                                .glassEffect(.regular.interactive())
                         }
-                    }
-                }
-            }
-        }
-    }
-
-    private var macroSection: some View {
-        AppCard {
-            VStack(alignment: .leading, spacing: 14) {
-                SectionHeader("Macro targets", subtitle: "Protein first, then balance carbs and fats around the day.")
-                MacroProgressRow(title: "Protein", value: dashboard?.displayedProtein ?? 0, goal: localTargets.map { Double($0.proteinGoal) } ?? dashboard?.displayedProteinGoal ?? 120, unit: "g", tint: MacroMeshTheme.primary)
-                MacroProgressRow(title: "Carbs", value: dashboard?.displayedCarbs ?? 0, goal: localTargets.map { Double($0.carbsGoal) } ?? dashboard?.displayedCarbsGoal ?? 220, unit: "g", tint: MacroMeshTheme.orange)
-                MacroProgressRow(title: "Fat", value: dashboard?.displayedFat ?? 0, goal: localTargets.map { Double($0.fatGoal) } ?? dashboard?.displayedFatGoal ?? 70, unit: "g", tint: MacroMeshTheme.purple)
-            }
-        }
-    }
-
-    private var dailyInsightsCard: some View {
-        AppCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: v1Model.primaryInsight.icon)
-                        .foregroundColor(MacroMeshTheme.primary)
-                        .frame(width: 30, height: 30)
-                        .background(MacroMeshTheme.cardSubtle)
-                        .clipShape(Circle())
-                    SectionHeader(v1Model.primaryInsight.title, subtitle: v1Model.primaryInsight.message)
-                }
-                VStack(spacing: 8) {
-                    ForEach(v1Model.secondaryInsights, id: \.title) { insight in
-                        HStack(spacing: 10) {
-                            Image(systemName: insight.icon)
-                                .foregroundColor(MacroMeshTheme.primary)
-                                .frame(width: 24)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(insight.title)
-                                    .font(.caption.weight(.bold))
-                                    .foregroundColor(MacroMeshTheme.text)
-                                Text(insight.message)
-                                    .font(.caption)
-                                    .foregroundColor(MacroMeshTheme.muted)
-                            }
-                            Spacer()
+                        Button(action: openLog) {
+                            logLabel.foregroundStyle(MacroMeshTokens.onAccent)
                         }
-                    }
-                }
-            }
-        }
-    }
-
-    private var streaksCard: some View {
-        AppCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Streaks", subtitle: dashboard?.streaks?.summary ?? "Build consistency one saved meal at a time.")
-                HStack(spacing: 10) {
-                    MacroMeshStatCard(title: "Current", value: "\(dashboard?.streaks?.currentStreakDays ?? 0)d", icon: "flame.fill", tint: MacroMeshTheme.orange)
-                    MacroMeshStatCard(title: "This week", value: "\(dashboard?.streaks?.mealsLoggedThisWeek ?? 0)", icon: "calendar", tint: MacroMeshTheme.primary)
-                    MacroMeshStatCard(title: "Protein", value: "\(dashboard?.streaks?.proteinGoalHitDaysThisWeek ?? 0)/7", icon: "bolt.fill", tint: MacroMeshTheme.blue)
-                }
-            }
-        }
-    }
-
-    private var hasLoggedMeal: Bool {
-        !(dashboard?.recentMeals?.isEmpty ?? true) || (dashboard?.displayedCalories ?? 0) > 0
-    }
-
-    private var recentMealsSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionHeader("Recent meals")
-            if let mealActionMessage {
-                Text(mealActionMessage)
-                    .font(.caption)
-                    .foregroundColor(MacroMeshTheme.orange)
-            }
-            if let meals = dashboard?.recentMeals, !meals.isEmpty {
-                VStack(spacing: 10) {
-                    ForEach(Array(meals.prefix(4).enumerated()), id: \.offset) { _, meal in
-                        MealPreviewCard(meal: meal, onLogAgain: logAgain, onOpen: meal.id == nil ? nil : { editingMeal = meal })
+                            .buttonStyle(.glassProminent)
+                            .buttonBorderShape(.capsule)
+                            .tint(MacroMeshTokens.accent)
                     }
                 }
             } else {
-                EmptyStateCard(
-                    icon: "fork.knife.circle.fill",
-                    title: "No meals logged yet",
-                    message: "Start by logging breakfast, lunch, dinner, or a snack. Nothing is saved until you review it.",
-                    buttonTitle: "Log a meal",
-                    action: openLog
-                )
+                HStack(spacing: MacroMeshTokens.Space.xs) {
+                    loggingTools {
+                        if reduceTransparency {
+                            loggingToolLabel.background(MacroMeshTokens.surface, in: Capsule())
+                        } else {
+                            loggingToolLabel.background(.regularMaterial, in: Capsule())
+                        }
+                    }
+                    Button(action: openLog) {
+                        logLabel
+                            .padding(.horizontal, MacroMeshTokens.Space.md)
+                            .foregroundStyle(MacroMeshTokens.onAccent)
+                            .background(MacroMeshTokens.accent, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
             }
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.horizontal, MacroMeshTokens.Space.md)
+        .padding(.vertical, MacroMeshTokens.Space.xs)
+        .background { if dynamicTypeSize.isAccessibilitySize { MacroMeshTokens.groupedBackground } }
+    }
+
+    private var logLabel: some View {
+        Label("Log a meal", systemImage: "plus")
+            .font(MacroMeshTokens.TypeStyle.headline)
+            .frame(minHeight: 44)
+    }
+
+    private var loggingToolLabel: some View {
+        Image(systemName: "ellipsis")
+            .font(.headline)
+            .foregroundStyle(MacroMeshTokens.accent)
+            .frame(minWidth: 44, minHeight: 44)
+    }
+
+    private func loggingTools<LabelView: View>(@ViewBuilder label: () -> LabelView) -> some View {
+        Menu {
+            ForEach(v1Model.quickActions) { action in
+                Button {
+                    openLog(tool: action.launch)
+                } label: {
+                    Label(action.title, systemImage: action.icon)
+                }
+            }
+        } label: {
+            label()
+        }
+        .accessibilityLabel("Logging tools")
+    }
+
+    private var streaksCard: some View {
+        MMCard {
+            VStack(alignment: .leading, spacing: MacroMeshTokens.Space.sm) {
+                MMSectionHeader("Streaks")
+                streakMetric("Current", value: "\(dashboard?.streaks?.currentStreakDays ?? 0)d")
+                Divider()
+                streakMetric("Meals this week", value: "\(dashboard?.streaks?.mealsLoggedThisWeek ?? 0)")
+                Divider()
+                streakMetric("Protein goal days", value: "\(dashboard?.streaks?.proteinGoalHitDaysThisWeek ?? 0)/7")
+            }
+        }
+    }
+
+    private func streakMetric(_ title: String, value: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).font(MacroMeshTokens.TypeStyle.callout)
+            Spacer(minLength: MacroMeshTokens.Space.xs)
+            Text(value).font(MacroMeshTokens.TypeStyle.numeric)
+        }
+    }
+
+    private struct TimelineMeal: Identifiable {
+        let id: String
+        let meal: MealResponse
+    }
+
+    private var recentMealsSection: some View {
+        let entries = (dashboard?.recentMeals ?? []).prefix(4).enumerated().map { index, meal in
+            TimelineMeal(id: meal.id ?? "missing-id-\(index)", meal: meal)
+        }
+        let mealTypes = OrderedMealTypes.labels
+        return VStack(alignment: .leading, spacing: MacroMeshTokens.Space.sm) {
+            Text("Meals")
+                .font(.title2.bold())
+                .accessibilityAddTraits(.isHeader)
+            if let mealActionMessage {
+                Text(mealActionMessage)
+                    .font(MacroMeshTokens.TypeStyle.footnote)
+                    .foregroundStyle(MacroMeshTokens.warning)
+            }
+            if entries.isEmpty {
+                MMCard {
+                    Text("No meals logged yet")
+                        .font(MacroMeshTokens.TypeStyle.callout)
+                        .foregroundStyle(MacroMeshTokens.textSecondary)
+                }
+            } else {
+                ForEach(mealTypes, id: \.self) { type in
+                    let meals = entries.filter { OrderedMealTypes.label(for: $0.meal) == type }
+                    if !meals.isEmpty {
+                        MMCard {
+                            VStack(alignment: .leading, spacing: MacroMeshTokens.Space.xs) {
+                                Text(type)
+                                    .font(MacroMeshTokens.TypeStyle.headline)
+                                    .foregroundStyle(MacroMeshTokens.textPrimary)
+                                    .accessibilityAddTraits(.isHeader)
+                                ForEach(meals) { entry in
+                                    if entry.id != meals.first?.id { Divider() }
+                                    MealPreviewCard(meal: entry.meal, onLogAgain: logAgain,
+                                        onOpen: entry.meal.id == nil ? nil : { editingMeal = entry.meal })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private enum OrderedMealTypes {
+        static let labels = MealTypeOption.allCases.map(\.label) + ["Other meals"]
+
+        static func label(for meal: MealResponse) -> String {
+            MealTypeOption(rawValue: meal.mealType?.lowercased() ?? "")?.label ?? "Other meals"
         }
     }
 
@@ -406,122 +466,90 @@ struct DashboardView: View {
     }
 }
 
-struct DashboardQuickActionButton: View {
-    let action: DashboardQuickAction
-    let onTap: () -> Void
-
-    var body: some View {
-        Button(action: onTap) {
-            VStack(alignment: .leading, spacing: 8) {
-                Image(systemName: action.icon)
-                    .font(.headline)
-                    .foregroundColor(MacroMeshTheme.primary)
-                    .frame(width: 32, height: 32)
-                    .background(MacroMeshTheme.cardSubtle)
-                    .clipShape(Circle())
-                Text(action.title)
-                    .font(.subheadline.weight(.bold))
-                    .foregroundColor(MacroMeshTheme.text)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.82)
-                Text(action.subtitle)
-                    .font(.caption2)
-                    .foregroundColor(MacroMeshTheme.muted)
-                    .lineLimit(2)
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
-            .background(MacroMeshTheme.cardSubtle.opacity(0.72))
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(action.title)
-    }
-}
-
 struct MealPreviewCard: View {
     let meal: MealResponse
     var onLogAgain: ((MealResponse) -> Void)? = nil
     var onOpen: (() -> Void)? = nil
 
-    var body: some View {
-        card
-            .contentShape(Rectangle())
-            .onTapGesture { onOpen?() }
-            .accessibilityAction(named: "Edit meal") { onOpen?() }
-    }
+    private var model: HistoryMealCardModel { HistoryMealCardModel.build(meal: meal) }
 
-    private var card: some View {
-        AppCard(padding: 14) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "leaf.circle.fill")
-                    .font(.title2)
-                    .foregroundColor(MacroMeshTheme.primary)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(meal.rawText?.nilIfBlank ?? "Saved meal")
-                        .font(.headline)
-                        .foregroundColor(MacroMeshTheme.text)
-                        .lineLimit(1)
-                    Text("\(meal.safeTotalCalories.displayWhole) cal · \(meal.safeTotalProtein.displayWhole)g protein")
-                        .font(.caption)
-                        .foregroundColor(MacroMeshTheme.muted)
-                }
-                Spacer()
-                if let onLogAgain {
-                    Button {
-                        onLogAgain(meal)
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(MacroMeshTheme.primary)
-                            .padding(10)
-                            .background(MacroMeshTheme.cardSubtle)
-                            .clipShape(Circle())
-                    }
+    var body: some View {
+        HStack(alignment: .center, spacing: MacroMeshTokens.Space.xs) {
+            if let onOpen {
+                Button(action: onOpen) { detail }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Log again")
-                    .accessibilityHint("Prefills this meal in the Log tab for review before saving.")
+                    .accessibilityLabel(model.accessibilityLabelText)
+                    .accessibilityHint("Opens the meal editor")
+            } else {
+                detail
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(model.accessibilityLabelText)
+            }
+            if let onLogAgain {
+                Button {
+                    onLogAgain(meal)
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .foregroundStyle(MacroMeshTokens.accent)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Log again")
+                .accessibilityHint("Prefills this meal in the Log tab for review before saving.")
             }
         }
     }
-}
 
-struct DashboardSkeletonView: View {
-    var body: some View {
-        VStack(spacing: 14) {
-            AppCard {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Preparing dashboard")
-                        .font(.headline)
-                    Text("Loading your latest meal and macro totals…")
-                        .font(.subheadline)
-                }
-            }
-            .redacted(reason: .placeholder)
-            ProgressView()
-                .tint(MacroMeshTheme.primary)
-        }
+    private var detail: some View {
+        MMSavedMealDetail(model: model)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
     }
 }
 
 struct InlineRecoveryCard: View {
     let message: String
     let retry: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         AppCard(padding: 12) {
-            HStack(spacing: 12) {
-                Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
-                    .foregroundColor(MacroMeshTheme.orange)
-                Text(message)
-                    .font(.caption)
-                    .foregroundColor(MacroMeshTheme.muted)
-                Spacer()
-                Button("Retry", action: retry)
-                    .font(.caption.weight(.semibold))
-                    .foregroundColor(MacroMeshTheme.primary)
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) {
+                    messageLabel
+                    retryButton
+                }
+            } else {
+                HStack(spacing: 12) {
+                    messageLabel
+                    retryButton
+                }
             }
         }
+    }
+
+    private var messageLabel: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
+                .foregroundStyle(MacroMeshTokens.warning)
+                .accessibilityHidden(true)
+            Text(message)
+                .font(.caption)
+                .foregroundStyle(MacroMeshTokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var retryButton: some View {
+        Button(action: retry) {
+            Text("Retry")
+                .font(.caption.weight(.semibold))
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(MacroMeshTokens.accent)
     }
 }

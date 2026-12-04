@@ -3,7 +3,7 @@
 import SwiftUI
 import UIKit
 
-enum MacroMeshTheme {
+enum MacroMeshTokens {
     // The app icon is the visual source of truth: near-black ink, green mesh, and a clean teal edge.
     // Dynamic UIColor keeps every screen legible without forcing a global light color scheme.
     static let background = adaptive(
@@ -23,10 +23,12 @@ enum MacroMeshTheme {
         light: UIColor(red: 0.08, green: 0.57, blue: 0.34, alpha: 1),
         dark: UIColor(red: 0.32, green: 0.94, blue: 0.48, alpha: 1)
     )
-    static let primaryDark = adaptive(
-        light: UIColor(red: 0.04, green: 0.30, blue: 0.18, alpha: 1),
-        dark: UIColor(red: 0.55, green: 1.0, blue: 0.68, alpha: 1)
-    )
+    static let accentUIColor = UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.55, green: 1.0, blue: 0.68, alpha: 1)
+            : UIColor(red: 0.04, green: 0.30, blue: 0.18, alpha: 1)
+    }
+    static let primaryDark = Color(uiColor: accentUIColor)
     static let teal = Color(red: 0.02, green: 0.86, blue: 0.72)
     static let cyan = Color(red: 0.13, green: 0.72, blue: 0.82)
     static let orange = adaptive(
@@ -60,7 +62,65 @@ enum MacroMeshTheme {
     static let radiusLarge: CGFloat = 24
     static let radiusMedium: CGFloat = 16
     static let radiusSmall: CGFloat = 10
-    static let spacing: CGFloat = 16
+    static let spacing = Space.md
+
+    static let groupedBackground = Color(uiColor: .systemGroupedBackground)
+    static let surface = Color(uiColor: .secondarySystemGroupedBackground)
+    static let surfaceRaised = Color(uiColor: .tertiarySystemGroupedBackground)
+    static let textPrimary = Color(uiColor: .label)
+    static let textSecondary = adaptive(
+        light: UIColor(red: 0.34, green: 0.35, blue: 0.39, alpha: 1),
+        dark: UIColor(red: 0.74, green: 0.75, blue: 0.78, alpha: 1)
+    )
+    static let textTertiary = Color(uiColor: .tertiaryLabel)
+    static let separator = Color(uiColor: .separator)
+    static let accent = primaryDark
+    static let onAccent = adaptive(light: .white, dark: .black)
+    static let verified = primaryDark
+    static let estimated = adaptive(
+        light: UIColor(red: 0.54, green: 0.29, blue: 0, alpha: 1),
+        dark: UIColor(red: 1, green: 0.72, blue: 0.28, alpha: 1)
+    )
+    static let warning = estimated
+    static let destructive = Color(uiColor: .systemRed)
+    static let protein = blue
+    static let carbs = purple
+    static let fat = estimated
+    static let calories = accent
+
+    enum TypeStyle {
+        static let display = Font.system(.largeTitle, design: .rounded, weight: .heavy).monospacedDigit()
+        static let title = Font.title.bold()
+        static let headline = Font.headline
+        static let body = Font.body
+        static let callout = Font.callout
+        static let footnote = Font.footnote
+        static let caption = Font.caption
+        static let numeric = Font.system(.title3, design: .rounded, weight: .bold).monospacedDigit()
+    }
+
+    enum Space {
+        static let xxs: CGFloat = 4
+        static let xs: CGFloat = 8
+        static let sm: CGFloat = 12
+        static let md: CGFloat = 16
+        static let lg: CGFloat = 20
+        static let xl: CGFloat = 24
+        static let xxl: CGFloat = 32
+        static let xxxl: CGFloat = 40
+    }
+
+    enum Motion {
+        static func snappy(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .snappy }
+        static func smooth(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .smooth }
+        static func bouncy(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .bouncy }
+    }
+
+    static let readableSecondary = adaptive(
+        light: UIColor(red: 0.29, green: 0.36, blue: 0.32, alpha: 1),
+        dark: UIColor(red: 0.62, green: 0.72, blue: 0.68, alpha: 1)
+    )
+    static let elevation: CGFloat = 8
 
     static let meshGradient = LinearGradient(
         colors: [Color(red: 0.47, green: 0.95, blue: 0.28), teal, cyan],
@@ -80,6 +140,8 @@ enum MacroMeshTheme {
         })
     }
 }
+
+typealias MacroMeshTheme = MacroMeshTokens
 
 struct MacroMeshBrandMark: View {
     var size: CGFloat = 48
@@ -271,6 +333,8 @@ struct CalorieRing: View {
     let value: Double
     let goal: Double
     let size: CGFloat
+    @ScaledMetric(relativeTo: .title2) private var typeScale = 1.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var progress: Double { goal > 0 ? min(max(value / goal, 0), 1) : 0 }
 
@@ -285,15 +349,19 @@ struct CalorieRing: View {
                     style: StrokeStyle(lineWidth: 14, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
-                .animation(.spring(response: 0.55, dampingFraction: 0.82), value: progress)
+                .animation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.82), value: progress)
             VStack(spacing: 2) {
                 Text("\(value.displayWhole)")
-                    .font(.system(size: size * 0.24, weight: .bold, design: .rounded))
+                    .font(.system(size: size * 0.24 * typeScale, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.55)
+                    .lineLimit(1)
                     .foregroundColor(MacroMeshTheme.text)
                 Text("of \(goal.displayWhole)")
                     .font(.caption.weight(.semibold))
                     .foregroundColor(MacroMeshTheme.muted)
             }
+            .padding(18)
         }
         .frame(width: size, height: size)
         .accessibilityLabel("\(value.displayWhole) of \(goal.displayWhole) calories")
@@ -428,7 +496,7 @@ struct EmptyStateCard: View {
         AppCard {
             VStack(spacing: 12) {
                 Image(systemName: icon)
-                    .font(.system(size: 36, weight: .semibold))
+                    .font(.largeTitle.weight(.semibold))
                     .foregroundColor(MacroMeshTheme.primary)
                 Text(title)
                     .font(.title3.weight(.bold))

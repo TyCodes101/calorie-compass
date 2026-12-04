@@ -4,16 +4,12 @@ import SwiftUI
 
 // Elevation, Spacing, Radius tokens
 public enum DesignTokens {
-    public static let radiusLarge: CGFloat = 24
-    public static let radiusMedium: CGFloat = 16
-    public static let radiusSmall: CGFloat = 10
-    public static let spacing: CGFloat = 16
-    static let readableSecondary = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.62, green: 0.72, blue: 0.68, alpha: 1)
-            : UIColor(red: 0.29, green: 0.36, blue: 0.32, alpha: 1)
-    })
-    public static let elevation: CGFloat = 8
+    public static let radiusLarge: CGFloat = MacroMeshTokens.radiusLarge
+    public static let radiusMedium: CGFloat = MacroMeshTokens.radiusMedium
+    public static let radiusSmall: CGFloat = MacroMeshTokens.radiusSmall
+    public static let spacing: CGFloat = MacroMeshTokens.spacing
+    static let readableSecondary = MacroMeshTokens.readableSecondary
+    public static let elevation: CGFloat = MacroMeshTokens.elevation
 
     // Tab bar clearance: prevents scroll content + bottom CTAs from being obscured by the iOS tab bar.
     // Includes a little extra breathing room so the last card never feels cramped.

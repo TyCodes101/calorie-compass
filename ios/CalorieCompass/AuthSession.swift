@@ -174,18 +174,21 @@ final class AppleAuthService: AuthService {
     func signOut(completion: @escaping (Result<AuthActionResult, AuthServiceError>) -> Void) {
         guard let token = storage.readBackendSessionToken() else {
             storage.clearSessionToken()
+            PreparedAccountExport.removeAll()
             completion(.success(.signedOut))
             return
         }
 
         BackendService.logoutNativeSession(token: token) { [storage] _ in
             storage.clearSessionToken()
+            PreparedAccountExport.removeAll()
             completion(.success(.signedOut))
         }
     }
 
     func clearLocalSessionAfterAccountDeletion() {
         storage.clearSessionToken()
+        PreparedAccountExport.removeAll()
     }
 
     func prepareGuestUpgrade(completion: @escaping (Result<AuthActionResult, AuthServiceError>) -> Void) {

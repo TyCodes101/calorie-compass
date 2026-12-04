@@ -388,6 +388,27 @@ describe('native account lifecycle routes', () => {
     );
   });
 
+  it('exports the guest authenticated by the native bearer session', async () => {
+    const date = new Date('2026-05-27T11:00:00.000Z');
+    const guest = { id: 'guest-a', name: 'Guest', email: null, demo: true, createdAt: date, updatedAt: date, profile: null };
+    prismaMocks.prisma.nativeSession.findUnique.mockResolvedValue(activeSession({ userId: guest.id, user: guest }));
+    prismaMocks.prisma.user.findUnique.mockResolvedValue(guest);
+    for (const model of [prismaMocks.prisma.meal, prismaMocks.prisma.reusableMeal, prismaMocks.prisma.dailyLog,
+      prismaMocks.prisma.weightEntry, prismaMocks.prisma.userAuthProvider, prismaMocks.prisma.nativeSession]) {
+      model.findMany.mockResolvedValue([]);
+    }
+
+    const response = await getNativeExport(request('/api/account/native/export', { headers: authHeaders() }));
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      ok: true,
+      account: { userId: guest.id },
+      meals: [],
+    });
+    expect(response.headers.get('content-disposition')).toMatch(/^attachment; filename="macromesh-export-/);
+  });
+
   it('requires a native session for export and delete endpoints', async () => {
     prismaMocks.prisma.nativeSession.findUnique.mockResolvedValue(null);
 

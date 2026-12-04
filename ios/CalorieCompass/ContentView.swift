@@ -26,6 +26,8 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var sessionStore = SessionStore()
     @State private var selectedTab: MainTab = .today
+    @State private var completedSaveCount = 0
+    @State private var showMealSaveConfirmation = false
     @State private var showSessionPill = true
     @State private var dataOwnerID: String?
     @AppStorage(OnboardingState.completionKey) private var onboardingVersion = 0
@@ -56,11 +58,18 @@ struct ContentView: View {
                     DashboardView(localTargets: pendingGoals?.targets ?? sessionTargetPreview,
                         openSetup: canOpenSetup ? { showingSetup = true } : nil,
                         retryTargets: pendingGoals != nil ? retryLocalTargets : nil,
-                        retryingTargets: retryingTargets, targetRetryMessage: targetRetryMessage)
+                        retryingTargets: retryingTargets, targetRetryMessage: targetRetryMessage,
+                        sessionStatus: showSessionPill ? sessionStore.state.banner : nil,
+                        dismissSessionStatus: { showSessionPill = false },
+                        showMealSaveConfirmation: showMealSaveConfirmation)
                         .id(dataOwnerID)
                         .tabItem { Label("Today", systemImage: "house") }
                         .tag(MainTab.today)
-                    LogChatView(showingOnboarding: showingSetup)
+                    LogChatView(showingOnboarding: showingSetup) {
+                        completedSaveCount += 1
+                        showMealSaveConfirmation = true
+                        selectedTab = .today
+                    }
                         .id(dataOwnerID)
                         .tabItem { Label("Log", systemImage: "plus.bubble") }
                         .tag(MainTab.log)
@@ -76,16 +85,18 @@ struct ContentView: View {
                         .tabItem { Label("Profile", systemImage: "person") }
                         .tag(MainTab.profile)
                 }
-                .tint(MacroMeshTheme.primary)
+                .tint(MacroMeshTokens.accent)
             }
 
-            if selectedTab == .today, showSessionPill, let banner = sessionStore.state.banner {
-                SessionBannerView(model: banner, onRetry: sessionStore.refresh, onDismiss: { showSessionPill = false })
-                    .padding(.top, 6)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
         }
         .environmentObject(sessionStore)
+        .sensoryFeedback(.success, trigger: completedSaveCount)
+        .task(id: completedSaveCount) {
+            guard completedSaveCount > 0 else { return }
+            do { try await Task.sleep(for: .seconds(5)) }
+            catch { return }
+            showMealSaveConfirmation = false
+        }
         .fullScreenCover(isPresented: $showingSetup) {
             if let checkedProfile {
                 FirstRunSetup(profile: checkedProfile, save: saveTargets, onComplete: finishSetup, onSkip: { step in
@@ -97,7 +108,7 @@ struct ContentView: View {
             }
         }
         .onAppear {
-            configureTabBarAppearance()
+            if #unavailable(iOS 26) { configureTabBarAppearance() }
             sessionStore.refresh()
             openReminder()
         }
@@ -141,6 +152,7 @@ struct ContentView: View {
         .onChange(of: sessionStore.state) { _, state in
             if let userID = state.authSession.userId {
                 if dataOwnerID != userID {
+                    showMealSaveConfirmation = false
                     checkedProfile = nil
                     sessionTargetPreview = nil
                     targetRetryMessage = nil
@@ -254,8 +266,8 @@ struct ContentView: View {
                 ? UIColor.white.withAlphaComponent(0.08)
                 : UIColor.black.withAlphaComponent(0.08)
         }
-        appearance.stackedLayoutAppearance.selected.iconColor = UIColor(red: 0.08, green: 0.57, blue: 0.34, alpha: 1)
-        appearance.stackedLayoutAppearance.selected.titleTextAttributes = [.foregroundColor: UIColor(red: 0.08, green: 0.57, blue: 0.34, alpha: 1)]
+        appearance.stackedLayoutAppearance.selected.iconColor = MacroMeshTokens.accentUIColor
+        appearance.stackedLayoutAppearance.selected.titleTextAttributes = [.foregroundColor: MacroMeshTokens.accentUIColor]
         appearance.stackedLayoutAppearance.normal.iconColor = .secondaryLabel
         appearance.stackedLayoutAppearance.normal.titleTextAttributes = [.foregroundColor: UIColor.secondaryLabel]
         UITabBar.appearance().standardAppearance = appearance
