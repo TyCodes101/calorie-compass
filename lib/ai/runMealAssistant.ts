@@ -4,7 +4,7 @@ import { getMockParsedMeal } from '@/lib/ai/mock';
 import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/openaiConfig';
 import { getOpenAIReplyTimeoutMs, isMockMealParserAllowed } from '@/lib/ai/runtimeConfig';
 import { createFoodPipelineTrace, recordOpenAIIntent, type FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
-import { mapFoodIntelligenceToMealAssistantDecision, runOpenAIFoodIntelligence } from '@/lib/ai/openaiFoodIntelligence';
+import { mapFoodIntelligenceToMealAssistantDecision, runOpenAIFoodIntelligence, type FoodIntelligenceOutcome, type FoodIntelligenceResult } from '@/lib/ai/openaiFoodIntelligence';
 import { expandFoodEmoji, invalidAmountQuestion } from '@/lib/ai/messageAmounts';
 import { getTrustedCatalogEstimate } from '@/lib/ai/trusted';
 import {
@@ -9345,9 +9345,59 @@ function classifyFallback({ message, state }: MealAssistantRunInput): MealAssist
   };
 }
 
+const LONG_LIST_MIN_PARTS = 6;
+const LONG_LIST_CHUNK_SIZE = 3;
+const MAX_MERGED_ITEMS = 12;
+
+// "thanksgiving dinner: turkey, mashed potatoes, gravy, ..." -> ["turkey, mashed potatoes, gravy", ...].
+// Only comma or semicolon lists of six or more foods qualify; "mac and cheese" stays whole.
+export function splitLongFoodList(message: string): string[] | null {
+  const colon = message.indexOf(':');
+  const header = colon >= 0 ? message.slice(0, colon) : '';
+  const body = colon >= 0 && header.length <= 40 && !/[,;]/.test(header) ? message.slice(colon + 1) : message;
+  const parts = body
+    .split(/[,;\n]/)
+    .map((part) => part.trim().replace(/^(?:and|plus|also|then)\s+/i, '').replace(/[.!]+$/, '').trim())
+    .filter(Boolean);
+  if (parts.length < LONG_LIST_MIN_PARTS) return null;
+
+  const chunks: string[] = [];
+  for (let index = 0; index < parts.length; index += LONG_LIST_CHUNK_SIZE) {
+    chunks.push(parts.slice(index, index + LONG_LIST_CHUNK_SIZE).join(', '));
+  }
+  return chunks;
+}
+
+// One structured parse of a ten-food plate runs past the parser timeout, and the weak fallback
+// then logs one or two foods. Parse a long list in small chunks at once and merge the foods.
+async function runChunkedFoodIntelligence(input: MealAssistantRunInput): Promise<FoodIntelligenceOutcome | null> {
+  const chunks = input.state.pendingClarification ? null : splitLongFoodList(input.message);
+  if (!chunks) return null;
+
+  const outcomes = await Promise.all(chunks.map((chunk) => runOpenAIFoodIntelligence({ ...input, message: chunk })));
+  const values: FoodIntelligenceResult[] = [];
+  let model = '';
+  for (const outcome of outcomes) {
+    // Never log part of a plate as if it were all of it.
+    if (!outcome.ok) return null;
+    values.push(outcome.value);
+    model = outcome.model;
+  }
+
+  const [first] = values;
+  const merged: FoodIntelligenceResult = {
+    ...first,
+    action: values.some((value) => value.action === 'create_pending_meal') ? 'create_pending_meal' : first.action,
+    confidence: Math.min(...values.map((value) => value.confidence)),
+    ambiguity: values.find((value) => value.ambiguity.isAmbiguous)?.ambiguity ?? first.ambiguity,
+    items: values.flatMap((value) => value.items).slice(0, MAX_MERGED_ITEMS),
+  };
+  return { ok: true, value: merged, model };
+}
+
 async function classifyWithModel(input: MealAssistantRunInput, trace?: FoodPipelineTrace): Promise<MealAssistantModelOutput> {
   const startedAt = Date.now();
-  const intelligence = await runOpenAIFoodIntelligence(input);
+  const intelligence = await runChunkedFoodIntelligence(input) ?? await runOpenAIFoodIntelligence(input);
   if (trace) {
     recordOpenAIIntent(trace, {
       succeeded: intelligence.ok,
