@@ -9,6 +9,12 @@ extension View {
     }
 }
 
+extension TextField where Label == Text {
+    init(logTitle title: LocalizedStringKey, text: Binding<String>) {
+        self.init(title, text: text, prompt: Text(title).foregroundColor(MacroMeshTokens.textSecondary))
+    }
+}
+
 struct LogToolTextFieldStyle: TextFieldStyle {
     func _body(configuration: TextField<Self._Label>) -> some View {
         configuration

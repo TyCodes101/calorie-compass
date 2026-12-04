@@ -580,7 +580,10 @@ struct LogChatView: View {
                     .buttonStyle(PrimaryCTAButtonStyle())
             } else {
                 HStack(spacing: MacroMeshTokens.Space.xs) {
-                    TextField(sessionStore.state.isPreparingSession ? "Setting up guest session…" : "Describe what you ate", text: $inputText)
+                    TextField(
+                        logTitle: sessionStore.state.isPreparingSession ? "Setting up guest session…" : "Describe what you ate",
+                        text: $inputText
+                    )
                         .textFieldStyle(.plain)
                         .font(dynamicTypeSize.isAccessibilitySize ? .footnote : .body)
                         .padding(.horizontal, MacroMeshTokens.Space.sm)

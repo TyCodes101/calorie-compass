@@ -14,13 +14,13 @@ struct QuickAddSheet: View {
         NavigationView {
             Form {
                 Section("Calories and macros") {
-                    TextField("Calories required", text: $calories)
+                    TextField(logTitle: "Calories required", text: $calories)
                         .keyboardType(.decimalPad)
-                    TextField("Protein optional", text: $protein)
+                    TextField(logTitle: "Protein optional", text: $protein)
                         .keyboardType(.decimalPad)
-                    TextField("Carbs optional", text: $carbs)
+                    TextField(logTitle: "Carbs optional", text: $carbs)
                         .keyboardType(.decimalPad)
-                    TextField("Fat optional", text: $fat)
+                    TextField(logTitle: "Fat optional", text: $fat)
                         .keyboardType(.decimalPad)
                 }
                 if let barcode, !barcode.isEmpty {
@@ -88,22 +88,22 @@ struct CustomFoodEditorSheet: View {
         NavigationView {
             Form {
                 Section("Food") {
-                    TextField("Name", text: $name)
-                    TextField("Brand optional", text: $brand)
-                    TextField("Barcode optional", text: $barcode)
+                    TextField(logTitle: "Name", text: $name)
+                    TextField(logTitle: "Brand optional", text: $brand)
+                    TextField(logTitle: "Barcode optional", text: $barcode)
                         .keyboardType(.numberPad)
-                    TextField("Serving quantity", text: $servingQuantity)
+                    TextField(logTitle: "Serving quantity", text: $servingQuantity)
                         .keyboardType(.decimalPad)
-                    TextField("Serving unit", text: $servingUnit)
+                    TextField(logTitle: "Serving unit", text: $servingUnit)
                 }
                 Section("Macros") {
-                    TextField("Calories", text: $calories)
+                    TextField(logTitle: "Calories", text: $calories)
                         .keyboardType(.decimalPad)
-                    TextField("Protein", text: $protein)
+                    TextField(logTitle: "Protein", text: $protein)
                         .keyboardType(.decimalPad)
-                    TextField("Carbs", text: $carbs)
+                    TextField(logTitle: "Carbs", text: $carbs)
                         .keyboardType(.decimalPad)
-                    TextField("Fat", text: $fat)
+                    TextField(logTitle: "Fat", text: $fat)
                         .keyboardType(.decimalPad)
                 }
                 if let error {

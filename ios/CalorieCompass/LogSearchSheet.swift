@@ -28,7 +28,7 @@ struct FoodSearchSheet: View {
         NavigationView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
-                    TextField("Search foods", text: $query)
+                    TextField(logTitle: "Search foods", text: $query)
                         .textFieldStyle(LogToolTextFieldStyle())
                         .submitLabel(.search)
                         .onSubmit(search)

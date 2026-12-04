@@ -105,40 +105,42 @@ struct NutritionLabelSheet: View {
             Text("Enter verified values")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(MacroMeshTokens.textSecondary)
-            TextField("Food name", text: $foodName)
+            TextField(logTitle: "Food name", text: $foodName)
                 .textFieldStyle(LogToolTextFieldStyle())
                 .accessibilityLabel("Food name from nutrition label")
             fieldLayout {
-                TextField("Serving amount", text: $servingQuantity)
+                TextField(logTitle: "Serving amount", text: $servingQuantity)
                     .keyboardType(.decimalPad)
                     .textFieldStyle(LogToolTextFieldStyle())
-                TextField("Serving unit", text: $servingUnit)
+                TextField(logTitle: "Serving unit", text: $servingUnit)
                     .textFieldStyle(LogToolTextFieldStyle())
             }
-            TextField("Calories", text: $calories)
+            TextField(logTitle: "Calories", text: $calories)
                 .keyboardType(.decimalPad)
                 .textFieldStyle(LogToolTextFieldStyle())
                 .accessibilityLabel("Calories from nutrition label")
             fieldLayout {
-                TextField("Protein", text: $protein)
+                TextField(logTitle: "Protein", text: $protein)
                     .keyboardType(.decimalPad)
                     .textFieldStyle(LogToolTextFieldStyle())
                     .accessibilityLabel("Protein from nutrition label")
-                TextField("Carbs", text: $carbs)
+                TextField(logTitle: "Carbs", text: $carbs)
                     .keyboardType(.decimalPad)
                     .textFieldStyle(LogToolTextFieldStyle())
                     .accessibilityLabel("Carbs from nutrition label")
-                TextField("Fat", text: $fat)
+                TextField(logTitle: "Fat", text: $fat)
                     .keyboardType(.decimalPad)
                     .textFieldStyle(LogToolTextFieldStyle())
                     .accessibilityLabel("Fat from nutrition label")
             }
             fieldLayout {
-                TextField("Fiber (g)", text: $fiber).keyboardType(.decimalPad)
-                TextField("Sugar (g)", text: $sugar).keyboardType(.decimalPad)
-                TextField("Sodium (mg)", text: $sodium).keyboardType(.decimalPad)
+                TextField(logTitle: "Fiber (g)", text: $fiber).keyboardType(.decimalPad)
+                TextField(logTitle: "Sugar (g)", text: $sugar).keyboardType(.decimalPad)
             }
             .textFieldStyle(LogToolTextFieldStyle())
+            TextField(logTitle: "Sodium (mg)", text: $sodium)
+                .keyboardType(.decimalPad)
+                .textFieldStyle(LogToolTextFieldStyle())
         }
     }
 

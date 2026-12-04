@@ -32,7 +32,7 @@ struct BarcodeLookupSheet: View {
                     Text(message)
                         .font(.caption)
                         .foregroundStyle(MacroMeshTokens.textSecondary)
-                    TextField("Barcode digits", text: $barcode)
+                    TextField(logTitle: "Barcode digits", text: $barcode)
                         .keyboardType(.numberPad)
                         .textFieldStyle(LogToolTextFieldStyle())
                         .accessibilityLabel("Barcode digits")
