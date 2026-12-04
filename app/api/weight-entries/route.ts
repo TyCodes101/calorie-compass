@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { guardRoute } from '@/lib/rate-limit/route';
+import { boundedJson, bodyErrorResponse } from '@/lib/rate-limit/body';
+import { limits } from '@/lib/rate-limit/config';
 import { z } from 'zod';
 
 import { getCurrentUserWithProfile, hasDatabaseConnectionString } from '@/lib/current-user';
@@ -59,7 +61,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Weight tracking needs a live backend before it can sync.' }, { status: 503 });
     }
 
-    const payload = requestSchema.parse(await request.json());
+    const payload = requestSchema.parse(await boundedJson(request, limits.writeBody));
     const entry = await prisma.weightEntry.create({
       data: {
         userId: user.id,
@@ -75,6 +77,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ entry: mapEntry(entry) });
   } catch (error) {
+    const bodyError = bodyErrorResponse(error);
+    if (bodyError) return bodyError;
     logWriteFailure('weight.route.post', error);
 
     if (error instanceof z.ZodError) {

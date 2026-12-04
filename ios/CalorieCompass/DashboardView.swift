@@ -146,7 +146,6 @@ struct DashboardView: View {
                 mealActionMessage = nil
                 refreshDashboard()
             }
-            .onReceive(NotificationCenter.default.publisher(for: .macroMeshTargetsChanged)) { _ in refreshDashboard() }
             .onReceive(NotificationCenter.default.publisher(for: .calorieCompassMealMutationFailed)) { note in
                 mealActionMessage = note.object as? String
             }
@@ -154,6 +153,7 @@ struct DashboardView: View {
                 SavedMealEditorSheet(meal: meal)
                     .environmentObject(sessionStore)
             }
+            .onReceive(NotificationCenter.default.publisher(for: .macroMeshTargetsChanged)) { _ in refreshDashboard() }
         }
     }
 

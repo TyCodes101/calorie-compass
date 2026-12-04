@@ -190,7 +190,7 @@ jobs:
 
   ios-design-tour:
     name: Design tour (${{ matrix.phone }}, ${{ matrix.appearance }}, ${{ matrix.size }})
-    if: github.ref == 'refs/heads/codex/redesign'
+    if: github.ref == 'refs/heads/codex/redesign' || github.head_ref == 'codex/redesign'
     runs-on: macos-latest
     timeout-minutes: 22
     strategy:

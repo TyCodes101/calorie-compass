@@ -401,6 +401,7 @@ export const foodIntelligenceSystemPrompt = [
   'Whole eggs must not become egg whites unless the user explicitly says egg whites.',
   'Hot Cheetos, Quest chips, and Fairlife shakes must preserve brand identity when clear.',
   'A plain chicken sandwich, burger, or breakfast sandwich with no brand is still loggable as a typical version; estimate it.',
+  'Keep a named dish as one item with its usual parts (spaghetti with meat sauce, chicken caesar salad, a burrito). Split into separate items only foods the user listed as separate things (a bagel and coffee) or add-ons they named (with a side of fries).',
   'Commands: yes/save it/confirm means confirm_save only when a pending meal exists; where are my macros answers macros; add appends; replace with replaces; nvm/cancel/start over cancels.',
 ].join('\n');
 

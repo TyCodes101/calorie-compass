@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { guardRoute } from '@/lib/rate-limit/route';
+import { limits } from '@/lib/rate-limit/config';
 import { startTiming } from '@/lib/observability/timing';
 import { z } from 'zod';
 
@@ -85,7 +86,7 @@ const requestSchema = z.object({
   pending_meal_id: z.string().nullable().optional(),
   pending_meal_version: z.number().int().nonnegative().nullable().optional(),
   idempotency_key: z.string().nullable().optional(),
-  items: z.array(parsedItemSchema).min(1),
+  items: z.array(parsedItemSchema).min(1).max(limits.mealItems),
 });
 
 export async function GET(request: Request) {
@@ -147,7 +148,7 @@ export async function POST(request: Request) {
   let payload: z.infer<typeof requestSchema> | null = null;
 
   try {
-    payload = await parseJsonRequest(request, requestSchema, getPersistenceErrorMessage('meal'));
+    payload = await parseJsonRequest(request, requestSchema, getPersistenceErrorMessage('meal'), limits.writeBody);
     payload = { ...payload, date: payload.date ?? await getRequestToday() };
     if (!hasDatabaseConnectionString()) {
       const dashboard = await getDashboardData(payload.date);

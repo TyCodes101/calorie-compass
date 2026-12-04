@@ -1,3 +1,4 @@
+import { guardRoute } from '@/lib/rate-limit/route';
 import { NextResponse } from 'next/server';
 
 import { getDashboardData } from '@/lib/dashboard';
@@ -6,6 +7,9 @@ import { apiFailure } from '@/lib/observability/log';
 import { startTiming } from '@/lib/observability/timing';
 
 export async function GET(request: Request) {
+  const limited = await guardRoute(request, 'lookup');
+  if (limited) return limited;
+
   const timing = startTiming('/api/dashboard');
   try {
     const url = new URL(request.url);

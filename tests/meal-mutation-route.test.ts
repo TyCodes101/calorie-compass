@@ -72,4 +72,34 @@ describe('meal edit and delete routes', () => {
     expect(response.status).toBe(400);
     expect(mocks.findFirst).not.toHaveBeenCalled();
   });
+  it('answers 413 for an oversized edit body without reading it into a lookup', async () => {
+    const padding = 'x'.repeat(200 * 1024);
+    const response = await PATCH(new Request('https://app.test/api/meals/meal-a', {
+      method: 'PATCH',
+      body: JSON.stringify({ ...validPatch, notes: padding }),
+    }), params('meal-a'));
+
+    expect(response.status).toBe(413);
+    expect(mocks.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('rejects an edit with more than 100 items', async () => {
+    const response = await PATCH(new Request('https://app.test/api/meals/meal-a', {
+      method: 'PATCH',
+      body: JSON.stringify({ ...validPatch, items: Array.from({ length: 101 }, () => validPatch.items[0]) }),
+    }), params('meal-a'));
+
+    expect(response.status).toBe(400);
+    expect(mocks.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('answers 400, not 500, for malformed edit JSON', async () => {
+    const response = await PATCH(new Request('https://app.test/api/meals/meal-a', {
+      method: 'PATCH',
+      body: '{"meal_type":',
+    }), params('meal-a'));
+
+    expect(response.status).toBe(400);
+    expect(mocks.findFirst).not.toHaveBeenCalled();
+  });
 });

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { guardRoute } from '@/lib/rate-limit/route';
+import { boundedJson, bodyErrorResponse } from '@/lib/rate-limit/body';
+import { limits } from '@/lib/rate-limit/config';
 import { z } from 'zod';
 
 import { getDashboardData } from '@/lib/dashboard';
@@ -38,7 +40,7 @@ const patchSchema = z.object({
   notes: z.string().nullable().optional(),
   date: z.string().optional(),
   source_reusable_meal_id: z.string().nullable().optional(),
-  items: z.array(parsedItemSchema).min(1),
+  items: z.array(parsedItemSchema).min(1).max(limits.mealItems),
 });
 
 export async function PATCH(request: Request, context: { params: Promise<{ mealId: string }> }) {
@@ -47,13 +49,15 @@ export async function PATCH(request: Request, context: { params: Promise<{ mealI
   const { mealId } = await context.params;
 
   try {
-    const body = await request.json();
+    const body = await boundedJson(request, limits.writeBody);
     const payload = patchSchema.parse(body);
     const meal = await updateSavedMeal(mealId, payload);
     const dashboard = await getDashboardData(payload.date ?? meal.date);
 
     return NextResponse.json({ meal, dashboard });
   } catch (error) {
+    const bodyError = bodyErrorResponse(error);
+    if (bodyError) return bodyError;
     logWriteFailure('meal.route.patch', error, { mealId });
 
     if (error instanceof MealNotFoundError) {
