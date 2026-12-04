@@ -1,0 +1,263 @@
+import AVFoundation
+import SwiftUI
+import UIKit
+
+struct BarcodeLookupSheet: View {
+    let prefersCamera: Bool
+    let onFound: (FoodSearchResult) -> Void
+    let onCreateCustomFood: (String) -> Void
+    let onQuickAdd: (String) -> Void
+    let onScanLabel: (String?) -> Void
+    let onDescribeWithAI: (String) -> Void
+    @AppStorage(AIMealLoggingConsent.storageKey) private var aiConsent = AIMealLoggingConsent.undecided
+    @Environment(\.dismiss) private var dismiss
+    @State private var barcode = ""
+    @State private var isLoading = false
+    @State private var permissionState = BarcodeCameraPermissionState.current
+    @State private var isScannerVisible = false
+    @State private var message = "Scan a package barcode or enter UPC/EAN digits manually."
+
+    var body: some View {
+        NavigationView {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    scannerPermissionCard
+                    Text(message)
+                        .font(.caption)
+                        .foregroundColor(MacroMeshTheme.muted)
+                    TextField("Barcode digits", text: $barcode)
+                        .keyboardType(.numberPad)
+                        .textFieldStyle(MacroMeshTextFieldStyle())
+                        .accessibilityLabel("Barcode digits")
+                    Button(action: lookup) {
+                        if isLoading { ProgressView().tint(.white) } else { Label("Look Up Barcode", systemImage: "barcode") }
+                    }
+                    .buttonStyle(PrimaryCTAButtonStyle())
+                    .disabled(isLoading || !fallbackModel.canLookup)
+                    VStack(spacing: 10) {
+                        HStack(spacing: 10) {
+                            Button("Create Custom") {
+                                onCreateCustomFood(fallbackModel.normalizedBarcode)
+                            }
+                            .buttonStyle(SecondaryCTAButtonStyle())
+                            Button("Quick Add") {
+                                onQuickAdd(fallbackModel.normalizedBarcode)
+                            }
+                            .buttonStyle(SecondaryCTAButtonStyle())
+                        }
+                        Button("Scan nutrition label") {
+                            onScanLabel(fallbackModel.canLookup ? fallbackModel.normalizedBarcode : nil)
+                        }
+                        .buttonStyle(SecondaryCTAButtonStyle())
+                        if aiConsent.canSend {
+                            Button("Describe with AI") {
+                                onDescribeWithAI(fallbackModel.normalizedBarcode)
+                            }
+                            .buttonStyle(SecondaryCTAButtonStyle())
+                            .accessibilityLabel("Describe barcode item with AI")
+                        }
+                    }
+                }
+                .padding(18)
+            }
+            .navigationTitle(prefersCamera ? "Scan Barcode" : "Enter Barcode")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+            }
+            .onAppear {
+                permissionState = .current
+                if prefersCamera && permissionState == .authorized {
+                    isScannerVisible = true
+                }
+            }
+        }
+    }
+
+    private var fallbackModel: BarcodeLookupFallbackModel {
+        BarcodeLookupFallbackModel(barcode: barcode)
+    }
+
+    @ViewBuilder
+    private var scannerPermissionCard: some View {
+        AppCard(padding: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    Image(systemName: permissionState.allowsScanning ? "barcode.viewfinder" : "camera.fill")
+                        .font(.headline)
+                        .foregroundColor(MacroMeshTheme.primary)
+                        .frame(width: 34, height: 34)
+                        .background(MacroMeshTheme.cardSubtle)
+                        .clipShape(Circle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Camera barcode scanner")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundColor(MacroMeshTheme.text)
+                        Text(permissionState.permissionCopy)
+                            .font(.caption)
+                            .foregroundColor(MacroMeshTheme.muted)
+                    }
+                }
+                if permissionState.allowsScanning && isScannerVisible {
+                    BarcodeScannerPreview { scannedCode in
+                        barcode = scannedCode.filter(\.isNumber)
+                        isScannerVisible = false
+                        lookup()
+                    }
+                    .frame(height: 220)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .accessibilityLabel("Live barcode scanner")
+                }
+                Button(permissionState.allowsScanning ? (isScannerVisible ? "Hide Camera" : "Open Camera") : "Enable Camera Scanner") {
+                    handleCameraButton()
+                }
+                .buttonStyle(SecondaryCTAButtonStyle())
+                .disabled(permissionState == .denied || permissionState == .restricted || permissionState == .unavailable)
+            }
+        }
+    }
+
+    private func handleCameraButton() {
+        permissionState = .current
+        switch permissionState {
+        case .authorized:
+            isScannerVisible.toggle()
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { granted in
+                DispatchQueue.main.async {
+                    permissionState = granted ? .authorized : .denied
+                    isScannerVisible = granted
+                }
+            }
+        case .denied, .restricted, .unavailable:
+            isScannerVisible = false
+        }
+    }
+
+    private func lookup() {
+        let digits = fallbackModel.normalizedBarcode
+        guard fallbackModel.canLookup else { return }
+        isLoading = true
+        BackendService.lookupBarcode(digits) { result in
+            DispatchQueue.main.async {
+                isLoading = false
+                switch result {
+                case .success(let response):
+                    if let found = response.result {
+                        onFound(found)
+                        dismiss()
+                    } else {
+                        message = "We don’t have this barcode yet."
+                    }
+                case .failure(let error):
+                    message = RetryCopy.nonDestructiveFailure(action: "look up that barcode", error: error)
+                }
+            }
+        }
+    }
+}
+
+struct BarcodeScannerPreview: UIViewControllerRepresentable {
+    let onCode: (String) -> Void
+
+    func makeUIViewController(context: Context) -> BarcodeScannerViewController {
+        BarcodeScannerViewController(onCode: onCode)
+    }
+
+    func updateUIViewController(_ uiViewController: BarcodeScannerViewController, context: Context) {}
+}
+
+final class BarcodeScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
+    private let session = AVCaptureSession()
+    private let onCode: (String) -> Void
+    private var previewLayer: AVCaptureVideoPreviewLayer?
+    private var didScan = false
+
+    init(onCode: @escaping (String) -> Void) {
+        self.onCode = onCode
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) {
+        return nil
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor.black
+        configureSession()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        previewLayer?.frame = view.bounds
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if session.isRunning {
+            session.stopRunning()
+        }
+    }
+
+    private func configureSession() {
+        guard let device = AVCaptureDevice.default(for: .video),
+              let input = try? AVCaptureDeviceInput(device: device),
+              session.canAddInput(input) else {
+            addStatusLabel("Camera unavailable")
+            return
+        }
+
+        let output = AVCaptureMetadataOutput()
+        guard session.canAddOutput(output) else {
+            addStatusLabel("Barcode scanner unavailable")
+            return
+        }
+
+        session.beginConfiguration()
+        session.addInput(input)
+        session.addOutput(output)
+        let supportedTypes: [AVMetadataObject.ObjectType] = [.ean8, .ean13, .upce, .code39, .code93, .code128, .pdf417, .qr]
+        output.metadataObjectTypes = supportedTypes.filter { output.availableMetadataObjectTypes.contains($0) }
+        output.setMetadataObjectsDelegate(self, queue: DispatchQueue(label: "macromesh.barcode-scanner"))
+        session.commitConfiguration()
+
+        let previewLayer = AVCaptureVideoPreviewLayer(session: session)
+        previewLayer.videoGravity = .resizeAspectFill
+        previewLayer.frame = view.bounds
+        view.layer.insertSublayer(previewLayer, at: 0)
+        self.previewLayer = previewLayer
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            self.session.startRunning()
+        }
+    }
+
+    private func addStatusLabel(_ text: String) {
+        let label = UILabel()
+        label.text = text
+        label.textColor = .white
+        label.font = .preferredFont(forTextStyle: .headline)
+        label.textAlignment = .center
+        label.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            label.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            label.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 16),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -16)
+        ])
+    }
+
+    func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput metadataObjects: [AVMetadataObject], from connection: AVCaptureConnection) {
+        guard !didScan,
+              let object = metadataObjects.compactMap({ $0 as? AVMetadataMachineReadableCodeObject }).first,
+              let value = object.stringValue,
+              !value.isEmpty else {
+            return
+        }
+        didScan = true
+        DispatchQueue.main.async {
+            self.onCode(value)
+        }
+    }
+}
