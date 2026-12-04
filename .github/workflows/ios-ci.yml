@@ -155,6 +155,21 @@ jobs:
             -resultBundlePath ios-onboarding-results.xcresult \
             test | tee ios-onboarding.log
 
+      - name: Export first-week screenshots
+        if: always()
+        run: |
+          if [ -d ios-onboarding-results.xcresult ]; then
+            xcrun xcresulttool export attachments --path ios-onboarding-results.xcresult --output-path first-week-screenshots
+          fi
+
+      - name: Upload first-week screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: first-week-screenshots
+          path: first-week-screenshots
+          if-no-files-found: ignore
+
       - name: Upload iOS logs
         if: always()
         uses: actions/upload-artifact@v4

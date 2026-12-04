@@ -160,12 +160,13 @@ struct GoalAboutFields: View {
             }
         } footer: {
             Text("Age, height, weight and activity help estimate your daily energy needs. Edit them anytime in Profile. Your answer for sex stays on this device.")
+                .foregroundStyle(DesignTokens.readableSecondary)
         }
     }
 
     private func input(_ label: String, text: Binding<String>, field: GoalSetupField, type: UIKeyboardType) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.footnote).foregroundStyle(.secondary).accessibilityHidden(true)
+            Text(label).font(.footnote).foregroundStyle(DesignTokens.readableSecondary).accessibilityHidden(true)
             TextField(label, text: text, prompt: Text("Enter \(label.lowercased())"))
                 .accessibilityIdentifier("setup-\(field)")
                 .keyboardType(type)
@@ -257,7 +258,7 @@ struct FirstRunSetup: View {
                     Section {
                         Text("Describe what you ate, or search, scan or enter a label. Review everything before it’s saved.")
                         Text("Estimates are for general information, not medical advice.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(DesignTokens.readableSecondary)
                     }
                 case .about: GoalAboutFields(draft: $draft, keyboardField: $keyboardField)
                 case .goal: GoalTargetFields(draft: $draft, keyboardField: $keyboardField)
@@ -289,9 +290,17 @@ struct FirstRunSetup: View {
                     VStack(spacing: 4) {
                         if saving { ProgressView("Saving your targets…") }
                         if !draft.isUnderage {
-                            Button(primaryTitle, action: advance)
-                                .buttonStyle(PrimaryCTAButtonStyle())
-                                .disabled(saving || (step == .about && !draft.validAbout) || (step == .goal && draft.result == nil))
+                            Button(action: advance) {
+                                Text(primaryTitle)
+                                    .font(.headline)
+                                    .foregroundStyle(MacroMeshTheme.card)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 14)
+                                    .background(MacroMeshTheme.primaryDark, in: .rect(cornerRadius: 16))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(primaryUnavailable)
+                            .opacity(primaryUnavailable ? 0.55 : 1)
                         }
                         if step == .reminders {
                             Button(saveError == nil ? "Not now" : "Continue with targets on this iPhone") {
@@ -312,7 +321,7 @@ struct FirstRunSetup: View {
                 }
             }
         }
-        .tint(MacroMeshTheme.primary)
+        .tint(MacroMeshTheme.primaryDark)
         .interactiveDismissDisabled()
         .onAppear { Telemetry.shared.record(.setupStarted) }
     }
@@ -323,6 +332,10 @@ struct FirstRunSetup: View {
         case .about, .goal: "Continue"
         case .reminders: saveError == nil ? "Start logging" : "Retry save"
         }
+    }
+
+    private var primaryUnavailable: Bool {
+        saving || (step == .about && !draft.validAbout) || (step == .goal && draft.result == nil)
     }
 
     private func advance() {
