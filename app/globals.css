@@ -1,13 +1,24 @@
 @import 'tailwindcss';
 
 :root {
-  --background: #f2f7f4;
-  --surface: rgba(255, 255, 255, 0.97);
-  --surface-strong: rgba(255, 255, 255, 0.99);
-  --surface-muted: rgba(237, 246, 241, 0.94);
-  --foreground: #10221b;
-  --muted-foreground: #61766b;
-  --border: rgba(199, 219, 207, 0.96);
+  /* Clean Apple Health tokens, matched to the iOS MacroMeshTokens. */
+  --background: #f2f2f7;
+  --surface: #ffffff;
+  --surface-strong: #ffffff;
+  --surface-muted: #f5f5f8;
+  --foreground: #0e1a14;
+  --muted-foreground: #575963;
+  --text-tertiary: #8a8b92;
+  --border: rgba(60, 60, 67, 0.12);
+  --separator: rgba(60, 60, 67, 0.14);
+  --mm-accent: #0a4d2e;
+  --mm-on-accent: #ffffff;
+  --mm-protein: #1f63c2;
+  --mm-carbs: #6347bd;
+  --mm-fat: #8a4a00;
+  --mm-radius-large: 24px;
+  --mm-radius-medium: 16px;
+  --mm-radius-small: 10px;
   --accent: #0ca878;
   --accent-soft: rgba(224, 250, 238, 0.94);
   --verified: #087b5e;
@@ -16,7 +27,7 @@
   --estimated-surface: #fff7e8;
   --brand-ink: #071518;
   --brand-teal: #00d8b7;
-  --shadow-soft: 0 18px 38px rgba(23, 64, 48, 0.08), 0 5px 16px rgba(23, 64, 48, 0.035);
+  --shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
   --shadow-strong: 0 24px 54px rgba(23, 64, 48, 0.14), 0 10px 24px rgba(23, 64, 48, 0.10);
 }
 
@@ -79,13 +90,13 @@ a,
   min-height: 100vh;
   width: 100%;
   overflow-x: clip;
-  background: linear-gradient(180deg, #fbfefc 0%, #f2f8f4 44%, #e8f1eb 100%);
+  background: var(--background);
   color: var(--foreground);
 }
 
 .app-shell-immersive {
   min-height: 100dvh;
-  background: linear-gradient(180deg, #fbfefc 0%, #f2f8f4 42%, #eaf3ed 100%);
+  background: var(--background);
 }
 
 .app-main-immersive {
@@ -95,8 +106,8 @@ a,
 .app-card {
   min-width: 0;
   border: 1px solid var(--border);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.99), rgba(247, 252, 249, 0.96));
-  box-shadow: var(--shadow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.86);
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
 }
 
 .app-muted-card {
@@ -128,11 +139,11 @@ a,
 }
 
 .app-section-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--verified);
+  color: var(--muted-foreground);
 }
 
 .app-brand-lockup {
@@ -161,9 +172,9 @@ a,
 }
 
 .app-stat-card {
-  border: 1px solid rgba(199, 219, 207, 0.82);
-  border-radius: 1rem;
-  background: rgba(237, 246, 241, 0.78);
+  border: 1px solid transparent;
+  border-radius: var(--mm-radius-medium);
+  background: var(--surface-muted);
   padding: 0.9rem 1rem;
 }
 
@@ -187,16 +198,15 @@ a,
 }
 
 .app-button-primary {
-  border-radius: 18px;
-  background: linear-gradient(135deg, #087b5e 0%, #0ca878 56%, #00bfa6 100%);
-  color: white;
-  box-shadow: 0 16px 30px rgba(13, 148, 136, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+  border-radius: var(--mm-radius-medium);
+  background: var(--mm-accent);
+  color: var(--mm-on-accent);
+  box-shadow: none;
+  transition: transform 0.18s ease, filter 0.18s ease;
 }
 
 .app-button-primary:hover {
-  filter: saturate(1.03);
-  box-shadow: 0 18px 34px rgba(13, 148, 136, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  filter: brightness(1.12);
 }
 
 .app-button-primary:active {
@@ -204,11 +214,11 @@ a,
 }
 
 .app-button-secondary {
-  border-radius: 18px;
+  border-radius: var(--mm-radius-medium);
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.88);
+  background: var(--surface);
   color: var(--foreground);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82);
+  box-shadow: none;
   transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 }
 
@@ -317,7 +327,7 @@ a,
   height: 0.22rem;
   width: 1.05rem;
   border-radius: 999px;
-  background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);
+  background: var(--mm-accent);
   opacity: 0;
   transform: scaleX(0.4);
   transition: opacity 0.18s ease, transform 0.18s ease;
@@ -377,7 +387,7 @@ a,
   padding: 0.48rem 0.4rem 0.54rem;
   border: 1px solid rgba(255, 255, 255, 0.82);
   border-radius: 24px;
-  background: linear-gradient(135deg, #0f766e 0%, #14b8a6 58%, #06b6d4 100%);
+  background: var(--mm-accent);
   color: white;
   box-shadow: 0 16px 30px rgba(13, 148, 136, 0.24), 0 8px 20px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.24);
   isolation: isolate;
@@ -531,7 +541,7 @@ body:has(input:focus, textarea:focus, select:focus) .app-shell-immersive .app-ch
 
 .chat-bubble-user {
   border: 1px solid rgba(20, 184, 166, 0.12);
-  background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);
+  background: var(--mm-accent);
   color: white;
   box-shadow: 0 10px 24px rgba(13, 148, 136, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
@@ -822,7 +832,7 @@ body:has(input:focus, textarea:focus, select:focus) .app-shell-immersive .app-ch
   justify-content: center;
   border: 0;
   border-radius: 999px;
-  background: linear-gradient(135deg, #0f766e 0%, #14b8a6 56%, #06b6d4 100%);
+  background: var(--mm-accent);
   color: white;
   box-shadow: 0 10px 22px rgba(13, 148, 136, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease, opacity 0.18s ease;
@@ -1029,7 +1039,7 @@ body:has(input:focus, textarea:focus, select:focus) .app-shell-immersive .app-ch
   }
 
   .app-card {
-    border-radius: 30px;
+    border-radius: var(--mm-radius-large);
   }
 
   .app-page {
@@ -1315,5 +1325,72 @@ body:has(input:focus, textarea:focus, select:focus) .app-shell-immersive .app-ch
 
   .logger-starter-actions {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+/* Clean Apple Health helpers shared by the redesigned web screens. */
+.mm-numeric {
+  font-family: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.mm-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--foreground);
+}
+
+.mm-headline {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+}
+
+.mm-secondary {
+  color: var(--muted-foreground);
+}
+
+.mm-tertiary {
+  color: var(--text-tertiary);
+}
+
+.mm-accent-text {
+  color: var(--mm-accent);
+}
+
+.mm-list > * + * {
+  border-top: 1px solid var(--separator);
+}
+
+.mm-track {
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(120, 120, 128, 0.14);
+}
+
+.mm-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
+.mm-link {
+  color: var(--mm-accent);
+  font-weight: 600;
+}
+
+.mm-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mm-fill {
+    transition: none;
   }
 }
