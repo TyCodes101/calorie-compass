@@ -103,3 +103,16 @@ export function invalidAmountQuestion(message: string): string | null {
 
   return null;
 }
+
+// Food shorthand the parser sometimes asks about instead of logging ("oj" -> "did you mean orange juice?").
+// Only unambiguous food abbreviations, as whole words.
+const foodShorthand: Array<[RegExp, string]> = [
+  [/\boj\b/gi, 'orange juice'],
+  [/\bpb\s*(?:&|and|n)\s*j\b|\bpbj\b/gi, 'peanut butter and jelly sandwich'],
+];
+
+export function expandFoodShorthand(message: string) {
+  let expanded = message;
+  for (const [pattern, phrase] of foodShorthand) expanded = expanded.replace(pattern, phrase);
+  return expanded;
+}

@@ -86,3 +86,14 @@ describe('meal assistant amount handling', () => {
     expect(response.meal.items[0]).toMatchObject({ quantity: 2 });
   });
 });
+
+describe('food shorthand', () => {
+  it('expands unambiguous food abbreviations as whole words', async () => {
+    const { expandFoodShorthand } = await import('@/lib/ai/messageAmounts');
+    expect(expandFoodShorthand('oj')).toBe('orange juice');
+    expect(expandFoodShorthand('big glass of OJ and toast')).toBe('big glass of orange juice and toast');
+    expect(expandFoodShorthand('pb&j')).toBe('peanut butter and jelly sandwich');
+    expect(expandFoodShorthand('pbj on wheat')).toBe('peanut butter and jelly sandwich on wheat');
+    expect(expandFoodShorthand('mojo pork')).toBe('mojo pork');
+  });
+});

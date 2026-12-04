@@ -378,7 +378,7 @@ export const simulatedUsers = [
   { id: 'u101', who: 'thanksgiving plate, lists everything', meals: [
     { text: 'thanksgiving dinner: turkey, mashed potatoes, gravy, stuffing, cranberry sauce, green bean casserole, sweet potato casserole, a dinner roll with butter, mac and cheese, and a slice of pumpkin pie',
       minItems: 8,
-      items: [f('turkey', 100, 450), f('mashed potato', 100, 450), f('gravy', 10, 200), f('stuffing', 120, 550), f('cranberry', 40, 250), f('green bean', 60, 400), f('sweet potato', 120, 600), f('roll', 60, 400), f('mac|macaroni', 150, 650), f('pumpkin pie|pie', 180, 500)],
+      items: [f('turkey', 100, 450), f('mashed potato', 100, 450), f('gravy', 10, 200), f('stuffing', 120, 550), f('cranberry', 40, 250), f('green bean', 60, 400), f('sweet potato', 120, 600), f('roll', 60, 400), f('butter', 30, 120), f('mac|macaroni', 150, 650), f('pumpkin pie|pie', 180, 500)],
       total: [1600, 4200] },
   ] },
   { id: 'u102', who: 'texts in emoji', meals: [
