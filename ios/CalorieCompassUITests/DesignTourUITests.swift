@@ -49,10 +49,10 @@ final class DesignTourUITests: XCTestCase {
         app.tabBars.buttons["Progress"].tap()
         XCTAssertTrue(app.staticTexts["Weight trend"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Weigh-ins"].firstMatch.waitForExistence(timeout: 10))
+        revealProgressContent("progress-weigh-ins-chart", in: app)
         capture(app, "08-progress")
 
-        let calorieComparison = app.descendants(matching: .any).matching(identifier: "progress-calorie-comparison").firstMatch
-        reveal(calorieComparison, in: app)
+        revealProgressContent("progress-calorie-comparison", in: app)
         capture(app, "18-progress-calorie-goal")
         app.tabBars.buttons["Profile"].tap()
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
@@ -182,6 +182,23 @@ final class DesignTourUITests: XCTestCase {
         }
         print(app.debugDescription)
         XCTFail("Could not bring \(element) into the usable viewport.")
+    }
+
+    @MainActor
+    private func revealProgressContent(_ identifier: String, in app: XCUIApplication) {
+        let element = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+        XCTAssertTrue(element.waitForExistence(timeout: 10))
+        let viewport = app.frame.insetBy(dx: 0, dy: app.frame.height * 0.16)
+        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.43))
+        let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.70))
+        for _ in 0..<12 {
+            let frame = element.frame
+            if viewport.contains(frame), element.isHittable { return }
+            let (start, end) = frame.minY < viewport.minY ? (upper, lower) : (lower, upper)
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        print(app.debugDescription)
+        XCTFail("Could not show the full \(identifier) inside the Progress viewport.")
     }
 
     @MainActor

@@ -257,10 +257,16 @@ struct ProgressRangePicker: View {
                 }
             }
         } label: {
-            Label(range.title, systemImage: "chevron.down")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(MacroMeshTokens.accent)
-                .frame(minHeight: 44)
+            HStack(spacing: MacroMeshTokens.Space.xs) {
+                Text(range.title)
+                Image(systemName: "chevron.down")
+                    .imageScale(.small)
+                    .accessibilityHidden(true)
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(MacroMeshTokens.accent)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .accessibilityLabel("Select time range")
         .accessibilityValue(range.title)
@@ -433,22 +439,17 @@ private struct WeightTrendChartCard: View {
         .animation(MacroMeshTokens.Motion.smooth(reduceMotion: reduceMotion), value: points)
         .accessibilityLabel("Weight trend chart")
         .accessibilityValue("\(range.title), \(points.count) weigh-ins")
+        .accessibilityIdentifier("progress-weigh-ins-chart")
         .chartOverlay { proxy in
             GeometryReader { geometry in
                 Rectangle().fill(.clear).contentShape(Rectangle())
-                    .simultaneousGesture(
-                        DragGesture(minimumDistance: 0)
-                            .onChanged { value in
-                                // Don’t steal vertical scrolling inside the parent ScrollView.
-                                // Only treat the gesture as a chart interaction when it’s primarily horizontal.
-                                guard abs(value.translation.width) >= abs(value.translation.height) else { return }
-                                guard let plotFrame = proxy.plotFrame else { return }
-                                let origin = geometry[plotFrame].origin
-                                let location = CGPoint(x: value.location.x - origin.x, y: value.location.y - origin.y)
-                                guard let date: Date = proxy.value(atX: location.x) else { return }
-                                selectedPoint = nearestPoint(to: date)
-                            }
-                    )
+                    .onTapGesture(coordinateSpace: .local) { location in
+                        guard let plotFrame = proxy.plotFrame else { return }
+                        let plot = geometry[plotFrame]
+                        guard plot.contains(location) else { return }
+                        guard let date: Date = proxy.value(atX: location.x - plot.minX) else { return }
+                        selectedPoint = nearestPoint(to: date)
+                    }
             }
         }
         .overlay(alignment: .topLeading) {
@@ -567,7 +568,7 @@ private struct WeeklySummaryCard: View {
     var body: some View {
         MMCard(padding: 16) {
             VStack(alignment: .leading, spacing: 12) {
-                SectionHeader("Weekly summary", subtitle: "A quick look at the last 7 days.")
+                SectionHeader("Weekly summary")
 
                 let average = analytics?.analytics.sevenDayAverageCalories ?? 0
                 let goal = dailyCalorieGoal ?? 0
