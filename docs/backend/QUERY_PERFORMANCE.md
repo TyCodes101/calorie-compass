@@ -32,3 +32,9 @@ npx prisma migrate deploy
 psql "$DATABASE_URL" -f scripts/db/perf-seed.sql
 psql "$DATABASE_URL" -f scripts/db/perf-bench.sql
 ```
+
+## Function region
+
+The Neon database lives in `us-east-1`. Production logs on 2026-12-04 showed functions running in `iad1`, `sfo1` and `pdx1`. A function on the west coast pays a cross-country round trip for every query. A cold one there also hit `Timed out fetching a new connection from the connection pool` on `GET /` at 02:41 UTC; earlier it hit `Can't reach database server`.
+
+`vercel.json` pins functions to `iad1` (Washington, D.C.), the same area as the database. Static pages and the CDN are still served worldwide. If the database ever moves, change this region to match.
