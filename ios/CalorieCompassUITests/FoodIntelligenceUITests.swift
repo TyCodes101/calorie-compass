@@ -217,6 +217,12 @@ final class OnboardingUITests: XCTestCase {
         for _ in 0..<5 where !textField.isHittable { app.swipeUp() }
         XCTAssertTrue(textField.exists)
         textField.tap()
+        // At the largest text size the form is still settling after the swipe, so the first tap can land
+        // without giving the field focus, and typeText then fails. Wait for focus and tap once more if needed.
+        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: textField)
+        if XCTWaiter.wait(for: [focused], timeout: 2) != .completed {
+            textField.tap()
+        }
         textField.typeText(value)
         app.buttons["setup-dismiss-keyboard"].tap()
     }
