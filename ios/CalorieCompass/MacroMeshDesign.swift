@@ -328,6 +328,8 @@ struct CalorieRing: View {
     let value: Double
     let goal: Double
     let size: CGFloat
+    @ScaledMetric(relativeTo: .title2) private var typeScale = 1.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var progress: Double { goal > 0 ? min(max(value / goal, 0), 1) : 0 }
 
@@ -342,15 +344,19 @@ struct CalorieRing: View {
                     style: StrokeStyle(lineWidth: 14, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
-                .animation(.spring(response: 0.55, dampingFraction: 0.82), value: progress)
+                .animation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.82), value: progress)
             VStack(spacing: 2) {
                 Text("\(value.displayWhole)")
-                    .font(.system(size: size * 0.24, weight: .bold, design: .rounded))
+                    .font(.system(size: size * 0.24 * typeScale, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.55)
+                    .lineLimit(1)
                     .foregroundColor(MacroMeshTheme.text)
                 Text("of \(goal.displayWhole)")
                     .font(.caption.weight(.semibold))
                     .foregroundColor(MacroMeshTheme.muted)
             }
+            .padding(18)
         }
         .frame(width: size, height: size)
         .accessibilityLabel("\(value.displayWhole) of \(goal.displayWhole) calories")
@@ -485,7 +491,7 @@ struct EmptyStateCard: View {
         AppCard {
             VStack(spacing: 12) {
                 Image(systemName: icon)
-                    .font(.system(size: 36, weight: .semibold))
+                    .font(.largeTitle.weight(.semibold))
                     .foregroundColor(MacroMeshTheme.primary)
                 Text(title)
                     .font(.title3.weight(.bold))
