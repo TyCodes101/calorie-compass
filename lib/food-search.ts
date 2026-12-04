@@ -871,7 +871,8 @@ async function defaultResolveQuery(input: { rawQuery: string }) {
   const client = new OpenAI({ apiKey, timeout: foodSearchAiTimeoutMs(), maxRetries: 0 });
   const completion = await client.chat.completions.create({
     model,
-    temperature: 0.1,
+    temperature: 0,
+    seed: 7,
     max_tokens: 700,
     response_format: { type: 'json_object' },
     messages: [
@@ -901,6 +902,7 @@ async function defaultRankCandidates(input: FoodSearchRankingInput) {
   const completion = await client.chat.completions.create({
     model,
     temperature: 0,
+    seed: 7,
     max_tokens: 700,
     response_format: { type: 'json_object' },
     messages: [
