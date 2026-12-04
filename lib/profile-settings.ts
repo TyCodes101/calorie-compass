@@ -33,7 +33,8 @@ type CurrentUserLike = {
 export const minimumDailyCalorieGoal = 1200;
 
 export const defaultProfileSettings: ProfileSettingsSnapshot = {
-  name: 'Tyler',
+  // Shown until the person picks a name. Never a real person's name: it reaches every new user.
+  name: 'Guest',
   age: undefined,
   heightCm: undefined,
   weightLbs: undefined,

@@ -35,8 +35,11 @@ vi.mock('@/lib/meals', () => {
     }
   }
 
+  class NoCurrentUserError extends Error {}
+
   return {
     DuplicateMealSaveError,
+    NoCurrentUserError,
     saveConfirmedMeal: mocks.saveConfirmedMeal,
   };
 });

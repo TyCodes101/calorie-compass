@@ -4,7 +4,8 @@ import { getMockParsedMeal } from '@/lib/ai/mock';
 import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/openaiConfig';
 import { getOpenAIReplyTimeoutMs, isMockMealParserAllowed } from '@/lib/ai/runtimeConfig';
 import { createFoodPipelineTrace, recordOpenAIIntent, type FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
-import { mapFoodIntelligenceToMealAssistantDecision, runOpenAIFoodIntelligence } from '@/lib/ai/openaiFoodIntelligence';
+import { mapFoodIntelligenceToMealAssistantDecision, runOpenAIFoodIntelligence, type FoodIntelligenceOutcome, type FoodIntelligenceResult } from '@/lib/ai/openaiFoodIntelligence';
+import { expandFoodEmoji, invalidAmountQuestion } from '@/lib/ai/messageAmounts';
 import { getTrustedCatalogEstimate } from '@/lib/ai/trusted';
 import {
   type MealAssistantAction,
@@ -2044,7 +2045,9 @@ function repairSuspiciousExplicitGramItem(message: string, item: ParsedFoodItem)
   }
 
   const calories = Number(item.calories || 0);
-  const caloriesAreImplausiblyScaled = calories >= 5_000 || calories > gramQuantity * 15;
+  // Nothing edible tops about 9 kcal per gram, so only more than that means the grams were multiplied twice.
+  // A big total alone is not a sign: "1 kg of butter" really is about 7,200 kcal, and used to be cut to 7.
+  const caloriesAreImplausiblyScaled = calories > gramQuantity * 15;
   if (!caloriesAreImplausiblyScaled) {
     return item;
   }
@@ -4214,13 +4217,28 @@ function buildKnownEstimateLookupText(item: ParsedFoodItem) {
   return `${quantity} ${item.food_name}`.replace(/\s+/g, ' ').trim();
 }
 
-async function hydrateKnownEstimatesWithProviders(items: ParsedFoodItem[], mealType: MealAssistantState['mealType']) {
-  const hydrated: ParsedFoodItem[] = [];
+// Item lookups are independent network calls (USDA, branded providers, the food-search resolver).
+// Run a few at once instead of one after another; results keep input order.
+const ITEM_LOOKUP_CONCURRENCY = 4;
 
-  for (const item of items) {
+async function mapInOrderWithConcurrency<T, R>(items: readonly T[], limit: number, run: (item: T, index: number) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      results[index] = await run(items[index], index);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), items.length) }, worker));
+  return results;
+}
+
+async function hydrateKnownEstimatesWithProviders(items: ParsedFoodItem[], mealType: MealAssistantState['mealType']) {
+  return mapInOrderWithConcurrency(items, ITEM_LOOKUP_CONCURRENCY, async (item) => {
     if (!shouldTryOnlineHydration(item)) {
-      hydrated.push(item);
-      continue;
+      return item;
     }
 
     const resolved = await resolveNutritionEstimate({
@@ -4230,14 +4248,11 @@ async function hydrateKnownEstimatesWithProviders(items: ParsedFoodItem[], mealT
     const resolvedItem = resolved?.items[0] ?? null;
 
     if (resolvedItem && itemCoversTerm([resolvedItem], item.food_name) && !isNoisyHydrationMatch(item, resolvedItem)) {
-      hydrated.push(resolvedItem);
-      continue;
+      return resolvedItem;
     }
 
-    hydrated.push(item);
-  }
-
-  return hydrated;
+    return item;
+  });
 }
 
 const restaurantIdentityCues = [
@@ -9332,9 +9347,59 @@ function classifyFallback({ message, state }: MealAssistantRunInput): MealAssist
   };
 }
 
+const LONG_LIST_MIN_PARTS = 6;
+const LONG_LIST_CHUNK_SIZE = 3;
+const MAX_MERGED_ITEMS = 12;
+
+// "thanksgiving dinner: turkey, mashed potatoes, gravy, ..." -> ["turkey, mashed potatoes, gravy", ...].
+// Only comma or semicolon lists of six or more foods qualify; "mac and cheese" stays whole.
+export function splitLongFoodList(message: string): string[] | null {
+  const colon = message.indexOf(':');
+  const header = colon >= 0 ? message.slice(0, colon) : '';
+  const body = colon >= 0 && header.length <= 40 && !/[,;]/.test(header) ? message.slice(colon + 1) : message;
+  const parts = body
+    .split(/[,;\n]/)
+    .map((part) => part.trim().replace(/^(?:and|plus|also|then)\s+/i, '').replace(/[.!]+$/, '').trim())
+    .filter(Boolean);
+  if (parts.length < LONG_LIST_MIN_PARTS) return null;
+
+  const chunks: string[] = [];
+  for (let index = 0; index < parts.length; index += LONG_LIST_CHUNK_SIZE) {
+    chunks.push(parts.slice(index, index + LONG_LIST_CHUNK_SIZE).join(', '));
+  }
+  return chunks;
+}
+
+// One structured parse of a ten-food plate runs past the parser timeout, and the weak fallback
+// then logs one or two foods. Parse a long list in small chunks at once and merge the foods.
+async function runChunkedFoodIntelligence(input: MealAssistantRunInput): Promise<FoodIntelligenceOutcome | null> {
+  const chunks = input.state.pendingClarification ? null : splitLongFoodList(input.message);
+  if (!chunks) return null;
+
+  const outcomes = await Promise.all(chunks.map((chunk) => runOpenAIFoodIntelligence({ ...input, message: chunk })));
+  const values: FoodIntelligenceResult[] = [];
+  let model = '';
+  for (const outcome of outcomes) {
+    // Never log part of a plate as if it were all of it.
+    if (!outcome.ok) return null;
+    values.push(outcome.value);
+    model = outcome.model;
+  }
+
+  const [first] = values;
+  const merged: FoodIntelligenceResult = {
+    ...first,
+    action: values.some((value) => value.action === 'create_pending_meal') ? 'create_pending_meal' : first.action,
+    confidence: Math.min(...values.map((value) => value.confidence)),
+    ambiguity: values.find((value) => value.ambiguity.isAmbiguous)?.ambiguity ?? first.ambiguity,
+    items: values.flatMap((value) => value.items).slice(0, MAX_MERGED_ITEMS),
+  };
+  return { ok: true, value: merged, model };
+}
+
 async function classifyWithModel(input: MealAssistantRunInput, trace?: FoodPipelineTrace): Promise<MealAssistantModelOutput> {
   const startedAt = Date.now();
-  const intelligence = await runOpenAIFoodIntelligence(input);
+  const intelligence = await runChunkedFoodIntelligence(input) ?? await runOpenAIFoodIntelligence(input);
   if (trace) {
     recordOpenAIIntent(trace, {
       succeeded: intelligence.ok,
@@ -10238,7 +10303,8 @@ async function resolveAssistantItemsWithClarification(
     };
   }
 
-  for (const item of safeItems) {
+  // Look every item up concurrently, then apply the same per-item rules in the original order.
+  const responses = await mapInOrderWithConcurrency(safeItems, ITEM_LOOKUP_CONCURRENCY, async (item) => {
     const resolverItem = removeInternalGuardrailModifiers(item);
     const lookupText = [resolverItem.brand ?? '', ...resolverItem.modifiers, resolverItem.name].filter(Boolean).join(' ');
     const forcedTrustedResponse = (messageNeedsForcedTrustedCatalogMatch(lookupText) || (!options.forceFoodItems && messageNeedsForcedTrustedCatalogMatch(message)))
@@ -10247,7 +10313,11 @@ async function resolveAssistantItemsWithClarification(
     const trustedResponse = (options.preferTrustedPackagedMatches
       ? getSafeTrustedPackagedResponse(lookupText || message, mealType)
       : null) ?? forcedTrustedResponse;
-    const response = trustedResponse?.items.length ? trustedResponse : await resolveItemNutrition({ item: resolverItem, mealType });
+    return trustedResponse?.items.length ? trustedResponse : await resolveItemNutrition({ item: resolverItem, mealType });
+  });
+
+  for (const [index, item] of safeItems.entries()) {
+    const response = responses[index];
     if (response?.needs_clarification) {
       // The parser already estimated this portion, so log that estimate instead of stopping to ask.
       const modelEstimate = buildModelEstimateItem(item, 'Estimated from your description because the database needed more detail.');
@@ -10616,9 +10686,10 @@ function repairCollapsedMealDecision(
 }
 
 export async function runMealAssistant(
-  input: MealAssistantRunInput,
+  rawInput: MealAssistantRunInput,
   dependencies: MealAssistantDependencies = {},
 ): Promise<MealAssistantResponse> {
+  const input: MealAssistantRunInput = { ...rawInput, message: expandFoodEmoji(rawInput.message) };
   const classify = dependencies.classify ?? classifyWithModel;
   const trace = dependencies.trace ?? createFoodPipelineTrace();
   const context = input.context ?? emptyContext;
@@ -10656,6 +10727,12 @@ export async function runMealAssistant(
   const statefulWorkingInput: MealAssistantRunInput = { ...workingInput, state };
   const shouldUseModelIntentFirst = Boolean(getServerOpenAIApiKey()) && !dependencies.classify;
   const normalizedWorkingMessage = stripEmotionalPreface(workingInput.message).toLowerCase();
+
+  // "-3 eggs" or "0 cookies" can't be logged as written; ask instead of guessing.
+  const invalidAmount = state.pendingClarification ? null : invalidAmountQuestion(workingInput.message);
+  if (invalidAmount) {
+    return finalizeResponse(buildInitialClarificationResponse(statefulWorkingInput, invalidAmount), workingInput, context);
+  }
 
   if (state.pendingMeal && isPendingMealExpired(state.pendingMeal)) {
     return finalizeResponse(buildDirectResponse({

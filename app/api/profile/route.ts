@@ -11,15 +11,17 @@ import { buildProfileSettingsSnapshot, defaultProfileSettings } from '@/lib/prof
 import { saveProfile } from '@/lib/profile';
 import { getGuestPlaceholderName } from '@/lib/auth-session';
 
+// Bounds are wider than the apps' own forms (iOS: age 13-100, 45-260 cm, up to 1,000 lb) so no real person is
+// refused, but they stop values that break the targets math or overflow the database (a 2^31 calorie goal was a 500).
 const requestSchema = z.object({
-  name: z.string().min(1),
-  age: z.number().int().positive().optional(),
-  heightCm: z.number().int().positive().optional(),
-  weightLbs: z.number().positive().optional(),
+  name: z.string().trim().min(1).max(100),
+  age: z.number().int().min(1).max(120).optional(),
+  heightCm: z.number().int().min(30).max(300).optional(),
+  weightLbs: z.number().positive().max(1000).optional(),
   goal: z.nativeEnum(GoalType),
   activityLevel: z.nativeEnum(ActivityLevel),
-  dailyCalorieGoal: z.number().int().positive(),
-  proteinGoal: z.number().int().positive(),
+  dailyCalorieGoal: z.number().int().positive().max(20_000),
+  proteinGoal: z.number().int().positive().max(1_000),
   nutritionPreferences: z.string().max(500).nullable().optional(),
 });
 
@@ -87,11 +89,13 @@ export async function PATCH(request: Request) {
   try {
     const body = await boundedJson(request, limits.writeBody);
     const patch = patchSchema.parse(body);
-    const current = buildProfileSettingsSnapshot(await getCurrentUserWithProfile());
+    const currentUser = await getCurrentUserWithProfile();
+    const current = buildProfileSettingsSnapshot(currentUser);
     const payload = {
       ...current,
       ...patch,
-      name: typeof patch.name === 'string' ? patch.name.trim() : current.name,
+      // Keep the stored name when the patch has none, so a goal change never renames anyone to the placeholder.
+      name: patch.name ?? (currentUser?.name?.trim() || current.name),
     };
 
     const user = await saveProfile(payload);

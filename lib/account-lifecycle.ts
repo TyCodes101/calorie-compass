@@ -12,7 +12,7 @@ type ExportRecord = Record<string, unknown>;
 export type LifecycleTransaction = {
   user: {
     findUnique: (args: unknown) => Promise<GuestUserRecord | null>;
-    delete: (args: unknown) => Promise<unknown>;
+    deleteMany: (args: unknown) => Promise<CountResult>;
   };
   userProfile: {
     findUnique: (args: unknown) => Promise<ProfileRecord | null>;
@@ -606,9 +606,12 @@ export async function deleteNativeAccount({
       data: { revokedAt: now },
     });
 
-    await tx.user.delete({
+    // deleteMany, not delete: a unique-input `where` refuses `email: null`, and app guests have no email, so every
+    // "Delete my data" from the iOS app used to fail. The guard still requires the row to be the guest we checked.
+    const removed = await tx.user.deleteMany({
       where: { id: accountUserId, ...(guest ? { demo: guest.demo, email: guest.email } : {}) },
     });
+    if (removed.count !== 1) throw new Error('Account changed while it was being deleted.');
 
     return {
       deleted: {

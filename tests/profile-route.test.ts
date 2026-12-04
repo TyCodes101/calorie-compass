@@ -13,7 +13,7 @@ vi.mock('@/lib/current-user', () => ({
   getCurrentUserWithProfile,
 }));
 
-import { GET, PATCH } from '@/app/api/profile/route';
+import { GET, PATCH, POST } from '@/app/api/profile/route';
 
 describe('profile route', () => {
   beforeEach(() => {
@@ -147,5 +147,70 @@ describe('profile route', () => {
     expect(response.status).toBe(400);
     expect(payload).toEqual({ error: 'We couldn’t save your profile right now. Please try again.' });
     expect(saveProfile).not.toHaveBeenCalled();
+  });
+
+  it('never names a new guest after a real person', async () => {
+    getCurrentUserWithProfile.mockResolvedValue({ id: 'guest-2', name: 'Guest', email: null, demo: true, profile: null });
+
+    const payload = await (await GET()).json();
+
+    expect(payload.name).toBe('Guest');
+    expect(payload.name).not.toBe('Tyler');
+  });
+
+  it('keeps a guest unnamed when a goal changes', async () => {
+    getCurrentUserWithProfile.mockResolvedValue({ id: 'guest-2', name: 'Guest', email: null, demo: true, profile: null });
+    const request = new Request('http://localhost/api/profile', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dailyCalorieGoal: 1900 }),
+    });
+
+    expect((await PATCH(request)).status).toBe(200);
+    expect(saveProfile).toHaveBeenCalledWith(expect.objectContaining({ name: 'Guest', dailyCalorieGoal: 1900 }));
+  });
+
+  it('refuses a whitespace-only name instead of saving a blank one', async () => {
+    const request = new Request('http://localhost/api/profile', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: '   ' }),
+    });
+
+    expect((await PATCH(request)).status).toBe(400);
+    expect(saveProfile).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['age 9999', { age: 9999 }],
+    ['height 1e9 cm', { heightCm: 1_000_000_000 }],
+    ['weight 1e300 lb', { weightLbs: 1e300 }],
+    ['calorie goal past int32', { dailyCalorieGoal: 2_147_483_648 }],
+    ['protein 5000 g', { proteinGoal: 5000 }],
+    ['5000-character name', { name: 'A'.repeat(5000) }],
+  ])('answers 400 for an impossible profile (%s)', async (_label, override) => {
+    vi.stubEnv('DATABASE_URL', 'postgres://test');
+    const request = new Request('http://localhost/api/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Ana', goal: 'LOSE_WEIGHT', activityLevel: 'MODERATE', dailyCalorieGoal: 1800, proteinGoal: 120, ...override }),
+    });
+
+    expect((await POST(request)).status).toBe(400);
+    expect(saveProfile).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
+  it('still accepts the edges of real profiles', async () => {
+    vi.stubEnv('DATABASE_URL', 'postgres://test');
+    const request = new Request('http://localhost/api/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: '  Zoë 🍕 ', age: 100, heightCm: 45, weightLbs: 1000, goal: 'GAIN_MUSCLE', activityLevel: 'VERY_HIGH', dailyCalorieGoal: 6000, proteinGoal: 400 }),
+    });
+
+    expect((await POST(request)).status).toBe(200);
+    expect(saveProfile).toHaveBeenCalledWith(expect.objectContaining({ name: 'Zoë 🍕', age: 100, heightCm: 45 }));
+    vi.unstubAllEnvs();
   });
 });

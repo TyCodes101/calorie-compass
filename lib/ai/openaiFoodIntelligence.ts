@@ -102,12 +102,40 @@ const foodIntelligencePortionEstimateSchema = z.object({
   proteinG: z.number().nonnegative(),
   carbsG: z.number().nonnegative(),
   fatG: z.number().nonnegative(),
+  kcalPerUnit: z.number().nonnegative().nullable().optional(),
 }).strict();
 
 export type FoodIntelligencePortionEstimate = z.infer<typeof foodIntelligencePortionEstimateSchema>;
 
-function toItemEstimate(estimate: FoodIntelligencePortionEstimate | null | undefined) {
-  if (!estimate) return null;
+// The model sometimes gives one unit's value as the whole portion ("2 slices of pizza" at one slice's kcal),
+// which also makes it reject the right database record later. It reports one unit's kcal separately, and
+// when the total and the per-unit figure disagree for a counted portion, the per-unit figure wins: models
+// recall per-unit reference values more reliably than they multiply.
+// Weights and volumes are never counted units: "20 oz Gatorade" with a per-ounce figure is 20 x 7 kcal, and a
+// per-bottle figure read as per-ounce made it 1,000 kcal in a live run.
+const measureUnitRegex = /^(?:g|grams?|kg|kilo(?:gram)?s?|mg|oz|ounces?|fl\.?\s*oz|fluid\s+ounces?|lbs?|pounds?|ml|milliliters?|millilitres?|l|liters?|litres?|cups?|tbsp|tablespoons?|tsp|teaspoons?|pints?|quarts?|gallons?)\b/i;
+
+export function reconcilePortionEstimate(estimate: FoodIntelligencePortionEstimate, quantity: number | null | undefined, unit?: string | null) {
+  const perUnit = estimate.kcalPerUnit;
+  if (!perUnit || perUnit <= 0 || !quantity || quantity <= 1 || quantity > 24 || estimate.kcal <= 0) return estimate;
+  if (!unit?.trim() || measureUnitRegex.test(unit.trim())) return estimate;
+  const expected = perUnit * quantity;
+  if (Math.abs(expected - estimate.kcal) <= Math.max(30, 0.2 * expected)) return estimate;
+  const factor = expected / estimate.kcal;
+  const scale = (value: number) => Math.round(value * factor * 10) / 10;
+  return {
+    ...estimate,
+    grams: estimate.grams === null ? null : scale(estimate.grams),
+    kcal: Math.round(expected),
+    proteinG: scale(estimate.proteinG),
+    carbsG: scale(estimate.carbsG),
+    fatG: scale(estimate.fatG),
+  };
+}
+
+function toItemEstimate(rawEstimate: FoodIntelligencePortionEstimate | null | undefined, quantity?: number | null, unit?: string | null) {
+  if (!rawEstimate) return null;
+  const estimate = reconcilePortionEstimate(rawEstimate, quantity, unit);
   return {
     grams: estimate.grams,
     calories: estimate.kcal,
@@ -180,6 +208,7 @@ function normalizePortionEstimate(value: unknown) {
     proteinG: number('proteinG') ?? 0,
     carbsG: number('carbsG') ?? 0,
     fatG: number('fatG') ?? 0,
+    kcalPerUnit: number('kcalPerUnit'),
   };
 }
 
@@ -387,7 +416,7 @@ export const foodIntelligenceSystemPrompt = [
   'Log food instead of asking whenever the food itself is identifiable. Use the most common version and a normal portion: a glass is 8 fl oz, a can of soda is 12 fl oz, a slice of bread is about 28 g, a handful of nuts is about 1 oz, a scoop of ice cream is about 1/2 cup, a restaurant item is its standard menu size.',
   'Do not ask about brand, flavor, size, cheese type, bread type, or preparation for a common food. Pick the usual default and let the user correct it.',
   'Ask a clarification question only when the food cannot be identified at all, such as a bowl, a sandwich, a salad, some food, or dinner with no other words.',
-  'portionEstimate is required for every food item: the weight in grams of the whole portion the user described (all units together, e.g. 2 slices of bread is about 56 g), and your best kcal, proteinG, carbsG and fatG (grams) for that whole portion. Use standard reference values (USDA or the official menu). The app uses it to scale database records and to reject a record that is the wrong food or portion, so be accurate.',
+  'portionEstimate is required for every food item: the weight in grams of the whole portion the user described (all units together, e.g. 2 slices of bread is about 56 g), and your best kcal, proteinG, carbsG and fatG (grams) for that whole portion. Use standard reference values (USDA or the official menu). The app uses it to scale database records and to reject a record that is the wrong food or portion, so be accurate. Also give kcalPerUnit: the kcal of ONE of the units the user named (one slice, one taco, one packet, one bottle) from the same reference, or null when the unit is a weight or volume (g, oz, cup, tbsp, ml).',
   'If nutrition is not source-backed, mark intent so the existing resolver can create a reviewable estimate.',
   'For restaurant foods, prefer natural serving defaults such as 1 burger, 1 sandwich, 1 taco, 1 burrito, 1 bowl, 1 footlong, 1 6-inch sub, or 1 drink. Do not default obvious restaurant items to 100g.',
   'Wendy Baconator or Baconnator must stay Wendy Baconator and must not become chicken.',
@@ -514,13 +543,14 @@ const responseJsonSchema = {
             portionEstimate: {
               type: 'object',
               additionalProperties: false,
-              required: ['grams', 'kcal', 'proteinG', 'carbsG', 'fatG'],
+              required: ['grams', 'kcal', 'proteinG', 'carbsG', 'fatG', 'kcalPerUnit'],
               properties: {
                 grams: { type: ['number', 'null'], minimum: 0 },
                 kcal: { type: 'number', minimum: 0 },
                 proteinG: { type: 'number', minimum: 0 },
                 carbsG: { type: 'number', minimum: 0 },
                 fatG: { type: 'number', minimum: 0 },
+                kcalPerUnit: { type: ['number', 'null'], minimum: 0 },
               },
             },
           },
@@ -639,7 +669,9 @@ function truncateText(text: string | null | undefined, maxLength: number) {
 function buildCompletionPayload(input: MealAssistantRequest, model: string) {
   return {
     model,
-    temperature: 0.1,
+    // Same message, same estimate: sampling noise moved 2 slices of pizza between 320 and 560 kcal.
+    temperature: 0,
+    seed: 7,
     response_format: {
       type: 'json_schema',
       json_schema: responseJsonSchema,
@@ -790,7 +822,11 @@ export function mapFoodIntelligenceToMealAssistantDecision(
       ?? null,
     modifiers: buildModifierTexts(item),
     action: itemAction,
-    estimate: toItemEstimate(item.portionEstimate),
+    estimate: toItemEstimate(
+      item.portionEstimate,
+      item.quantity?.amount ?? item.servingDefault.amount ?? 1,
+      item.quantity?.unit ?? item.quantity?.naturalUnit ?? item.servingDefault.unit ?? null,
+    ),
   }));
 
   const mutatesMeal = ['create_pending_meal', 'add_to_pending_meal', 'replace_pending_meal', 'remove_from_pending_meal'].includes(parsed.action);
