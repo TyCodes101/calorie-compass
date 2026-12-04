@@ -11,6 +11,11 @@ export const limits = {
   writeUserMinute: 60,
   writeIpMinute: 120,
   diagnosticsIpMinute: 6,
+  // Menu photos cost several times a text meal, so they get their own, tighter caps.
+  menuScanUserHour: 10,
+  menuScanUserDay: 25,
+  menuScanIpDay: 60,
+  menuScanBudgetCost: 5,
   mealText: 1_000,
   assistantBody: 64 * 1024,
   historyMessages: 12,

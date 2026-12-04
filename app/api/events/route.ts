@@ -7,7 +7,7 @@ import { prisma } from '@/lib/prisma';
 
 const mode = z.enum(['guest', 'account']);
 const step = z.enum(['welcome', 'about', 'goal', 'reminders']);
-const source = z.enum(['chat', 'search', 'barcode', 'label', 'quick_add', 'custom', 'repeat']);
+const source = z.enum(['chat', 'search', 'barcode', 'label', 'quick_add', 'custom', 'repeat', 'restaurant_menu']);
 const itemCountBucket = z.enum(['1', '2-3', '4+']);
 const slot = z.enum(['breakfast', 'lunch', 'dinner', 'weighIn']);
 const boolean = z.boolean();
