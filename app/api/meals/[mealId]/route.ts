@@ -3,7 +3,7 @@ import { guardRoute } from '@/lib/rate-limit/route';
 import { z } from 'zod';
 
 import { getDashboardData } from '@/lib/dashboard';
-import { deleteSavedMeal, updateSavedMeal } from '@/lib/meals';
+import { deleteSavedMeal, MealNotFoundError, updateSavedMeal } from '@/lib/meals';
 import { normalizeNutritionVerificationLabel, nutritionVerificationLabels } from '@/lib/nutrition/verification';
 import { getPersistenceErrorMessage, isDatabaseWriteError, logWriteFailure } from '@/lib/persistence';
 
@@ -56,6 +56,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ mealI
   } catch (error) {
     logWriteFailure('meal.route.patch', error, { mealId });
 
+    if (error instanceof MealNotFoundError) {
+      return NextResponse.json({ error: 'That meal is no longer in your history. Pull to refresh.', code: 'MEAL_NOT_FOUND' }, { status: 404 });
+    }
+
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: getPersistenceErrorMessage('meal') }, { status: 400 });
     }
@@ -80,6 +84,10 @@ export async function DELETE(request: Request, context: { params: Promise<{ meal
     return NextResponse.json({ deleted, dashboard });
   } catch (error) {
     logWriteFailure('meal.route.delete', error, { mealId });
+
+    if (error instanceof MealNotFoundError) {
+      return NextResponse.json({ error: 'That meal is no longer in your history. Pull to refresh.', code: 'MEAL_NOT_FOUND' }, { status: 404 });
+    }
 
     if (isDatabaseWriteError(error)) {
       return NextResponse.json({ error: 'We couldn’t delete that meal right now. Please try again.' }, { status: 500 });

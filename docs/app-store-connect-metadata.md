@@ -1,3 +1,5 @@
+> **Superseded.** This draft describes an older "Calorie Compass" build. Use [`docs/app-store/LISTING.md`](app-store/LISTING.md) for App Store Connect.
+
 # App Store Connect Metadata Draft
 
 Phase 4F prepares App Store/TestFlight copy and review-support material. This document is a draft for App Store Connect entry; it does not claim the native iOS app is ready for TestFlight or App Store submission.

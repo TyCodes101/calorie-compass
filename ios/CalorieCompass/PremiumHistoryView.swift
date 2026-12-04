@@ -26,6 +26,12 @@ struct PremiumHistoryView: View {
     @State private var actionMessage: String?
     @State private var searchText = ""
     @State private var selectedFilter: HistoryFilter = .all
+    @State private var nextCursor: String?
+    @State private var loadingOlder = false
+    @State private var olderError: String?
+    @State private var selectedMeal: MealResponse?
+    @State private var mealPendingDelete: MealResponse?
+    @State private var inFlightMealID: String?
     
     var body: some View {
         NavigationView {
@@ -76,14 +82,27 @@ struct PremiumHistoryView: View {
                                                 HistoryMealCard(
                                                     meal: meal,
                                                     onFavorite: { favoriteMeal(meal) },
-                                                    onRepeat: { repeatMeal(meal) }
+                                                    onRepeat: { repeatMeal(meal) },
+                                                    onOpen: meal.id == nil ? nil : { selectedMeal = meal },
+                                                    onDelete: meal.id == nil ? nil : { mealPendingDelete = meal }
                                                 )
+                                                .opacity(inFlightMealID != nil && inFlightMealID == meal.id ? 0.5 : 1)
                                                 .contextMenu {
+                                                    if meal.id != nil {
+                                                        Button(action: { selectedMeal = meal }) {
+                                                            Label("Edit meal", systemImage: "pencil")
+                                                        }
+                                                    }
                                                     Button(action: { repeatMeal(meal) }) {
                                                         Label("Log again", systemImage: "arrow.clockwise")
                                                     }
                                                     Button(action: { favoriteMeal(meal) }) {
                                                         Label("Add to Favorites", systemImage: "star")
+                                                    }
+                                                    if meal.id != nil {
+                                                        Button(role: .destructive, action: { mealPendingDelete = meal }) {
+                                                            Label("Delete meal", systemImage: "trash")
+                                                        }
                                                     }
                                                 }
                                             }
@@ -92,6 +111,8 @@ struct PremiumHistoryView: View {
                                     .padding(.top, 4)
                                 }
                             }
+
+                            olderMealsFooter
                         }
                         .padding(.horizontal, 18)
                         .padding(.top, 14)
@@ -116,6 +137,76 @@ struct PremiumHistoryView: View {
                 }
             }
             .onAppear(perform: loadMeals)
+            .onReceive(NotificationCenter.default.publisher(for: .calorieCompassMealsDidChange)) { _ in
+                guard inFlightMealID == nil else { return }
+                refreshMeals()
+            }
+            .sheet(item: $selectedMeal) { meal in
+                NavigationView {
+                    MealDetailView(
+                        meal: meal,
+                        isMutating: inFlightMealID != nil,
+                        onSave: { original, request in updateMeal(original, with: request) },
+                        onDelete: { deleteMeal($0) }
+                    )
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Done") { selectedMeal = nil }
+                        }
+                    }
+                }
+            }
+            .confirmationDialog(
+                "Delete this meal?",
+                isPresented: Binding(get: { mealPendingDelete != nil }, set: { if !$0 { mealPendingDelete = nil } }),
+                titleVisibility: .visible,
+                presenting: mealPendingDelete
+            ) { meal in
+                Button("Delete \(meal.displayTitle)", role: .destructive) { deleteMeal(meal) }
+                Button("Cancel", role: .cancel) { mealPendingDelete = nil }
+            } message: { meal in
+                Text("\(meal.safeTotalCalories.displayWhole) cal will be removed from \(meal.displayDate).")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var olderMealsFooter: some View {
+        if let olderError {
+            VStack(spacing: 8) {
+                Text(olderError)
+                    .font(.caption)
+                    .foregroundColor(MacroMeshTheme.muted)
+                    .multilineTextAlignment(.center)
+                Button("Try again", action: loadOlderMeals)
+                    .buttonStyle(SecondaryCTAButtonStyle())
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+        } else if nextCursor != nil {
+            Button(action: loadOlderMeals) {
+                if loadingOlder {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                } else {
+                    Text("Show older meals")
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .buttonStyle(SecondaryCTAButtonStyle())
+            .disabled(loadingOlder)
+            .accessibilityHint("Loads meals from earlier days.")
+            .onAppear {
+                // Load the next page as the footer scrolls into view, unless someone is filtering.
+                if searchText.isEmpty && selectedFilter == .all { loadOlderMeals() }
+            }
+            .padding(.vertical, 8)
+        } else if meals.count > HistoryPaging.pageSize {
+            Text("That's everything you've logged.")
+                .font(.caption)
+                .foregroundColor(MacroMeshTheme.muted)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
         }
     }
 
@@ -132,12 +223,14 @@ struct PremiumHistoryView: View {
         guard !loading else { return }
         loading = true
         error = nil
-        BackendService.fetchMeals { result in
+        BackendService.fetchMealHistoryPage(limit: HistoryPaging.pageSize) { result in
             DispatchQueue.main.async {
                 loading = false
                 switch result {
-                case .success(let data):
-                    meals = data
+                case .success(let page):
+                    meals = page.meals
+                    nextCursor = page.nextCursor
+                    olderError = nil
                     error = nil
                 case .failure(let err):
                     sessionStore.apply(err)
@@ -150,16 +243,84 @@ struct PremiumHistoryView: View {
     private func refreshMeals() {
         guard !refreshing else { return }
         refreshing = true
-        BackendService.fetchMeals { result in
+        BackendService.fetchMealHistoryPage(limit: HistoryPaging.pageSize) { result in
             DispatchQueue.main.async {
                 refreshing = false
                 switch result {
-                case .success(let data):
-                    meals = data
+                case .success(let page):
+                    meals = page.meals
+                    nextCursor = page.nextCursor
+                    olderError = nil
                     error = nil
                 case .failure(let err):
                     sessionStore.apply(err)
                     error = RetryCopy.nonDestructiveFailure(action: "refresh meals", error: err)
+                }
+            }
+        }
+    }
+
+    private func loadOlderMeals() {
+        guard let cursor = nextCursor, !loadingOlder else { return }
+        loadingOlder = true
+        olderError = nil
+        BackendService.fetchMealHistoryPage(before: cursor, limit: HistoryPaging.pageSize) { result in
+            DispatchQueue.main.async {
+                loadingOlder = false
+                // A refresh replaced the list while this page loaded; its cursor is stale.
+                guard nextCursor == cursor else { return }
+                switch result {
+                case .success(let page):
+                    meals = HistoryPaging.appending(page.meals, to: meals)
+                    nextCursor = page.nextCursor
+                case .failure(let err):
+                    sessionStore.apply(err)
+                    olderError = RetryCopy.nonDestructiveFailure(action: "load older meals", error: err)
+                }
+            }
+        }
+    }
+
+    private func updateMeal(_ meal: MealResponse, with request: PostMealRequest) {
+        guard let mealID = meal.id, inFlightMealID == nil else { return }
+        inFlightMealID = mealID
+        actionMessage = nil
+        BackendService.updateMeal(id: mealID, request: request) { result in
+            DispatchQueue.main.async {
+                inFlightMealID = nil
+                switch result {
+                case .success(let response):
+                    if let updated = response.meal {
+                        meals = HistoryPaging.replacing(updated, in: meals)
+                        if selectedMeal?.id == mealID { selectedMeal = updated }
+                    }
+                    actionMessage = "Updated \(response.meal?.displayTitle ?? meal.displayTitle)."
+                    NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                case .failure(let err):
+                    sessionStore.apply(err)
+                    actionMessage = RetryCopy.nonDestructiveFailure(action: "save those changes", error: err)
+                }
+            }
+        }
+    }
+
+    private func deleteMeal(_ meal: MealResponse) {
+        mealPendingDelete = nil
+        guard let mealID = meal.id, inFlightMealID == nil else { return }
+        inFlightMealID = mealID
+        actionMessage = nil
+        BackendService.deleteMeal(id: mealID) { result in
+            DispatchQueue.main.async {
+                inFlightMealID = nil
+                switch result {
+                case .success:
+                    meals.removeAll { $0.id == mealID }
+                    if selectedMeal?.id == mealID { selectedMeal = nil }
+                    actionMessage = "Deleted \(meal.displayTitle)."
+                    NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
+                case .failure(let err):
+                    sessionStore.apply(err)
+                    actionMessage = RetryCopy.nonDestructiveFailure(action: "delete that meal", error: err)
                 }
             }
         }
@@ -207,6 +368,28 @@ struct PremiumHistoryView: View {
 
     private var weeklySummary: HistoryWeeklySummary {
         HistoryWeeklySummary.build(meals: meals)
+    }
+}
+
+/// Page size and merge rules for History, kept separate from the view so they can be unit tested.
+enum HistoryPaging {
+    static let pageSize = 50
+
+    /// Adds an older page, skipping meals already on screen (a meal saved meanwhile can shift a page boundary).
+    static func appending(_ older: [MealResponse], to current: [MealResponse]) -> [MealResponse] {
+        let known = Set(current.compactMap(\.id))
+        return current + older.filter { meal in
+            guard let id = meal.id else { return true }
+            return !known.contains(id)
+        }
+    }
+
+    /// Swaps in the saved version of an edited meal, keeping its place in the list.
+    static func replacing(_ updated: MealResponse, in meals: [MealResponse]) -> [MealResponse] {
+        guard let id = updated.id, let index = meals.firstIndex(where: { $0.id == id }) else { return meals }
+        var copy = meals
+        copy[index] = updated
+        return copy
     }
 }
 
@@ -275,11 +458,13 @@ private struct HistoryWeeklySummary: Equatable {
         }
 
         let count = recent.count
+        // Average per logged day, not per meal: "Avg calories" next to a daily goal reads as a daily number.
         let avg: Int? = {
-            guard count > 0 else { return nil }
+            let loggedDays = Set(recent.map { calendar.startOfDay(for: $0.1) }).count
+            guard loggedDays > 0 else { return nil }
             let total = recent.reduce(0.0) { $0 + $1.0.safeTotalCalories }
-            let perMeal = total / Double(count)
-            return perMeal > 0 ? Int(perMeal.rounded()) : nil
+            let perDay = total / Double(loggedDays)
+            return perDay > 0 ? Int(perDay.rounded()) : nil
         }()
 
         let proteinByDay = Dictionary(grouping: recent) { (_, date) in
@@ -311,7 +496,7 @@ private struct HistoryWeeklySummaryCard: View {
 
                 HStack(spacing: 12) {
                     HistorySummaryPill(label: "Meals", value: "\(summary.mealsThisWeek)")
-                    HistorySummaryPill(label: "Avg calories", value: summary.averageCalories.map { "\($0)" } ?? "—")
+                    HistorySummaryPill(label: "Avg per day", value: summary.averageCalories.map { "\($0)" } ?? "—")
                 }
 
                 if let best = summary.bestProteinDayText {
