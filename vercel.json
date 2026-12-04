@@ -4,7 +4,8 @@
     "deploymentEnabled": {
       "codex/app-review-ready": false,
       "codex/release-candidate": false,
-      "codex/first-week": false
+      "codex/first-week": false,
+      "codex/redesign": false
     }
   }
 }
