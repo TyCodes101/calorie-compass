@@ -6,9 +6,10 @@ const mocks = vi.hoisted(() => ({
   getUserForNativeSessionToken: vi.fn(),
   userFindFirst: vi.fn(),
   userFindUnique: vi.fn(),
-  userUpsert: vi.fn(),
+  userCreateMany: vi.fn(),
   userUpdate: vi.fn(),
-  profileUpsert: vi.fn(),
+  profileCreateMany: vi.fn(),
+  profileFindUnique: vi.fn(),
 }));
 
 vi.mock('next/headers', () => ({
@@ -25,10 +26,10 @@ vi.mock('@/lib/prisma', () => ({
     user: {
       findFirst: mocks.userFindFirst,
       findUnique: mocks.userFindUnique,
-      upsert: mocks.userUpsert,
+      createMany: mocks.userCreateMany,
       update: mocks.userUpdate,
     },
-    userProfile: { upsert: mocks.profileUpsert },
+    userProfile: { createMany: mocks.profileCreateMany, findUnique: mocks.profileFindUnique },
   },
 }));
 
@@ -46,7 +47,7 @@ describe('current-user isolation', () => {
     mocks.getUserForNativeSessionToken.mockResolvedValue(null);
     mocks.userFindFirst.mockResolvedValue({ id: 'oldest-user' });
     mocks.userFindUnique.mockResolvedValue(null);
-    mocks.userUpsert.mockReset();
+    mocks.userCreateMany.mockReset();
     mocks.userUpdate.mockReset();
   });
   afterEach(() => vi.unstubAllEnvs());
@@ -57,57 +58,44 @@ describe('current-user isolation', () => {
     expect(mocks.userFindFirst).not.toHaveBeenCalled();
   });
 
-  it('uses a database upsert for concurrent first-request guest creation', async () => {
-    const guest = {
-      id: 'guest-user',
-      name: 'Guest',
-      email: sessionEmail,
-      demo: true,
-    };
-    mocks.cookies.mockResolvedValue({
-      get: vi.fn(() => ({ value: sessionId })),
-    });
-    mocks.userUpsert.mockResolvedValue(guest);
-    const profile = { id: 'guest-profile', userId: guest.id };
-    mocks.profileUpsert.mockResolvedValue(profile);
-
-    await expect(Promise.all([
-      getCurrentUserWithProfile(),
-      getCurrentUserWithProfile(),
-      getCurrentUserId(),
-    ])).resolves.toEqual([{ ...guest, profile }, { ...guest, profile }, guest.id]);
-
-    expect(mocks.userUpsert).toHaveBeenCalledTimes(3);
-    expect(mocks.userUpsert).toHaveBeenCalledWith(expect.objectContaining({
-      where: { email: sessionEmail },
-      update: {},
-    }));
-    expect(mocks.userFindFirst).not.toHaveBeenCalled();
-    expect(mocks.userUpdate).not.toHaveBeenCalled();
-    expect(mocks.profileUpsert).toHaveBeenCalledTimes(2);
-    expect(mocks.profileUpsert).toHaveBeenCalledWith(expect.objectContaining({
-      where: { userId: guest.id }, update: {},
-    }));
-  });
-
-  it('retries a guest upsert that lost a unique-constraint race instead of failing the request', async () => {
+  it('creates a first-request guest with inserts that skip duplicates, so concurrent requests never conflict', async () => {
     const guest = { id: 'guest-user', name: 'Guest', email: sessionEmail, demo: true };
     const profile = { id: 'guest-profile', userId: guest.id };
     mocks.cookies.mockResolvedValue({ get: vi.fn(() => ({ value: sessionId })) });
-    const conflict = Object.assign(new Error('Unique constraint failed on the fields: (`email`)'), { code: 'P2002' });
-    mocks.userUpsert.mockRejectedValueOnce(conflict).mockResolvedValue(guest);
-    mocks.profileUpsert.mockRejectedValueOnce(Object.assign(new Error('conflict'), { code: 'P2002' })).mockResolvedValue(profile);
+    // The pre-check finds nothing; after the insert, the row is there.
+    mocks.userFindUnique
+      .mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce(null)
+      .mockResolvedValue({ ...guest, profile: null });
+    mocks.userCreateMany.mockResolvedValue({ count: 1 });
+    mocks.profileCreateMany.mockResolvedValue({ count: 1 });
+    mocks.profileFindUnique.mockResolvedValue(profile);
 
-    await expect(getCurrentUserWithProfile()).resolves.toEqual({ ...guest, profile });
-    expect(mocks.userUpsert).toHaveBeenCalledTimes(2);
-    expect(mocks.profileUpsert).toHaveBeenCalledTimes(2);
+    const [first, second, id] = await Promise.all([
+      getCurrentUserWithProfile(),
+      getCurrentUserWithProfile(),
+      getCurrentUserId(),
+    ]);
+    expect(first).toEqual({ ...guest, profile });
+    expect(second).toEqual({ ...guest, profile });
+    expect(id).toBe(guest.id);
+
+    expect(mocks.userCreateMany).toHaveBeenCalledWith(expect.objectContaining({
+      skipDuplicates: true,
+      data: [expect.objectContaining({ email: sessionEmail, demo: true })],
+    }));
+    expect(mocks.profileCreateMany).toHaveBeenCalledWith(expect.objectContaining({
+      skipDuplicates: true,
+      data: [expect.objectContaining({ userId: guest.id })],
+    }));
+    expect(mocks.userFindFirst).not.toHaveBeenCalled();
+    expect(mocks.userUpdate).not.toHaveBeenCalled();
   });
 
-  it('does not retry non-conflict database errors', async () => {
+  it('does not swallow database errors while creating a guest', async () => {
     mocks.cookies.mockResolvedValue({ get: vi.fn(() => ({ value: sessionId })) });
-    mocks.userUpsert.mockRejectedValue(Object.assign(new Error('db down'), { code: 'P1001' }));
+    mocks.userCreateMany.mockRejectedValue(Object.assign(new Error('db down'), { code: 'P1001' }));
 
     await expect(getCurrentUserId()).rejects.toThrow('db down');
-    expect(mocks.userUpsert).toHaveBeenCalledTimes(1);
+    expect(mocks.userCreateMany).toHaveBeenCalledTimes(1);
   });
 });

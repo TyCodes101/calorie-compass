@@ -12,6 +12,7 @@ import {
   type LearnedFood,
 } from '@/lib/nutrition/learnedFoods';
 import { applyStandardPortion } from '@/lib/nutrition/standardPortions';
+import { findMissingNamedToppings } from '@/lib/nutrition/namedToppings';
 
 import { buildQaContext, buildQaMealResponse, buildQaState, createQaItem } from './utils/assistantQaHarness';
 
@@ -210,5 +211,24 @@ describe('standard portions', () => {
     expect(low.items[0].calories).toBe(950);
     expect(high.items[0].calories).toBe(950);
     expect(low.items[0].notes).toMatch(/Standard portion: 10 wings/);
+  });
+});
+
+describe('named toppings', () => {
+  it('adds syrup the parser folded into the pancakes', async () => {
+    const result = await logWith('3 pancakes with syrup and 2 strips of bacon', [
+      item('pancakes', 3, 'pancake', { grams: 228, calories: 520, protein: 14, carbs: 66, fat: 21 }),
+      item('bacon', 2, 'strip', { grams: 16, calories: 87, protein: 6, carbs: 0, fat: 7 }),
+    ]);
+    const syrup = result.items.find((logged) => /syrup/i.test(logged.food_name));
+    expect(syrup?.calories).toBe(104);
+    expect(result.items).toHaveLength(3);
+  });
+
+  it('does not add a topping that is already logged, negated, or a different spread', () => {
+    expect(findMissingNamedToppings('pancakes with syrup', [item('pancakes with syrup', 3, null, null)])).toHaveLength(0);
+    expect(findMissingNamedToppings('toast with no butter', [item('toast', 1, 'slice', null)])).toHaveLength(0);
+    expect(findMissingNamedToppings('toast with peanut butter', [item('toast', 1, 'slice', null)])).toHaveLength(0);
+    expect(findMissingNamedToppings('a dinner roll with butter', [item('dinner roll', 1, null, null)]).map((added) => added.name)).toEqual(['butter']);
   });
 });
