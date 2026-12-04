@@ -94,7 +94,16 @@ final class DesignTourUITests: XCTestCase {
         app.tabBars.buttons["Profile"].tap()
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
         let export = app.buttons["Export account data"]
-        reveal(export, in: app)
+        let profile = app.scrollViews.firstMatch
+        XCTAssertTrue(profile.waitForExistence(timeout: 10))
+        for _ in 0..<12 where !export.isHittable {
+            if export.exists, export.frame.midY < app.frame.height * 0.15 {
+                profile.swipeDown()
+            } else {
+                profile.swipeUp(velocity: .fast)
+            }
+        }
+        XCTAssertTrue(export.isHittable)
         XCTAssertTrue(app.staticTexts["Guest mode"].firstMatch.exists)
         export.tap()
 
