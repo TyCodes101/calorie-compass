@@ -18,7 +18,7 @@ on:
         description: Optional comma-separated user ids (for example u101,u102)
         required: false
       suite:
-        description: simulate (100 users), adversarial (Food Search + chat collision sweep), branded (10,000 Open Food Facts foods), or all
+        description: simulate (100 users), adversarial (Food Search + chat collision sweep), branded (10,000 Open Food Facts foods), chat1000 (1,000 paced chat conversations), or all
         required: false
         default: simulate
 
@@ -55,7 +55,7 @@ jobs:
             echo "Commit did not opt in with [simulate-users]; skipping."
           fi
       - name: Run simulated users
-        if: steps.optin.outputs.run == 'true' && github.event.inputs.suite != 'adversarial' && github.event.inputs.suite != 'branded'
+        if: steps.optin.outputs.run == 'true' && github.event.inputs.suite != 'adversarial' && github.event.inputs.suite != 'branded' && github.event.inputs.suite != 'chat1000'
         run: node scripts/simulate-users.mjs
 
   # Several hundred adversarial queries: name collisions (Mike and Ike vs Jersey Mike's), exact
@@ -179,3 +179,39 @@ jobs:
           name: branded-foods
       - name: Live branded sweep
         run: node scripts/sweep-branded-live.mjs
+
+  # 1,000 simulated chat conversations (tests/fixtures/chat-conversations-1000.mjs): brands, chain
+  # sizes, counts, fractions, typos, slang, emoji, look-alike names, multi-item meals, homemade
+  # dishes, absurd amounts and multi-turn corrections. One request at a time, 6 s apart, four
+  # shards in sequence, so it stays inside the AI limit and the shared USDA key. Manual only.
+  # `only` may name conversation ids or categories (for example multi_turn_swap,cc0042).
+  chat-1000:
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.suite == 'chat1000'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      SIM_BASE_URL: ${{ github.event.inputs.base_url }}
+      CHAT1K_SHARD: ${{ matrix.shard }}
+      CHAT1K_SHARDS: ${{ github.event.inputs.only != '' && '1' || '4' }}
+      CHAT1K_ONLY: ${{ github.event.inputs.only }}
+      CHAT1K_OUT: chat-1000-shard-${{ matrix.shard }}.jsonl
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run 1,000 chat conversations
+        if: github.event.inputs.only == '' || github.event.inputs.only == null || matrix.shard == 1
+        run: node scripts/sweep-chat-1000.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && (github.event.inputs.only == '' || github.event.inputs.only == null || matrix.shard == 1)
+        with:
+          name: chat-1000-shard-${{ matrix.shard }}
+          path: chat-1000-shard-${{ matrix.shard }}.jsonl
