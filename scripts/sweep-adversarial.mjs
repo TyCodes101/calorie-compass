@@ -1,7 +1,7 @@
 // Runs the adversarial Food Search and chat-logging queries against a live deployment and grades
 // every result for wrong foods, false "exact/verified" labels, impossible macros and wrong portions.
 // Usage: SIM_BASE_URL=https://<deployment> SWEEP=search|chat|all node scripts/sweep-adversarial.mjs
-import { chatCases, chatImpossibleItems, gradeSearch, searchCases } from '../tests/fixtures/adversarial-food-queries.mjs';
+import { chatCases, gradeChat, gradeSearch, searchCases } from '../tests/fixtures/adversarial-food-queries.mjs';
 import { gradeMeal } from '../tests/fixtures/simulated-users.mjs';
 
 const baseUrl = (process.env.SIM_BASE_URL ?? '').trim().replace(/\/$/, '');
@@ -136,9 +136,7 @@ if (sweep === 'all' || sweep === 'chat') {
     if (!last?.body) {
       grade = { outcome: 'error', issues: [{ code: 'HTTP', detail: last?.error ?? `status ${last?.status}` }], items: [] };
     } else {
-      grade = gradeMeal(graded, last.body);
-      const impossible = chatImpossibleItems(grade.items);
-      if (impossible.length) grade = { ...grade, outcome: 'wrong', issues: [...grade.issues, ...impossible] };
+      grade = gradeChat(graded, last.body, gradeMeal);
     }
     const record = {
       id: testCase.id,
@@ -152,6 +150,9 @@ if (sweep === 'all' || sweep === 'chat') {
         unit: item.unit,
         kcal: Math.round(Number(item.calories)),
         p: item.protein,
+        c: item.carbs,
+        f: item.fat,
+        review: item.review_status ?? null,
         label: item.confidence_label,
         source: item.source_type,
       })),

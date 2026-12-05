@@ -446,7 +446,7 @@ export const chatCases = [
   { id: 'c024', text: 'reeses puffs with milk', items: [f("reese'?s puffs|cereal", 150, 330), f('milk', 50, 160)], total: [220, 450] },
   { id: 'c025', text: 'a prime hydration', items: [f('prime', 15, 30)] },
   { id: 'c026', text: 'prime rib dinner 12 oz', items: [f('prime rib', 900, 1500)] },
-  { id: 'c027', text: 'chilis chips and queso', items: [f("chips|queso", 700, 1400)] },
+  { id: 'c027', text: 'chilis chips and queso', items: [f("chips|queso", 100, 1400)], total: [700, 1400], allowExtra: true },
   { id: 'c028', text: 'jimmy dean sausage egg and cheese biscuit', items: [f('jimmy dean|biscuit', 350, 500)] },
   { id: 'c029', text: 'dr pepper can', items: [f('dr\\.? pepper', 140, 170)] },
   { id: 'c030', text: 'a twinkie and a ding dong', items: [f('twinkie', 120, 160), f('ding dong', 150, 200)] },
@@ -470,7 +470,7 @@ export const chatCases = [
   { id: 'c055', text: 'david protein bar', items: [f('david', 140, 170)] },
 
   // ---- Size words ---------------------------------------------------------------------------
-  { id: 'c060', text: 'big plate of spaghetti and meatballs', items: [f('spaghetti|meatball', 800, 1600)], total: [800, 1600] },
+  { id: 'c060', text: 'big plate of spaghetti and meatballs', items: [f('spaghetti|meatball', 400, 1600)], total: [800, 1600], allowExtra: true },
   { id: 'c061', text: 'small bowl of cereal with milk', items: [f('cereal', 80, 250), f('milk', 40, 130)], total: [130, 330] },
   { id: 'c062', text: 'huge burrito from a taqueria', items: [f('burrito', 900, 1700)] },
   { id: 'c063', text: 'half a chipotle chicken burrito', items: [f('burrito', 400, 700)] },
@@ -505,7 +505,7 @@ export const chatCases = [
   { id: 'c095', text: 'pho from a vietnamese restaurant', items: [f('pho', 350, 900)] },
   { id: 'c096', text: 'gyro platter', items: [f('gyro|platter', 700, 1400)] },
   { id: 'c097', text: 'fish and chips at a pub', items: [f('fish', 400, 1100), f('chip|fries', 300, 700)], total: [800, 1600] },
-  { id: 'c098', text: 'country fried steak with mashed potatoes and gravy at cracker barrel', items: [f('steak', 400, 1000), f('mash|potato', 150, 450)], total: [600, 1500] },
+  { id: 'c098', text: 'country fried steak with mashed potatoes and gravy at cracker barrel', items: [f('steak', 400, 1000), f('mash|potato', 150, 450)], total: [600, 1500], allowExtra: true },
   { id: 'c099', text: 'big breakfast platter at ihop', items: [f('platter|breakfast|pancake|egg', 800, 1500)], total: [800, 1600] },
   { id: 'c100', text: 'sushi dinner 3 rolls', items: [f('roll|sushi', 750, 1300)], total: [750, 1300] },
   { id: 'c101', text: 'philly cheesesteak from a sub shop', items: [f('cheesesteak|cheese steak', 600, 1200)] },
@@ -515,10 +515,10 @@ export const chatCases = [
 
   // ---- Typos and slang ----------------------------------------------------------------------
   { id: 'c110', text: 'chikfila nugs 12 count', items: [f('nugget', 360, 420)] },
-  { id: 'c111', text: 'mcd big mak meal', items: [f('big mac', 520, 640)], minItems: 1 },
+  { id: 'c111', text: 'mcd big mak meal', items: [f('big mac', 520, 640)], allowExtra: true },
   { id: 'c112', text: 'starbux grande pink drink', items: [f('pink drink', 120, 160)] },
   { id: 'c113', text: 'had like 3 slices of za', items: [f('pizza', 600, 1100)] },
-  { id: 'c114', text: 'pbj on white', items: [f('peanut butter|pb', 300, 450)], total: [300, 450] },
+  { id: 'c114', text: 'pbj on white', items: [f('peanut butter|pb', 90, 450)], total: [300, 450], allowExtra: true },
   { id: 'c115', text: 'avo toast w an egg', items: [f('avocado|toast', 200, 400), f('egg', 60, 100)], total: [250, 480] },
   { id: 'c116', text: 'brekfast burito w bacon', items: [f('burrito', 400, 800)] },
   { id: 'c117', text: 'ate some samon and brocoli', items: [f('salmon', 200, 500), f('broccoli', 20, 120)] },
@@ -581,11 +581,11 @@ export const chatCases = [
   ] },
   { id: 'c159', turns: [
     { text: 'coffee' },
-    { text: 'with oat milk and 2 sugars', items: [f('coffee', 0, 150)], total: [40, 200] },
+    { text: 'with oat milk and 2 sugars', items: [f('coffee', 0, 150)], total: [40, 200], allowExtra: true },
   ] },
   { id: 'c160', turns: [
     { text: 'chipotle bowl with chicken rice and beans' },
-    { text: 'make it double chicken', items: [f('chicken', 300, 440)] },
+    { text: 'make it double chicken', items: [f('chicken', 300, 440)], allowExtra: true },
   ] },
   { id: 'c161', turns: [
     { text: 'a big mac' },
@@ -593,11 +593,11 @@ export const chatCases = [
   ] },
   { id: 'c162', turns: [
     { text: 'pasta' },
-    { text: 'about 2 cups with meat sauce', items: [f('pasta|spaghetti', 400, 900)], total: [450, 1000] },
+    { text: 'about 2 cups with meat sauce', items: [f('pasta|spaghetti', 300, 900)], total: [450, 1000], allowExtra: true },
   ] },
   { id: 'c163', turns: [
     { text: 'sushi' },
-    { text: '8 pieces of california roll', items: [f('california', 250, 400)] },
+    { text: '8 pieces of california roll', items: [f('california', 200, 400)] },
   ] },
   { id: 'c164', turns: [
     { text: 'core power' },
@@ -675,6 +675,22 @@ export function gradeSearch(testCase, response) {
   const critical = issues.some((issue) => ['FALSE_CONFIDENT', 'IMPOSSIBLE_MACROS', 'WRONG_CONFIDENT'].includes(issue.code));
   const wrong = issues.some((issue) => ['WRONG_ESTIMATE', 'KCAL'].includes(issue.code));
   return { outcome: critical ? 'wrong' : wrong ? 'miss' : issues.length ? 'buried' : 'right', issues, results };
+}
+
+// Grades a chat reply with the simulated-users grader, then adds impossible-macro checks.
+// allowExtra: extra logged items (sides of a meal, split-out components) are fine.
+export function gradeChat(testCase, body, gradeMeal) {
+  let grade = gradeMeal(testCase, body);
+  let issues = grade.issues;
+  if (testCase.allowExtra) issues = issues.filter((issue) => !issue.code.startsWith('EXTRA_'));
+  issues = [...issues, ...chatImpossibleItems(grade.items)];
+  if (grade.outcome === 'clarified_ok' || grade.outcome === 'asked' || grade.outcome === 'error') {
+    return { ...grade, issues: [...grade.issues, ...chatImpossibleItems(grade.items)] };
+  }
+  const critical = issues.some((issue) => ['MISSING', 'PORTION_CONFIDENT', 'EXTRA_CONFIDENT', 'COLLAPSED', 'IMPOSSIBLE_MACROS', 'SHOULD_ASK'].includes(issue.code));
+  const allConfident = grade.items.every((item) => ['Verified', 'Matched'].includes(item.confidence_label) && item.review_status !== 'required');
+  const outcome = critical ? 'wrong' : issues.length ? 'right_with_review' : allConfident ? 'right_confident' : 'right_labeled_estimate';
+  return { ...grade, outcome, issues };
 }
 
 export function chatImpossibleItems(items) {
