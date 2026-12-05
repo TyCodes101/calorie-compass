@@ -93,3 +93,21 @@ describe('size carried on the unit', () => {
     expect(applyFieldContractToItem(fries, deterministicParse('medium fries from mcdonalds'))).toBe(fries);
   });
 });
+
+import { applyContainerCup } from '@/lib/ai/mealContract';
+
+describe('container cups', () => {
+  const yogurt = item('Yogurt, Greek, nonfat milk, plain', { unit: 'cup', calories: 145, protein: 25, carbs: 9, fat: 1, normalizedGrams: 245 });
+  it('"nonfat greek yogurt cup" is a 150 g container, Estimated', () => {
+    const out = applyContainerCup(yogurt, 'nonfat greek yogurt cup');
+    expect(out.calories).toBe(89);
+    expect(out.unit).toBe('container');
+    expect(out.confidence_label).toBe('Estimated');
+  });
+  it('"1 cup of greek yogurt" stays a measuring cup', () => {
+    expect(applyContainerCup(yogurt, '1 cup of greek yogurt')).toBe(yogurt);
+  });
+  it('"greek yogurt" with no cup word is untouched', () => {
+    expect(applyContainerCup(yogurt, 'greek yogurt with honey')).toBe(yogurt);
+  });
+});

@@ -1,6 +1,7 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import { deterministicParse } from '@/lib/nutrition/ir/deterministicParse';
+import { sumNutrition } from '@/lib/nutrition';
 import type { MealIrItem } from '@/lib/nutrition/ir/mealIr';
 import { irItemFor } from '@/lib/nutrition/ir/matchItem';
 
@@ -44,17 +45,22 @@ export function applyMealContract<T extends Pick<MealAssistantResponse, 'meal' |
 ): T {
   const irItems = deterministicParse(message);
   if (!irItems.length) return response;
-  const items = response.meal.items.map((item) => applyFieldContractToItem(item, irItems));
+  const items = response.meal.items.map((item) => applyFieldContractToItem(applyContainerCup(item, message), irItems));
   if (items.every((item, index) => item === response.meal.items[index])) return response;
   const state = response.next_state;
-  const apply = (list?: ParsedFoodItem[] | null) => list?.map((item) => applyFieldContractToItem(item, irItems));
+  const apply = (list?: ParsedFoodItem[] | null) => list?.map((item) => applyFieldContractToItem(applyContainerCup(item, message), irItems));
   return {
     ...response,
-    meal: { ...response.meal, items },
+    meal: { ...response.meal, items, totals: sumNutrition(items) },
     next_state: {
       ...state,
       currentMealItems: apply(state.currentMealItems) ?? state.currentMealItems,
-      pendingMeal: state.pendingMeal ? { ...state.pendingMeal, items: apply(state.pendingMeal.items) ?? state.pendingMeal.items } : state.pendingMeal,
+      pendingMeal: state.pendingMeal
+        ? (() => {
+          const pendingItems = apply(state.pendingMeal.items) ?? state.pendingMeal.items;
+          return { ...state.pendingMeal, items: pendingItems, ...(state.pendingMeal.totals ? { totals: sumNutrition(pendingItems) } : {}) };
+        })()
+        : state.pendingMeal,
     },
   };
 }
@@ -105,4 +111,43 @@ export function withSize(foodName: string, size: string) {
   const label = sizeLabels[size] ?? size;
   const stripped = foodName.replace(sizeWordPattern, ' ').replace(/\s+/g, ' ').replace(/^[\s,]+|[\s,]+$/g, '');
   return `${label} ${stripped}`.trim();
+}
+
+const containerCupFoods = /\b(?:yogurt|yoghurt|skyr|pudding|applesauce|apple sauce|fruit cup|jello|jell o|cottage cheese)\b/;
+/** A single-serve cup, by the size most of these are sold in (Greek yogurt and skyr: 5.3 oz). */
+const containerCupGrams = (text: string) => (/\b(?:pudding|jello|jell o)\b/.test(text) ? 99 : /\b(?:applesauce|apple sauce|fruit cup)\b/.test(text) ? 113 : 150);
+
+/**
+ * "nonfat greek yogurt cup": a cup after the food is the container, not a measuring cup (245 g).
+ * An item logged as one measuring cup is rescaled to a single-serve container, labeled Estimated
+ * with the size in the note. A stated "1 cup of yogurt" is left alone.
+ */
+export function applyContainerCup<T extends ParsedFoodItem>(item: T, message: string): T {
+  const text = ` ${message.toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').replace(/\s+/g, ' ')} `;
+  if (!containerCupFoods.test(text) || !/\b(?:yogurt|yoghurt|skyr|pudding|applesauce|apple sauce|fruit|jello|jell o|cheese) cups?\b/.test(text)) return item;
+  if (/\b(?:\d+(?:\.\d+)?|a|one|half a|1\/2)\s+cups?\s+of\b/.test(text)) return item;
+  if (!containerCupFoods.test(item.food_name.toLowerCase()) || !/^cups?$/i.test(item.unit.trim()) || item.quantity !== 1) return item;
+  const basis = item.nutrition_basis;
+  const grams = item.normalizedGrams ?? (basis?.provider_weight_grams && basis.scale_factor ? basis.provider_weight_grams * basis.scale_factor : null);
+  const target = containerCupGrams(text);
+  if (!grams || grams <= target * 1.15) return item;
+  const factor = target / grams;
+  const r1 = (value: number) => Math.round(value * factor * 10) / 10;
+  return {
+    ...item,
+    unit: 'container',
+    calories: Math.round(item.calories * factor),
+    protein: r1(item.protein),
+    carbs: r1(item.carbs),
+    fat: r1(item.fat),
+    fiber: r1(item.fiber ?? 0),
+    sugar: r1(item.sugar ?? 0),
+    sodium: Math.round((item.sodium ?? 0) * factor),
+    normalizedGrams: target,
+    normalizedOunces: Math.round((target / 28.35) * 10) / 10,
+    nutrition_basis: basis ? { ...basis, scale_factor: basis.scale_factor * factor } : basis,
+    confidence_label: item.confidence_label === 'Needs Review' ? 'Needs Review' : 'Estimated',
+    is_trusted: false,
+    notes: [item.notes, `Logged a single-serve cup (${target} g). Say the size if it was different.`].filter(Boolean).join(' '),
+  };
 }
