@@ -19,7 +19,7 @@ import type { NormalizedFoodQuery, NutritionLookupProvider } from '@/lib/nutriti
 import { brandConflict, foodIdentityViolations, identityReviewReason, type IdentityViolation } from '@/lib/nutrition/trust/identityGate';
 import { brandLexicon, detectBrands, normalizeBrandText, recordHasBrand } from '@/lib/nutrition/trust/brandLexicon';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
-import { correctFoodQuery, namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
+import { correctFoodQuery, isFoodWord, namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
 
 export type FoodSearchSourceLabel =
   | 'Brand verified'
@@ -252,9 +252,21 @@ function editDistance(left: string, right: string) {
   return previous[right.length] ?? 3;
 }
 
+function isPluralPair(left: string, right: string) {
+  return left === `${right}s` || right === `${left}s` || left === `${right}es` || right === `${left}es`;
+}
+
+/**
+ * A one-letter difference counts as a typo only when it can't turn one real word into another:
+ * "elote" is not Core Power "Elite", "kind" is not "king", "poke" is not "coke". Short words
+ * (5 letters or fewer) never fuzz, and two different food words never fuzz into each other.
+ * Plurals always match ("bowl"/"bowls").
+ */
 function fuzzyTokenMatches(queryToken: string, valueToken: string) {
   if (queryToken === valueToken) return true;
-  if (queryToken.length < 4 || valueToken.length < 4) return false;
+  if (isPluralPair(queryToken, valueToken)) return true;
+  if (queryToken.length <= 5 || valueToken.length <= 5) return false;
+  if (isFoodWord(queryToken) && isFoodWord(valueToken)) return false;
   return editDistance(queryToken, valueToken) <= 1;
 }
 
@@ -568,6 +580,7 @@ export function rankFoodSearchResultsByUserHistory({
       index,
       tier: identityTier(query, result),
       exactIdentity: isExactSearchIdentity(query, result),
+      headWord: carriesHeadFoodWord(query, result),
       identityScore: identityMatchScore(query, result),
       servingScore: servingCompatibilityScore(query, result),
       servingQualityScore: implicitServingQualityScore(query, result),
@@ -575,6 +588,7 @@ export function rankFoodSearchResultsByUserHistory({
     }))
     .sort((left, right) =>
       Number(right.exactIdentity) - Number(left.exactIdentity)
+      || Number(right.headWord) - Number(left.headWord)
       || right.tier - left.tier
       || right.servingScore - left.servingScore
       || right.servingQualityScore - left.servingQualityScore
@@ -588,6 +602,21 @@ export function rankFoodSearchResultsByUserHistory({
       ...result,
       reason: result.reason ?? preference.reason,
     }));
+}
+
+/** Words that name a container or format, shared by many different dishes. */
+const containerWords = new Set(['bowl', 'bowls', 'plate', 'plates', 'sandwich', 'sandwiches', 'wrap', 'wraps', 'bar', 'bars', 'shake', 'shakes', 'drink', 'drinks', 'cup', 'cups', 'box', 'combo', 'meal', 'platter']);
+
+/**
+ * True when the record names the food the person asked for, not just its container: "poke bowl"
+ * is about poke, so "Burrito bowl, NFS" can't outrank a poke record on the shared word "bowl".
+ */
+function carriesHeadFoodWord(query: string, result: FoodSearchResult) {
+  const queryWords = tokens(query);
+  const heads = queryWords.filter((word) => !containerWords.has(word));
+  if (!heads.length || heads.length === queryWords.length) return true;
+  const recordWords = tokens(`${result.name} ${result.brand ?? ''} ${result.restaurant ?? ''}`);
+  return heads.some((head) => recordWords.some((word) => word === head || isPluralPair(word, head)));
 }
 
 function implicitServingQualityScore(query: string, result: FoodSearchResult) {

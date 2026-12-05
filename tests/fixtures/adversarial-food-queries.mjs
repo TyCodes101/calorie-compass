@@ -647,6 +647,42 @@ export function hasSearchReleaseFailure(grade) {
   return grade.issues.some(({ code }) => searchReleaseFailures.has(code));
 }
 
+function words(text) {
+  return String(text ?? '').toLowerCase().replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+}
+
+function oneEditApart(left, right) {
+  if (left === right || Math.abs(left.length - right.length) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < left.length && j < right.length) {
+    if (left[i] === right[j]) { i += 1; j += 1; continue; }
+    edits += 1;
+    if (edits > 1) return false;
+    if (left.length > right.length) i += 1;
+    else if (right.length > left.length) j += 1;
+    else { i += 1; j += 1; }
+  }
+  return edits + (left.length - i) + (right.length - j) <= 1;
+}
+
+/**
+ * A wrong top result whose only link to a typed word is a one-letter change ("elote" -> Elite,
+ * "kind" -> King). Plurals don't count.
+ */
+export function fuzzyIdentityCrossing(query, recordText) {
+  const typed = words(query);
+  const record = words(recordText);
+  for (const word of typed) {
+    if (word.length < 4 || record.includes(word)) continue;
+    const near = record.find((token) => token.length >= 4 && oneEditApart(word, token)
+      && token !== `${word}s` && word !== `${token}s`);
+    if (near) return { typed: word, record: near };
+  }
+  return null;
+}
+
 function resultText(result) {
   return `${result.name ?? ''} ${result.brand ?? ''} ${result.restaurant ?? ''}`;
 }
@@ -682,9 +718,8 @@ export function gradeSearch(testCase, response) {
   const top = results[0];
   if (!want.test(resultText(top))) {
     if (!honestlyUncertain(top)) issues.push({ code: 'WRONG_TOP_BADGED', detail: `${top.name} (${top.sourceLabel})` });
-    if (/^elote$/i.test(testCase.q) && /\belite\b/i.test(resultText(top))) {
-      issues.push({ code: 'FUZZY_IDENTITY', detail: 'elote was matched to Elite' });
-    }
+    const fuzzy = fuzzyIdentityCrossing(testCase.q, resultText(top));
+    if (fuzzy) issues.push({ code: 'FUZZY_IDENTITY', detail: `${fuzzy.typed} was matched to ${fuzzy.record}` });
     const buried = results.slice(1, 5).findIndex((result) => want.test(resultText(result)));
     if (buried >= 0) {
       issues.push({ code: 'BURIED', detail: `right food at #${buried + 2}; top was ${top.name} (${top.sourceLabel})` });
