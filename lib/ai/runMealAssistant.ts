@@ -59,7 +59,7 @@ import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { gramsNameProteinLine, labelRungs, rungOf } from '@/lib/nutrition/trust/sourceLadder';
-import { applyStatedProteinLine, parseSizeOnlyCorrection, withSize } from '@/lib/ai/mealContract';
+import { applyCountCorrection, applyStatedProteinLine, parseCountOnlyCorrection, parseSizeOnlyCorrection, withSize } from '@/lib/ai/mealContract';
 
 const greetingRegex = /^(?:hi|hello|hey|yo|sup|good morning|good afternoon|good evening)\b/i;
 const continuationRegex = /^(?:and|also|plus|with|anyway|wait(?:\s+also)?|i also had|and i had|also add|throw in|add)\b/i;
@@ -7424,6 +7424,39 @@ function applySubwayLengthCorrection(items: ParsedFoodItem[], target: SubwayServ
   ];
 }
 
+/** "make that 2", "i had 2 of those actually", "double it": only the count changes, on the same item. */
+function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItems: ParsedFoodItem[]): MealAssistantResponse | null {
+  const correction = parseCountOnlyCorrection(input.message);
+  const index = currentItems.length - 1;
+  const targetItem = currentItems[index];
+  if (!correction || !targetItem || currentItems.length !== 1) return null;
+  const updated = applyCountCorrection(targetItem, correction);
+  if (!updated) return null;
+  const nextItems = currentItems.map((item, position) => (position === index ? updated : item));
+  const nextState: MealAssistantState = {
+    ...input.state,
+    currentMealItems: nextItems,
+    userCorrections: [...input.state.userCorrections, input.message],
+    currentMealText: buildMealTextFromItems(nextItems),
+    confidenceScore: getConfidenceScore(nextItems),
+    saved: false,
+    pendingClarification: null,
+    lastAssistantQuestion: null,
+  };
+  return buildDirectResponse({
+    intent: 'quantity_change',
+    assistantReply: 'factor' in correction
+      ? `${correction.factor === 2 ? 'Doubled' : correction.factor === 3 ? 'Tripled' : 'Updated'} that to ${formatParsedItemLabel(updated)}. About ${Math.round(sumTotals(nextItems).calories)} calories total.`
+      : [
+        `Updated that to ${formatParsedItemLabel(updated)}. About ${Math.round(sumTotals(nextItems).calories)} calories total.`,
+        `Got it, ${formatParsedItemLabel(updated)} now. That's about ${Math.round(sumTotals(nextItems).calories)} calories.`,
+        `Changed it to ${formatParsedItemLabel(updated)}, about ${Math.round(sumTotals(nextItems).calories)} calories total.`,
+      ].find((reply) => !(input.state.lastAssistantReply ?? '').startsWith(reply.split(' ').slice(0, 2).join(' '))) ?? `Updated that to ${formatParsedItemLabel(updated)}.`,
+    nextState,
+    message: input.message,
+  });
+}
+
 /** "large fries" then "it was a small actually": only the size changes, on the same item. */
 async function buildSizeOnlyCorrectionReply(
   input: MealAssistantRunInput,
@@ -11495,6 +11528,11 @@ export async function runMealAssistant(
         context,
       }), workingInput, context);
     }
+  }
+
+  if (state.currentMealItems.length === 1 && !state.saved && parseCountOnlyCorrection(workingInput.message)) {
+    const countCorrection = buildCountOnlyCorrectionReply(statefulWorkingInput, state.currentMealItems);
+    if (countCorrection) return finalizeResponse(countCorrection, workingInput, context);
   }
 
   if (state.currentMealItems.length && !state.saved && parseSizeOnlyCorrection(workingInput.message)) {

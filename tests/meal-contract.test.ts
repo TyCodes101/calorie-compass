@@ -131,3 +131,39 @@ describe('pack counts', () => {
     expect(applyPackCount(tenPacks, deterministicParse('some mcnuggets'))).toBe(tenPacks);
   });
 });
+
+import { applyCountCorrection, parseCountOnlyCorrection } from '@/lib/ai/mealContract';
+
+describe('count-only corrections', () => {
+  it.each([
+    ['make that 2', { count: 2 }],
+    ['i had 2 of those actually', { count: 2 }],
+    ['actually 3', { count: 3 }],
+    ['double it', { factor: 2 }],
+    ['triple it', { factor: 3 }],
+    ['make it two', { count: 2 }],
+  ])('%s', (text, expected) => expect(parseCountOnlyCorrection(text)).toEqual(expected));
+
+  it.each(['make it 2 eggs', 'actually 3 tacos and a coke', 'it was a small', '2 slices of toast', 'make that 50 g'])('%s is not count-only', (text) => {
+    expect(parseCountOnlyCorrection(text)).toBeNull();
+  });
+
+  it('a slice of bread logged as 28 g, "make that 2" -> 56 g, not 2 g', () => {
+    const bread = item('Bread, whole wheat', { quantity: 28, unit: 'g', calories: 71, protein: 3.5, carbs: 12, fat: 1, normalizedGrams: 28, userQuantity: 1, userUnit: 'slice' });
+    const out = applyCountCorrection(bread, { count: 2 })!;
+    expect(out.calories).toBe(142);
+    expect(out.quantity).toBe(56);
+  });
+
+  it('1 crunchy taco, "i had 2 of those" -> 2 tacos', () => {
+    const taco = item('Taco Bell Crunchy Taco', { quantity: 1, unit: 'taco', calories: 170, confidence_label: 'Verified' });
+    const out = applyCountCorrection(taco, parseCountOnlyCorrection('i had 2 of those actually')!)!;
+    expect(out.calories).toBe(340);
+    expect(out.quantity).toBe(2);
+  });
+
+  it('"double it" on a glazed donut doubles it', () => {
+    const donut = item('Krispy Kreme Original Glazed', { quantity: 1, unit: 'doughnut', calories: 190 });
+    expect(applyCountCorrection(donut, { factor: 2 })!.calories).toBe(380);
+  });
+});
