@@ -2,7 +2,9 @@ import { NextResponse } from 'next/server';
 
 import { getCustomFoods } from '@/lib/custom-foods';
 import { searchFoodIntelligence } from '@/lib/food-intelligence/engine';
-import { createFoodSearchDiagnostics, defaultRankCandidates, defaultResolveQuery } from '@/lib/food-search';
+import { createFoodSearchDiagnostics } from '@/lib/food-search';
+// Same resolver and ranker, answers shared across server instances.
+import { cachedRankCandidates as defaultRankCandidates, cachedResolveQuery as defaultResolveQuery } from '@/lib/ai/cachedFoodSearchAi';
 import { getReusableMealLibrary } from '@/lib/reusable-meals';
 import { finalizeSearchResults } from '@/lib/nutrition/trust/finalize';
 import { guardRoute } from '@/lib/rate-limit/route';
