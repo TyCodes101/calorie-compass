@@ -7,6 +7,7 @@ import { BoundedBodyError, bodyErrorResponse, boundedJson, capFoodMatchText } fr
 import { limits } from '@/lib/rate-limit/config';
 import { accountForLimit, aiLogIdentity, guardRoute } from '@/lib/rate-limit/route';
 import { getServerOpenAIApiKey } from '@/lib/ai/openaiConfig';
+import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 
 const MAX_BATCH_SIZE = 15;
 
@@ -67,6 +68,14 @@ interface MatchResult {
   flag_reason: string | null;
   macro_snapshot: MacroSnapshot;
   system_signal: SystemSignal | null;
+}
+
+// Exit check: numbers that can't come from their own macros are never Verified or Matched.
+function finalizeMatch(result: MatchResult): MatchResult {
+  const macros = result.macro_snapshot;
+  if (!macros || !['Verified', 'Matched'].includes(result.confidence_label)) return result;
+  if (!hasImpossibleMacros({ calories: macros.calories, protein: macros.protein_g, carbs: macros.carbs_g, fat: macros.fat_g })) return result;
+  return { ...result, confidence_label: 'Needs Review', flag: 'IMPLAUSIBLE_MACROS', flag_reason: "These label numbers don't add up." };
 }
 
 interface BatchResponse {
@@ -196,11 +205,11 @@ export async function POST(req: Request): Promise<Response> {
         allResults.push(...chunkResults);
       }
 
-      return Response.json({ results: allResults });
+      return Response.json({ results: allResults.map(finalizeMatch) });
     }
 
     const result = await runMatch(payload, userHash);
-    return Response.json(result);
+    return Response.json('results' in result ? { results: result.results.map(finalizeMatch) } : finalizeMatch(result));
   } catch (error) {
     return bodyErrorResponse(error) ?? apiFailure('/api/food-match');
   }

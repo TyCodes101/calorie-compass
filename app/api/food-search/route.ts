@@ -4,6 +4,7 @@ import { getCustomFoods } from '@/lib/custom-foods';
 import { searchFoodIntelligence } from '@/lib/food-intelligence/engine';
 import { createFoodSearchDiagnostics, defaultRankCandidates, defaultResolveQuery } from '@/lib/food-search';
 import { getReusableMealLibrary } from '@/lib/reusable-meals';
+import { finalizeSearchResults } from '@/lib/nutrition/trust/finalize';
 import { guardRoute } from '@/lib/rate-limit/route';
 import { limits } from '@/lib/rate-limit/config';
 import { startTiming } from '@/lib/observability/timing';
@@ -59,7 +60,8 @@ export async function GET(request: Request) {
       favoriteMeals: reusableMeals.favoriteMeals,
       recentMeals: reusableMeals.recentMeals,
     }, { search: { diagnostics, ai } });
-    return NextResponse.json(diagnostics ? { ...response, pipeline_debug: diagnostics } : response);
+    const finalized = { ...response, results: finalizeSearchResults(response.results) };
+    return NextResponse.json(diagnostics ? { ...finalized, pipeline_debug: diagnostics } : finalized);
   } catch {
     return apiFailure('/api/food-search');
   } finally {
