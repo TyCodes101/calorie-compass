@@ -393,6 +393,18 @@ struct MealAssistantClientLogic {
         return "I found \(names). Review \(authoritativeItems.count == 1 ? "it" : "them") below before saving."
     }
 
+    /// The meal a new log most likely is, from the local time: breakfast 5-11, lunch 11-4, dinner 4-10,
+    /// otherwise a snack. Same hours as the web logger.
+    static func defaultMealType(at date: Date = Date(), calendar: Calendar = .current) -> String {
+        let hour = calendar.component(.hour, from: date)
+        switch hour {
+        case 5..<11: return "breakfast"
+        case 11..<16: return "lunch"
+        case 16..<22: return "dinner"
+        default: return "snack"
+        }
+    }
+
     static func applyingMealType(_ mealType: String, to state: MealAssistantState) -> MealAssistantState {
         let normalized = mealType.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let allowed = ["breakfast", "lunch", "dinner", "snack"]

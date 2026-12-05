@@ -49,6 +49,19 @@ final class MealManagementTests: XCTestCase {
         XCTAssertTrue(validation.messages.contains { $0.contains("invalid calories") })
     }
 
+    func testDefaultMealTypeFollowsTimeOfDay() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Chicago")!
+        func at(_ hour: Int) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: 12, day: 4, hour: hour, minute: 1))!
+        }
+        XCTAssertEqual(MealAssistantClientLogic.defaultMealType(at: at(7), calendar: calendar), "breakfast")
+        XCTAssertEqual(MealAssistantClientLogic.defaultMealType(at: at(12), calendar: calendar), "lunch")
+        XCTAssertEqual(MealAssistantClientLogic.defaultMealType(at: at(19), calendar: calendar), "dinner")
+        XCTAssertEqual(MealAssistantClientLogic.defaultMealType(at: at(23), calendar: calendar), "snack")
+        XCTAssertEqual(MealAssistantClientLogic.defaultMealType(at: at(2), calendar: calendar), "snack")
+    }
+
     func testMealTypeAndDateFallbacksAreSafe() {
         let malformed = MealResponse(id: "meal-2", mealType: "BRUNCH", rawText: " ", date: "not-a-date", createdAt: nil, confidenceScore: nil, totalCalories: nil, totalProtein: nil, totalCarbs: nil, totalFat: nil, itemCount: nil, trustedCount: nil, estimatedCount: nil, coverageSummary: nil, items: [])
 

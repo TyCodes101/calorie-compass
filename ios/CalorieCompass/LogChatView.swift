@@ -298,7 +298,9 @@ struct LogChatView: View {
     @State private var error: String?
     @State private var retryMessage: String?
     @State private var assistantState = MealAssistantState()
-    @State private var selectedMealType = "snack"
+    @State private var selectedMealType = MealAssistantClientLogic.defaultMealType()
+    // Set when the person picks a meal type for the meal they're about to log; otherwise it follows the clock.
+    @State private var mealTypePickedByUser = false
     @State private var favoriteMeals: [ReusableMealSummary] = []
     @State private var recentMeals: [ReusableMealSummary] = []
     @State private var quickActionMessage: String?
@@ -331,14 +333,14 @@ struct LogChatView: View {
     init(
         previewMessages: [MealAssistantTranscriptMessage] = [],
         previewReviewItems: [MealItem] = [],
-        previewMealType: String = "snack",
+        previewMealType: String? = nil,
         showingOnboarding: Bool = false,
         onMealSaved: @escaping () -> Void = {}
     ) {
         _messages = State(initialValue: previewMessages)
         _reviewItems = State(initialValue: previewReviewItems)
         _showReviewCard = State(initialValue: !previewReviewItems.isEmpty)
-        _selectedMealType = State(initialValue: previewMealType)
+        _selectedMealType = State(initialValue: previewMealType ?? MealAssistantClientLogic.defaultMealType())
         self.showingOnboarding = showingOnboarding
         self.onMealSaved = onMealSaved
     }
@@ -439,7 +441,10 @@ struct LogChatView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .onAppear(perform: loadReusableMeals)
+            .onAppear {
+                refreshDefaultMealTypeIfIdle()
+                loadReusableMeals()
+            }
             .onChange(of: inputText) { _, value in if !value.isEmpty { showSetupExamples = false } }
             .onReceive(NotificationCenter.default.publisher(for: .macroMeshOpenLogTool)) { notification in
                 guard let launch = notification.object as? LogToolLaunch else { return }
@@ -767,6 +772,7 @@ struct LogChatView: View {
 
     private func selectMealType(_ mealType: String) {
         selectedMealType = mealType
+        mealTypePickedByUser = true
         assistantState = MealAssistantClientLogic.applyingMealType(mealType, to: assistantState)
     }
 
@@ -989,6 +995,11 @@ struct LogChatView: View {
             return
         }
 
+        if reviewItems.isEmpty {
+            // A new meal: use the meal type they picked for it, or the one that fits the time of day.
+            refreshDefaultMealTypeIfIdle()
+        }
+
         let activeItems = reviewItems.map { $0.asMealRequestItem() }
         let startsNewDraft = !activeItems.isEmpty &&
             MealAssistantClientLogic.shouldStartNewMealDraft(message: userMessage, activeItems: activeItems)
@@ -1056,6 +1067,7 @@ struct LogChatView: View {
                     showReviewCard = !reviewItems.isEmpty && resp.next_state.saved == false
                     if showReviewCard && (activeItemsBeforeResponse.isEmpty || startsNewDraft) { recordReview(source: .chat) }
                     if resp.next_state.saved {
+                        mealTypePickedByUser = false
                         reviewItems.removeAll()
                         NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
                     }
@@ -1203,6 +1215,11 @@ struct LogChatView: View {
         }
     }
 
+    private func refreshDefaultMealTypeIfIdle() {
+        guard reviewItems.isEmpty, !mealTypePickedByUser else { return }
+        selectedMealType = MealAssistantClientLogic.defaultMealType()
+    }
+
     private func discardActiveMeal() {
         resetAssistantDraft()
         showReviewCard = false
@@ -1211,6 +1228,7 @@ struct LogChatView: View {
     }
 
     private func resetAssistantDraft() {
+        mealTypePickedByUser = false
         saveAttempt = nil
         activeMealAssistantRequestID = nil
         assistantState = MealAssistantState()
@@ -1264,6 +1282,7 @@ struct LogChatView: View {
                 case .success(let response):
                     saveAttempt = nil
                     showReviewCard = false
+                    mealTypePickedByUser = false
                     reviewItems.removeAll()
                     assistantState = MealAssistantClientLogic.buildRequestState(
                         assistantState: assistantState,

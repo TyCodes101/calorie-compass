@@ -343,6 +343,15 @@ function detectCompoundFood(text: string) {
 }
 
 function canonicalize(text: string) {
+  // "mike and ikes", "mike n ike", "mikeandikes": the candy, not Jersey Mike's.
+  if (/\bmikes?\s*(?:and|&|n)?\s*ikes?\b/.test(text)) {
+    return {
+      searchText: 'mike and ike candy',
+      matchedQuery: 'Mike and Ike Candy',
+      unitHint: 'box',
+    };
+  }
+
   if (/\bpeanut butter\b/.test(text) && /\bjelly\b/.test(text)) {
     return {
       searchText: 'peanut butter and jelly sandwich',

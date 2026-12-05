@@ -268,13 +268,26 @@ function searchScore(query: string, value: string | null | undefined) {
   if (compactQuery.length >= 3 && compactValue === compactQuery) return 116;
   if (compactQuery.length >= 3 && compactValue.includes(compactQuery)) return 90;
 
+  // Each word of the record can match only one word of the query, exact matches first, so "mike ikes"
+  // can't count "Jersey Mike's" twice (once exactly, once as a near-spelling of "ikes").
   let score = 0;
   let matched = 0;
+  const unused = [...valueTokens];
+  const fuzzyCandidates: string[] = [];
   for (const queryToken of queryTokens) {
-    if (valueTokens.includes(queryToken)) {
+    const exactIndex = unused.indexOf(queryToken);
+    if (exactIndex >= 0) {
+      unused.splice(exactIndex, 1);
       matched += 1;
       score += 18;
-    } else if (valueTokens.some((valueToken) => fuzzyTokenMatches(queryToken, valueToken))) {
+    } else {
+      fuzzyCandidates.push(queryToken);
+    }
+  }
+  for (const queryToken of fuzzyCandidates) {
+    const fuzzyIndex = unused.findIndex((valueToken) => fuzzyTokenMatches(queryToken, valueToken));
+    if (fuzzyIndex >= 0) {
+      unused.splice(fuzzyIndex, 1);
       matched += 1;
       score += 11;
     }
