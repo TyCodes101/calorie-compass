@@ -318,6 +318,7 @@ struct LogChatView: View {
     @State private var isDeletingRecentSavedMeal = false
     @State private var recentSavedMeal: RecentSavedMealSnapshot?
     @State private var foodReportMeal: RecentSavedMealSnapshot?
+    @State private var swapTarget: MealItem?
     @State private var saveError: String? = nil
     @State private var saveAttempt: (signature: String, key: String)?
     @State private var composerHeight: CGFloat = 0
@@ -368,7 +369,7 @@ struct LogChatView: View {
                                 AssistantTypingCard()
                             }
                             if showReviewCard {
-                                MealReviewCard(items: $reviewItems)
+                                MealReviewCard(items: $reviewItems, onFindExact: { swapTarget = $0 })
                                     .disabled(isSavingMeal)
                                     .id(reviewCardAnchorID)
                                     .onChange(of: reviewItems) { _, nextItems in
@@ -455,6 +456,33 @@ struct LogChatView: View {
                 guard let text = notification.object as? String else { return }
                 inputText = text
                 mealInputFocused = true
+            }
+            .sheet(item: $swapTarget) { target in
+                FoodSearchSheet(
+                    onSelect: { result in replaceReviewItem(target, with: result) },
+                    onQuickAdd: {
+                        swapTarget = nil
+                        activeSheet = .quickAdd(barcode: nil)
+                    },
+                    onCreateCustomFood: { name in
+                        swapTarget = nil
+                        activeSheet = .customFood(barcode: nil, name: name)
+                    },
+                    onScanLabel: {
+                        swapTarget = nil
+                        activeSheet = .nutritionLabel()
+                    },
+                    onScanBarcode: {
+                        swapTarget = nil
+                        activeSheet = .barcode(prefersCamera: true)
+                    },
+                    onDescribeWithAI: { text in
+                        swapTarget = nil
+                        inputText = text
+                        mealInputFocused = true
+                    },
+                    initialQuery: target.name
+                )
             }
             .sheet(isPresented: Binding(get: { foodReportMeal != nil }, set: { if !$0 { foodReportMeal = nil } })) {
                 if let meal = foodReportMeal, let mealID = meal.id {
@@ -851,6 +879,16 @@ struct LogChatView: View {
                 UIAccessibility.post(notification: .announcement, argument: "Added \(refreshedItem.food_name) to meal review")
             }
         }
+    }
+
+    /// "Not right?": the picked search result takes the wrong item's place in the meal under review.
+    private func replaceReviewItem(_ target: MealItem, with result: FoodSearchResult) {
+        guard let index = reviewItems.firstIndex(where: { $0.id == target.id }) else { return }
+        let replacements = result.reviewItems.map(MealItem.init(from:))
+        guard !replacements.isEmpty else { return }
+        reviewItems.replaceSubrange(index...index, with: replacements)
+        syncActiveMealItems(reviewItems)
+        Telemetry.shared.record(.corrected, ["kind": .text("food")])
     }
 
     private func reviewSearchResult(_ result: FoodSearchResult, source: MealUsageSource = .search, assistantText: String) {
