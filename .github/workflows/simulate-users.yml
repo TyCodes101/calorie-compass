@@ -13,6 +13,10 @@ on:
       only:
         description: Optional comma-separated user ids (for example u101,u102)
         required: false
+      suite:
+        description: simulate (100 users), adversarial (Food Search + chat collision sweep), or all
+        required: false
+        default: simulate
 
 permissions:
   contents: read
@@ -47,5 +51,45 @@ jobs:
             echo "Commit did not opt in with [simulate-users]; skipping."
           fi
       - name: Run simulated users
-        if: steps.optin.outputs.run == 'true'
+        if: steps.optin.outputs.run == 'true' && github.event.inputs.suite != 'adversarial'
         run: node scripts/simulate-users.mjs
+
+  # Several hundred adversarial queries: name collisions (Mike and Ike vs Jersey Mike's), exact
+  # protein variants, typos, size words, restaurant plates and clarification follow-ups.
+  # Search and chat run as separate jobs so each gets its own runner and AI budget.
+  adversarial:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (github.event.inputs.suite == 'adversarial' || github.event.inputs.suite == 'all')) ||
+      (github.event_name == 'deployment_status' &&
+       github.event.deployment_status.state == 'success' &&
+       github.event.deployment_status.environment_url != '' &&
+       !contains(github.event.deployment_status.environment, 'Production'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        sweep: [search, chat]
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      SIM_BASE_URL: ${{ github.event.inputs.base_url || github.event.deployment_status.environment_url }}
+      SWEEP: ${{ matrix.sweep }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check opt-in
+        id: optin
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || git log -1 --format=%B | grep -q '\[adversarial-sweep\]'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Commit did not opt in with [adversarial-sweep]; skipping."
+          fi
+      - name: Run adversarial sweep
+        if: steps.optin.outputs.run == 'true'
+        run: node scripts/sweep-adversarial.mjs
