@@ -182,7 +182,7 @@ const reasons: Record<ContractField, (ir: MealIrItem, verdict: FieldVerdict) => 
 const order: ContractField[] = ['brand', 'product', 'variant', 'size', 'nutrientLine', 'fatLevel', 'preparation'];
 const verdictRank: Record<IdentityVerdict, number> = { exact: 0, compatible: 1, conflict: 2 };
 
-export function checkFields(ir: MealIrItem, candidate: CandidateRecord): FieldContractResult {
+export function checkFields(ir: MealIrItem, candidate: CandidateRecord, options: { withIdentity?: boolean } = {}): FieldContractResult {
   const record = words([candidate.brand, candidate.restaurant, candidate.name].filter(Boolean).join(' '));
   const said = words(ir.text);
   const verdicts: Record<ContractField, FieldVerdict> = {
@@ -197,8 +197,10 @@ export function checkFields(ir: MealIrItem, candidate: CandidateRecord): FieldCo
   const conflictField = order.find((name) => verdicts[name] === 'conflict');
   const addedField = order.find((name) => verdicts[name] === 'unstated_added');
   let overall: IdentityVerdict = conflictField ? 'conflict' : addedField ? 'compatible' : 'exact';
-  const identity = checkIdentity({ query: ir.text, recordName: candidate.name, recordBrand: candidate.brand, recordRestaurant: candidate.restaurant });
-  if (verdictRank[identity.verdict] > verdictRank[overall]) overall = identity.verdict;
+  if (options.withIdentity !== false) {
+    const identity = checkIdentity({ query: ir.text, recordName: candidate.name, recordBrand: candidate.brand, recordRestaurant: candidate.restaurant });
+    if (verdictRank[identity.verdict] > verdictRank[overall]) overall = identity.verdict;
+  }
   const field = conflictField ?? addedField ?? null;
   return { verdicts, overall, reason: field ? reasons[field](ir, verdicts[field]) : null };
 }

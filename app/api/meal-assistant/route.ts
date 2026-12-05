@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { mealAssistantRequestSchema, type MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import { flagImplausibleAmounts } from '@/lib/ai/implausible-amounts';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
+import { applyMealContract } from '@/lib/ai/mealContract';
 import { finalizeAssistantResponse, guardAssistantAmounts } from '@/lib/nutrition/trust/finalize';
 import { ApiRequestParseError, parseJsonRequest } from '@/lib/api-request';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
@@ -136,7 +137,7 @@ export async function POST(request: Request) {
         elapsedMs: trace.openaiIntent.durationMs, outcome: trace.openaiIntent.succeeded ? 'success' : 'failed' });
     }
     const environment = getFoodPipelineEnvironmentStatus();
-    const screened = flagImplausibleAmounts(guardAssistantAmounts(screenAssistantAdvice(response)));
+    const screened = flagImplausibleAmounts(guardAssistantAmounts(applyMealContract(screenAssistantAdvice(response), message)));
     const screenedResponse = finalizeAssistantResponse(screened);
     const responseBody = environment.foodPipelineDebug && environment.nodeEnv !== 'production'
       ? { ...screenedResponse, pipeline_debug: sanitizedFoodPipelineTrace(trace) }
