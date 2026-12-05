@@ -55,7 +55,7 @@ import { buildLearnedFoodItem, isLearnedFoodItem, type LearnedFood } from '@/lib
 import { splitHomemadeDish } from '@/lib/nutrition/homemadeDishes';
 import { applyStandardPortion } from '@/lib/nutrition/standardPortions';
 import { withPlausibleCount } from '@/lib/nutrition/countSanity';
-import { findMissingNamedToppings } from '@/lib/nutrition/namedToppings';
+import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib/nutrition/namedToppings';
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { gramsNameProteinLine, labelRungs, rungOf } from '@/lib/nutrition/trust/sourceLadder';
@@ -10310,6 +10310,10 @@ function recordAddsUnrequestedPrep(query: string, recordName: string) {
   const queryText = query.toLowerCase();
   const recordText = recordName.toLowerCase();
   if (unrequestedPrepWords.some((word) => new RegExp(`\\b${word}\\b`).test(recordText) && !queryText.includes(word))) return true;
+  // "greek yogurt" is not "Yogurt, Greek, whole milk" (230 kcal a cup vs 130 for nonfat): a fat level the
+  // person never said is a guess, so the record can't be logged as a match.
+  const fatLevel = (text: string) => text.replace(/[-\s]+/g, ' ').match(/\b(?:whole milk|non ?fat|fat free|low ?fat|reduced fat|skim|full fat|[0-9.]+ ?% (?:milk ?)?fat|[12] ?%)/)?.[0] ?? null;
+  if (fatLevel(recordText) && !fatLevel(queryText)) return true;
   // Variety-pack records list several products ("WHOPPERS, KIT KAT, ROLO, ..."): not one food.
   return recordText.split(',').length >= 5;
 }
@@ -10953,8 +10957,10 @@ function addMissingNamedToppings(decision: MealAssistantModelOutput, message: st
   ) {
     return decision;
   }
-  const missing = findMissingNamedToppings(message, decision.items);
-  return missing.length ? { ...decision, items: [...decision.items, ...missing] } : decision;
+  const items = standardizeNamedToppingPortions(message, decision.items);
+  const missing = findMissingNamedToppings(message, items);
+  if (!missing.length && items === decision.items) return decision;
+  return { ...decision, items: [...items, ...missing] };
 }
 
 function repairCollapsedMealDecision(

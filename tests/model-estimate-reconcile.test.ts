@@ -394,4 +394,21 @@ describe('fifth live run findings', () => {
     expect(logged.food_name).not.toMatch(/kwality/i);
     expect(logged.confidence_label).toBe('Estimated');
   });
+
+  it('never logs an unstated fat level as a match ("greek yogurt" is not whole milk)', async () => {
+    const [logged] = await logWith('greek yogurt', [
+      item('greek yogurt', 1, 'cup', { grams: 245, calories: 220, protein: 20, carbs: 9, fat: 11 }),
+    ], { 'greek yogurt': createQaItem({ food_name: 'Yogurt, Greek, whole milk, plain', quantity: 1, unit: 'cup', calories: 230 }) });
+
+    expect(logged.confidence_label).toBe('Estimated');
+  });
+
+  it('still matches a fat level the person named', async () => {
+    const [logged] = await logWith('nonfat greek yogurt', [
+      item('nonfat greek yogurt', 1, 'cup', { grams: 245, calories: 135, protein: 24, carbs: 9, fat: 0.5 }),
+    ], { 'nonfat greek yogurt': createQaItem({ food_name: 'Yogurt, Greek, plain, nonfat', quantity: 1, unit: 'cup', calories: 133 }) });
+
+    expect(logged.confidence_label).not.toBe('Estimated');
+    expect(logged.calories).toBe(133);
+  });
 });
