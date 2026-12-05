@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -140,6 +140,11 @@ function writeJson(file, value) {
   renameSync(staged, file);
 }
 
+export function canApplyLanding(branch, { merged, headSha }, containsCommit) {
+  return branch === 'codex/catalog-receipts'
+    && (merged === true || (/^[a-f0-9]{40}$/.test(headSha ?? '') && containsCommit(headSha)));
+}
+
 function main() {
   const args = process.argv.slice(2);
   const option = (name) => args.find((arg) => arg.startsWith(`${name}=`))?.slice(name.length + 1);
@@ -158,12 +163,13 @@ function main() {
   if (apply && out) throw new Error('Choose a scratch output directory or the branch catalog output.');
   if (!apply && !out) throw new Error('Pass --out=<scratch directory> to materialize the landing plan.');
   if (apply) {
-    const merged = execFileSync('gh', ['api', 'repos/TyCodes101/calorie-compass/pulls/96', '--jq', '.merged'], {
-      cwd: root, encoding: 'utf8',
-    }).trim();
+    const pull = JSON.parse(execFileSync('gh', ['api', 'repos/TyCodes101/calorie-compass/pulls/96',
+      '--jq', '{merged, headSha: .head.sha}'], { cwd: root, encoding: 'utf8' }));
     const branch = execFileSync('git', ['branch', '--show-current'], { cwd: root, encoding: 'utf8' }).trim();
-    if (merged !== 'true' || branch !== 'codex/catalog-receipts') {
-      throw new Error('Apply requires codex/catalog-receipts after PR #96 merges.');
+    const containsCommit = (sha) => spawnSync('git', ['merge-base', '--is-ancestor', sha, 'HEAD'],
+      { cwd: root, stdio: 'ignore' }).status === 0;
+    if (!canApplyLanding(branch, pull, containsCommit)) {
+      throw new Error('Apply requires the current PR #96 head on codex/catalog-receipts or a merged PR #96.');
     }
   }
   const input = option('--input');

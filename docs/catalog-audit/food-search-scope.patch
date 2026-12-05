@@ -1,0 +1,22 @@
+diff --git a/lib/food-search.ts b/lib/food-search.ts
+index a9b8ad9..5d3d208 100644
+--- a/lib/food-search.ts
++++ b/lib/food-search.ts
+@@ -11,6 +11,7 @@ import {
+   scaleCatalogFood,
+   type CatalogFoodRecord,
+ } from '@/lib/nutrition/catalog';
++import { isChainScopedMatch } from '@/lib/nutrition/catalogScope';
+ import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
+ import { routeSearchSources } from '@/lib/nutrition/search/sourceRouter';
+ import { defaultNutritionProviders } from '@/lib/nutrition/providerRegistry';
+@@ -780,7 +781,8 @@ export function buildFoodSearchResults({
+   const normalizedQuery = requestedQuery ?? identityQuery;
+   const identityQueries = [...new Set([trimmed, identityQuery.searchText, identityQuery.matchedQuery].filter(Boolean))];
+   const matchesIdentity = (value: string) => identityQueries.some((identityQuery) => textMatches(identityQuery, value));
+-  const activeCatalogFoods = (catalogFoods ?? verifiedCatalogFoodsForLookup()).filter((food) => food.active !== false);
++  const activeCatalogFoods = (catalogFoods ?? verifiedCatalogFoodsForLookup())
++    .filter((food) => food.active !== false && isChainScopedMatch(normalizedQuery.rawText, food));
+   results.push(
+     ...activeCatalogFoods
+       .map((food) => ({ food, score: catalogSearchScore(identityQueries, food) }))

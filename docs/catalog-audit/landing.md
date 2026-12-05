@@ -46,3 +46,15 @@ No existing test expectations were changed in the draft. The monthly refresh sch
 | Production build | Passed with migration deployment disabled |
 | Tracked-file secret scan | Passed |
 | Live adversarial search, chat and simulations | Deferred until Phase 8 lands |
+
+## Continuation staged on the current PR #96 catalog
+
+The food-reliability branch has an offline-verified local continuation. The no-database-write constraint blocks a live test on the existing shared preview. The staged plan still targets the exact catalog at `25e24f80`. Landing is one command plus one patch after #96 is fixed. The receipt and chat/menu hooks and live gates are required before serving the staged rows.
+
+```sh
+git apply --check docs/catalog-audit/food-search-scope.patch
+git apply docs/catalog-audit/food-search-scope.patch
+node scripts/catalog/land.mjs --apply
+```
+
+The patch filters catalog rows using the original query before aliases, names or tokens are scored. A replay verifies that an AI rewrite naming In-N-Out does not authorize the generic words “French fries.” The in-place command checks the latest PR #96 head through GitHub and accepts it when merged or present in the draft branch's ancestry. The reviewed input hash still applies.

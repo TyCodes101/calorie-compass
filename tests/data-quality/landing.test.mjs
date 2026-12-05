@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
-import { applyLandingPlan, verifyLanding } from '../../scripts/catalog/land.mjs';
+import { applyLandingPlan, canApplyLanding, verifyLanding } from '../../scripts/catalog/land.mjs';
 
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const fixture = 'tests/fixtures/chain-catalog/catalog-96.json';
@@ -39,4 +39,13 @@ it('requires another review if the exact base catalog changed', () => {
   const catalog = read(fixture);
   catalog.foods[0].calories += 1;
   expect(() => applyLandingPlan(catalog, read(planPath))).toThrow(/changed since the review/);
+});
+it('permits the correct draft only with PR #96 merged or its current head included', () => {
+  const headSha = 'a'.repeat(40);
+  const contains = (sha) => sha === headSha;
+  const branch = 'codex/catalog-receipts';
+  expect(canApplyLanding(branch, { merged: true }, () => false)).toBe(true);
+  expect(canApplyLanding(branch, { merged: false, headSha }, contains)).toBe(true);
+  expect(canApplyLanding(branch, { merged: false, headSha: 'b'.repeat(40) }, contains)).toBe(false);
+  expect(canApplyLanding('main', { merged: true, headSha }, contains)).toBe(false);
 });
