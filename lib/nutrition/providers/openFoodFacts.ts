@@ -41,6 +41,8 @@ const PRODUCT_FIELDS = [
   'countries_tags',
   'labels_tags',
   'data_quality_tags',
+  'data_quality_errors_tags',
+  'data_quality_warnings_tags',
   'completeness',
   'last_modified_t',
 ].join(',');
@@ -78,6 +80,8 @@ const productSchema = z.object({
   countries_tags: optionalStringArray,
   labels_tags: optionalStringArray,
   data_quality_tags: optionalStringArray,
+  data_quality_errors_tags: optionalStringArray,
+  data_quality_warnings_tags: optionalStringArray,
   completeness: flexibleNumber.optional().default(null),
   last_modified_t: flexibleNumber.optional().default(null),
 }).passthrough();
@@ -163,6 +167,62 @@ function naturalServing(product: OpenFoodFactsProduct, query: NormalizedFoodQuer
   return { quantity: 1, unit: 'serving' };
 }
 
+export type OpenFoodFactsDataProblem =
+  | 'flagged_nutrition_error'
+  | 'flagged_energy_mismatch'
+  | 'serving_basis_conflict'
+  | 'serving_larger_than_package';
+
+// Open Food Facts runs its own checks and tags the product when they fail. These tags mean the
+// nutrition numbers or the serving can't be trusted as entered. Any error-level tag about energy,
+// nutrition or serving size counts, plus these specific checks wherever OFF files them.
+const BLOCKING_NUTRITION_TAG = new RegExp([
+  'energy-value-in-k(?:cal|j)-does-not-match',
+  'energy-value-in-kcal-greater-than-in-kj',
+  'nutrition-value-(?:total-)?over-10[05]',
+  'nutrition-value-negative',
+  'nutrition-value-under-0',
+  'sugars-plus-starch-greater-than-carbohydrates',
+  'sugars-greater-than-carbohydrates',
+  'saturated-fat-greater-than-fat',
+  'serving-quantity-over-product-quantity',
+  'nutrition-data-per-serving-serving-quantity-is-0',
+  'nutrition-data-per-serving-missing-serving-size',
+].join('|'), 'i');
+const ERROR_TOPIC = /(?:energy|nutrition|nutriment|serving|quantity|kcal|kj\b)/i;
+
+function relativeGap(left: number, right: number) {
+  return Math.abs(left - right) / Math.max(left, right, 1);
+}
+
+/**
+ * Reasons this product's numbers can't be shown as a database match. Pure, so tests and audits
+ * can run it on stored rows too.
+ */
+export function findOpenFoodFactsDataProblems(product: OpenFoodFactsProduct): OpenFoodFactsDataProblem[] {
+  const problems = new Set<OpenFoodFactsDataProblem>();
+  const allTags = [...product.data_quality_tags, ...product.data_quality_errors_tags, ...product.data_quality_warnings_tags];
+  if (allTags.some((tag) => /energy-value-in-k(?:cal|j)-does-not-match/i.test(tag))) problems.add('flagged_energy_mismatch');
+  if (allTags.some((tag) => BLOCKING_NUTRITION_TAG.test(tag))) problems.add('flagged_nutrition_error');
+  if (product.data_quality_errors_tags.some((tag) => ERROR_TOPIC.test(tag))) problems.add('flagged_nutrition_error');
+
+  // The classic crowd-data mix-up: per-100g numbers typed into the per-serving fields (or the
+  // reverse). When both bases and a serving weight exist they must agree with each other.
+  const perServing = nutritionForBasis(product, 'serving');
+  const per100g = nutritionForBasis(product, '100g');
+  const weight = servingWeightGrams(product);
+  if (perServing && per100g && weight) {
+    const expected = per100g.calories * weight / 100;
+    if (Math.abs(perServing.calories - expected) > 15 && relativeGap(perServing.calories, expected) > 0.2) {
+      problems.add('serving_basis_conflict');
+    }
+  }
+
+  const packageGrams = product.product_quantity;
+  if (weight && packageGrams && packageGrams > 0 && weight > packageGrams * 1.05) problems.add('serving_larger_than_package');
+  return [...problems];
+}
+
 function hasQualityWarning(product: OpenFoodFactsProduct) {
   return product.data_quality_tags.some((tag) => /(?:nutrition.*(?:missing|incomplete|problem)|value.*(?:too|high|low)|product-name.*missing|brand.*missing)/i.test(tag));
 }
@@ -233,6 +293,8 @@ function productToCandidate(
   const name = pickProductName(product);
   const code = normalizeBarcode(options.barcode ?? product.code ?? null);
   if (!name || !code) return null;
+  // Empty beats wrong: a flagged or self-contradicting product is never shown as a match.
+  if (findOpenFoodFactsDataProblems(product).length) return null;
 
   const perServing = nutritionForBasis(product, 'serving');
   const per100g = nutritionForBasis(product, '100g');
@@ -304,7 +366,7 @@ async function fetchProduct(barcode: string) {
   const config = getOpenFoodFactsConfiguration();
   if (!normalized || !config.configured) return null;
 
-  const key = buildProviderCacheKey('open-food-facts:v3:product', normalized);
+  const key = buildProviderCacheKey('open-food-facts:v4:product', normalized);
   const cached = await withProviderCache({
     key,
     ttlMs: PRODUCT_CACHE_TTL_MS,
