@@ -165,6 +165,11 @@ describe('Open Food Facts provider', () => {
       ['en:serving-quantity-over-product-quantity', 'data_quality_tags'],
       ['en:nutrition-sugars-plus-starch-greater-than-carbohydrates', 'data_quality_errors_tags'],
       ['en:some-new-energy-check-we-have-not-seen', 'data_quality_errors_tags'],
+      // Exact tags seen on cached products in production, 2026-12-05.
+      ['en:nutrition-energy-value-in-kcal-does-not-match-value-computed-from-other-nutrients', 'data_quality_tags'],
+      ['en:nutrition-value-over-105-water', 'data_quality_tags'],
+      ['en:nutrition-value-over-1000-carbohydrates', 'data_quality_tags'],
+      ['en:nutrition-packaging-as-sold-100g-energy-value-in-kcal-does-not-match-value-in-kj', 'data_quality_tags'],
     ])('drops a product Open Food Facts itself flagged with %s', async (tag, field) => {
       expect(await lookup({ [field]: [tag] })).toBeNull();
     });

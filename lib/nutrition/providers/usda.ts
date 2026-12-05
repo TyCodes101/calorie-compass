@@ -7,6 +7,7 @@ import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import type { NutritionLookupProvider } from '@/lib/nutrition/types';
 import { buildProviderCacheKey, withProviderCache } from '@/lib/nutrition/providers/providerCache';
 import { slimUsdaFoods } from '@/lib/nutrition/providers/usdaSlim';
+import { isPlausibleUsdaRecord } from '@/lib/nutrition/providers/usdaPlausibility';
 
 type UsdaFood = {
   fdcId?: number;
@@ -450,7 +451,8 @@ async function searchUsdaFoods(query: string, dataType: string[]) {
       return payload ? slimUsdaFoods(payload.foods ?? []) : null;
     },
   });
-  return cached.value ?? [];
+  // Checked on read, so answers already in the shared cache get the same check.
+  return (cached.value ?? []).filter(isPlausibleUsdaRecord);
 }
 
 async function fetchUsdaFoodPortions(fdcId: number, apiKey: string) {
