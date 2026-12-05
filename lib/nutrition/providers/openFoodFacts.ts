@@ -48,6 +48,8 @@ const PRODUCT_FIELDS = [
 const SEARCH_CACHE_TTL_MS = 30 * 60 * 1_000;
 const PRODUCT_CACHE_TTL_MS = 24 * 60 * 60 * 1_000;
 const PRODUCT_MISS_TTL_MS = 5 * 60 * 1_000;
+const PRODUCT_STORED_TTL_MS = 7 * 24 * 60 * 60 * 1_000;
+const SEARCH_STORED_TTL_MS = 24 * 60 * 60 * 1_000;
 
 const optionalText = z.string().trim().min(1).nullable().optional();
 const optionalStringArray = z.array(z.string()).nullable().optional().transform((value) => value ?? []);
@@ -307,6 +309,8 @@ async function fetchProduct(barcode: string) {
     key,
     ttlMs: PRODUCT_CACHE_TTL_MS,
     negativeTtlMs: PRODUCT_MISS_TTL_MS,
+    // Open Food Facts data is ODbL: storing it is allowed with attribution, which every row keeps.
+    persistTtlMs: PRODUCT_STORED_TTL_MS,
     load: async () => {
       const url = new URL(`${config.baseUrl}/api/v3/product/${encodeURIComponent(normalized)}`);
       url.searchParams.set('product_type', 'food');
@@ -341,6 +345,7 @@ async function searchProducts(query: NormalizedFoodQuery) {
   const cached = await withProviderCache({
     key,
     ttlMs: SEARCH_CACHE_TTL_MS,
+    persistTtlMs: SEARCH_STORED_TTL_MS,
     load: async () => {
       // Open Food Facts has not released a current full-text search endpoint yet.
       // Keep the official legacy endpoint isolated and limited to submitted branded queries.
@@ -359,7 +364,9 @@ async function searchProducts(query: NormalizedFoodQuery) {
         timeoutMs: config.timeoutMs,
         retries: 0,
       });
-      return (result?.data.products ?? [])
+      // A failed or rate-limited request (null) must not be remembered as "no products".
+      if (!result) return null;
+      return (result.data.products ?? [])
         .map((product) => productSchema.safeParse(product))
         .filter((product): product is { success: true; data: OpenFoodFactsProduct } => product.success)
         .map((product) => product.data);

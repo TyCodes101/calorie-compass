@@ -10,6 +10,7 @@ import { lookupNutrition } from '@/lib/nutrition/nutritionLookup';
 import type { NutritionLabelInput } from '@/lib/nutrition/types';
 import type { FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
 import { resolveBarcodeNutrition } from '@/lib/nutrition/barcodeResolver';
+import { cachedFoodSearchAi } from '@/lib/ai/cachedFoodSearchAi';
 
 export type { NutritionLabelInput } from '@/lib/nutrition/types';
 
@@ -91,6 +92,8 @@ export async function resolveNutritionEstimate({
   }, {
     ...foodIntelligenceDependencies,
     search: {
+      // Every chat item runs the search resolver; share its answers across requests and instances.
+      ai: cachedFoodSearchAi,
       ...foodIntelligenceDependencies?.search,
       trace,
     },
