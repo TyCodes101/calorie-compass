@@ -178,6 +178,7 @@ describe('LLM-assisted food search service', () => {
           carbs: 0,
           fat: 0,
           source_name: 'Coca-Cola nutrition reference',
+          source_brand: 'Coca-Cola',
           provider_used: 'brand-provider',
         }), 0.96);
       }),
@@ -197,6 +198,7 @@ describe('LLM-assisted food search service', () => {
       sourceLabel: 'Brand verified',
       needsReview: false,
       sourceName: 'Coca-Cola nutrition reference',
+      brand: 'Coca-Cola',
       providerId: 'brand-provider',
     });
   });

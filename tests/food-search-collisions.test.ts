@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import { gateFoodSearchResults, hasImpossibleMacros, type FoodSearchResult } from '@/lib/food-search';
 
+it.each([
+  ['Honey Nut Cheerios Protein', 'Honey Nut Cheerios', 'Cheerios'],
+  ['S&W Garbanzos Chick Peas', 'Organic Garbanzos Chick Peas', 'S&W'],
+])('requires review for a different packaged variant of %s', (query, name, brand) => {
+  const results = gateFoodSearchResults([query, name], [record(name, { brand })]);
+  expect(results.every((result) => result.needsReview || result.estimated)).toBe(true);
+});
+
 // Wrong records production Food Search showed as verified matches in the Dec 2026 adversarial sweep
 // (tests/fixtures/adversarial-food-queries.mjs). Each must never be shown for that query.
 function record(name: string, overrides: Partial<FoodSearchResult> = {}): FoodSearchResult {

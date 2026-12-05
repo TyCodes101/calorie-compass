@@ -1,7 +1,7 @@
 // Runs the adversarial Food Search and chat-logging queries against a live deployment and grades
 // every result for wrong foods, false "exact/verified" labels, impossible macros and wrong portions.
 // Usage: SIM_BASE_URL=https://<deployment> SWEEP=search|chat|all node scripts/sweep-adversarial.mjs
-import { chatCases, gradeChat, gradeSearch, searchCases } from '../tests/fixtures/adversarial-food-queries.mjs';
+import { chatCases, gradeChat, gradeSearch, hasSearchReleaseFailure, searchCases } from '../tests/fixtures/adversarial-food-queries.mjs';
 import { gradeMeal } from '../tests/fixtures/simulated-users.mjs';
 
 const baseUrl = (process.env.SIM_BASE_URL ?? '').trim().replace(/\/$/, '');
@@ -111,10 +111,10 @@ if (sweep === 'all' || sweep === 'search') {
   });
   const summary = tally(results);
   process.stdout.write(`SWEEPSEARCHSUMMARY ${JSON.stringify(summary)}\n`);
-  const confidentWrong = summary.issue_codes.WRONG_CONFIDENT ?? 0;
+  const confidentWrong = results.filter(hasSearchReleaseFailure).length;
   const searchErrors = summary.outcomes.error ?? 0;
   const searchEmpty = summary.outcomes.empty ?? 0;
-  if (confidentWrong > limit('SWEEP_MAX_CONFIDENT_WRONG', 0)) failures.push(`search: ${confidentWrong} wrong while shown as a confident match`);
+  if (confidentWrong > limit('SWEEP_MAX_CONFIDENT_WRONG', 0)) failures.push(`search: ${confidentWrong} critical identity, label, or nutrition failures`);
   if (searchErrors > limit('SWEEP_MAX_ERRORS', 10)) failures.push(`search: ${searchErrors} HTTP errors`);
   // Open Food Facts rate-limits under sweep load, so empties get a generous ceiling.
   if (searchEmpty > limit('SWEEP_MAX_EMPTY', 110)) failures.push(`search: ${searchEmpty} empty`);

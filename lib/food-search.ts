@@ -1031,13 +1031,14 @@ function providerResultToSearchResult(
 
   const name = items.length === 1 ? first.food_name : matchedQuery;
   const estimated = items.some(isEstimatedItem);
-  const sourceLabel = estimated ? 'Estimated' : labelForTrustedItem(first, resolver?.brandIntent ?? null);
+  const sourceLabel = estimated ? 'Estimated' : labelForTrustedItem(first, first.source_brand ?? null);
   const sourceName = first.source_name ?? null;
   const servingQuantity = items.length === 1 ? first.quantity : 1;
   const servingUnit = items.length === 1 ? first.unit : 'meal';
   const calories = roundedTotal(items, 'calories');
-  const restaurant = inferRestaurant(name, first, resolver?.restaurantIntent ?? null);
-  const brand = restaurant ? null : resolver?.brandIntent ?? null;
+  // A search hint says what was requested. Product identity must come back from the source.
+  const restaurant = inferRestaurant(name, first, first.source_type === 'OFFICIAL_RESTAURANT' ? first.source_brand : null);
+  const brand = restaurant ? null : first.source_brand ?? null;
   const providerCandidateIdentity = first.providerCandidateId
     ?? first.sourceId
     ?? `${normalizeSearchText(name)}:${calories}:${servingQuantity}:${normalizeSearchText(servingUnit)}`;
@@ -1507,7 +1508,13 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
         || (violation.code === 'VAR' && !violation.detail.endsWith(' flavored')
           && ![...ownVariantWords].some((word) => violation.detail.includes(` ${word} `)))))
       .reduce((fewest, next) => (next.length < fewest.length ? next : fewest));
-    const identityClean = coverage === 'full' && !versionViolations.length;
+    const isPackaged = Boolean(result.brand && !result.restaurant);
+    const typedName = normalizeSearchText(queries[0]!);
+    const recordName = normalizeSearchText(result.name);
+    const organicMismatch = isPackaged && /\borganic\b/.test(typedName) !== /\borganic\b/.test(recordName);
+    const proteinCerealMismatch = /\b(?:cheerios|cereal)\b/.test(typedName)
+      && /\bprotein\b/.test(typedName) !== /\bprotein\b/.test(recordName);
+    const identityClean = coverage === 'full' && !versionViolations.length && !organicMismatch && !proteinCerealMismatch;
     const impossible = hasImpossibleMacros(result);
     const genericBrand = genericForNamedBrand.get(result);
     // "Galil rice cakes" is a brand the lexicon doesn't know: a Quaker record covers "rice cakes" but

@@ -1,3 +1,8 @@
+import { hasImpossibleMacros as impossibleMacros } from '../../lib/nutrition/trust/macroCheck.ts';
+
+export { impossibleMacros };
+export { macroKcal } from '../../lib/nutrition/trust/macroCheck.ts';
+
 // Adversarial real-world queries for Food Search and the chat logger.
 //
 // These are the kinds of things real people type that the friendly benchmarks missed: candy and
@@ -614,21 +619,14 @@ export const chatCases = [
 // ---------------------------------------------------------------------------------------------
 const countableUnit = (unit) => !/^(g|gram|grams|ml|milliliter|oz|ounce|ounces|fl oz|100 ?g|lb|kg|cup|cups|tbsp|tsp)$/i.test(String(unit ?? '').trim());
 
-export function macroKcal(row) {
-  return 4 * Number(row.protein || 0) + 4 * Number(row.carbs || 0) + 9 * Number(row.fat || 0);
-}
-
-// Physically impossible: calories well below what the macros alone would give (fiber and sugar
-// alcohols can pull real labels ~15-20% below 4/4/9), or protein alone over the total.
-export function impossibleMacros(row) {
-  const kcal = Number(row.calories || 0);
-  const macro = macroKcal(row);
-  if (macro < 40) return false;
-  return kcal + 10 < macro * 0.8 || 4 * Number(row.protein || 0) > kcal + 5;
-}
-
 function confidentResult(result) {
-  return !result.estimated && !result.needsReview && result.sourceLabel !== 'Estimated';
+  return /\bverified$/i.test(result.sourceLabel ?? '') || (!result.estimated && !result.needsReview && result.sourceLabel !== 'Estimated');
+}
+
+const searchReleaseFailures = new Set(['FALSE_CONFIDENT', 'IMPOSSIBLE_MACROS', 'NONSENSE_MATCH', 'WRONG_CONFIDENT', 'KCAL_CONFIDENT', 'LABEL']);
+
+export function hasSearchReleaseFailure(grade) {
+  return grade.issues.some(({ code }) => searchReleaseFailures.has(code));
 }
 
 function resultText(result) {
@@ -642,6 +640,9 @@ export function gradeSearch(testCase, response) {
   const not = testCase.not ? new RegExp(testCase.not, 'i') : null;
 
   for (const result of results) {
+    if (/\bverified$/i.test(result.sourceLabel ?? '') && (result.estimated || result.needsReview)) {
+      issues.push({ code: 'LABEL', detail: result.name + ' is marked for review but still displays a verified badge' });
+    }
     if (not && confidentResult(result) && not.test(resultText(result))) {
       issues.push({ code: 'FALSE_CONFIDENT', detail: `${result.name} (${result.sourceLabel})` });
     }
@@ -662,17 +663,18 @@ export function gradeSearch(testCase, response) {
     const buried = results.slice(1, 5).findIndex((result) => want.test(resultText(result)));
     if (buried >= 0) {
       issues.push({ code: 'BURIED', detail: `right food at #${buried + 2}; top was ${top.name} (${top.sourceLabel})` });
+      if (confidentResult(top)) issues.push({ code: 'WRONG_CONFIDENT', detail: 'A wrong result ranked ahead of the right one' });
     } else {
       issues.push({ code: confidentResult(top) ? 'WRONG_CONFIDENT' : 'WRONG_ESTIMATE', detail: `top was ${top.name} (${top.sourceLabel})` });
     }
   } else if (testCase.kcal && countableUnit(top.servingUnit)) {
     const kcal = Number(top.calories);
     if (!(kcal >= testCase.kcal[0] && kcal <= testCase.kcal[1])) {
-      issues.push({ code: 'KCAL', detail: `${top.name}: ${kcal} kcal per ${top.servingQuantity} ${top.servingUnit}, expected ${testCase.kcal[0]}-${testCase.kcal[1]}` });
+      issues.push({ code: confidentResult(top) ? 'KCAL_CONFIDENT' : 'KCAL', detail: `${top.name}: ${kcal} kcal per ${top.servingQuantity} ${top.servingUnit}, expected ${testCase.kcal[0]}-${testCase.kcal[1]}` });
     }
   }
 
-  const critical = issues.some((issue) => ['FALSE_CONFIDENT', 'IMPOSSIBLE_MACROS', 'WRONG_CONFIDENT'].includes(issue.code));
+  const critical = hasSearchReleaseFailure({ issues });
   const wrong = issues.some((issue) => ['WRONG_ESTIMATE', 'KCAL'].includes(issue.code));
   return { outcome: critical ? 'wrong' : wrong ? 'miss' : issues.length ? 'buried' : 'right', issues, results };
 }

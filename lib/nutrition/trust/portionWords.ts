@@ -20,9 +20,8 @@ export const portionRewrites: PortionRewrite[] = [
   // "a large pizza by myself" / "a whole large pizza": 8 slices.
   { pattern: /\b(?:a|one|1|the|an entire|a whole)\s+(?:whole\s+)?large\s+pizza\s+(?:by myself|to myself|all by myself|alone|on my own)\b/gi, replace: 'a whole large pizza (8 slices)', source: 'large pizza = 8 slices' },
   { pattern: /\b(?:a|an entire|the whole|a whole)\s+(?:whole\s+)?large\s+pizza\b(?!\s*(?:\(|slices?\b|pieces?\b))/gi, replace: 'a whole large pizza (8 slices)', source: 'large pizza = 8 slices' },
-  // "a mini snickers": fun size.
-  // "a mini snickers": one unwrapped mini, about 8-9 g and 40-45 kcal (fun size is the bigger 17 g bar).
-  { pattern: /\b(?:a|one|1)\s+(?:mini|bite[\s-]?size)\s+(snickers|twix|milky way|kit ?kat|reeses|reese's|butterfinger|3 musketeers|baby ruth|almond joy|mounds|hershey'?s?)\b(?!\s*(?:bar|cup)s?\s*\()/gi, replace: '1 $1 Minis piece (about 9 g, 42 kcal)', source: 'Snickers Minis: 4 pieces = 36 g, 170 kcal' },
+  // "Mini" names a different package variant. Its weight and calories depend on the product.
+  { pattern: /\b(?:a|one|1)\s+(?:mini|bite[\s-]?size)\s+(snickers|twix|milky way|kit ?kat|reeses|reese's|butterfinger|3 musketeers|baby ruth|almond joy|mounds|hershey'?s?)\b(?!\s*(?:bar|cup)s?\s*\()/gi, replace: '1 $1 Minis piece', source: 'One piece of the named mini product' },
   // "a heaping plate", "a huge plate", "a big plate": about one and a half plates.
   { pattern: /(?:\b(?:a|one)\s+|^)(?:heaping|huge|giant|massive|big|large|pretty big)\s+plate of\s+/gi, replace: '1.5 plates of ', source: 'sized up ~1.5x' },
 ];

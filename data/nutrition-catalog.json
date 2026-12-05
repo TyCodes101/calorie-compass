@@ -329,6 +329,30 @@
       "notes": "Used for Phase 1/2 branded benchmark matching"
     },
     {
+      "id": "snickers_minis_label",
+      "name": "SNICKERS Minis package label",
+      "sourceType": "GENERIC_REFERENCE",
+      "brand": "Snickers",
+      "citation": "https://www.snickers.com/products/chocolate/snickers-minis-size-chocolate-candy-bars-bag-40-oz-minisfun-size",
+      "notes": "Per piece values are one third of the manufacturer's three-piece serving."
+    },
+    {
+      "id": "quest_cookies_cream_label",
+      "name": "Quest Cookies & Cream Protein Bar package label",
+      "sourceType": "GENERIC_REFERENCE",
+      "brand": "Quest",
+      "citation": "https://www.questnutrition.com/products/cookies-cream-protein-bar",
+      "notes": "Manufacturer nutrition table for one 60 g bar."
+    },
+    {
+      "id": "premier_chocolate_label",
+      "name": "Premier Protein Chocolate Protein Shake package label",
+      "sourceType": "GENERIC_REFERENCE",
+      "brand": "Premier Protein",
+      "citation": "https://www.premierprotein.com/products/chocolate-protein-shake",
+      "notes": "Manufacturer nutrition table for one 11 fl oz bottle."
+    },
+    {
       "id": "legendary_reference",
       "name": "Legendary Foods nutrition reference",
       "sourceType": "GENERIC_REFERENCE",
@@ -724,16 +748,18 @@
       "servingUnit": "count",
       "calories": 380,
       "protein": 40,
-      "carbs": 11,
-      "fat": 18,
+      "carbs": 16,
+      "fat": 17,
       "fiber": 0,
       "sugar": 1,
-      "sodium": 1140,
+      "sodium": 1820,
       "sourceId": "chickfila_official",
       "active": true,
       "aliases": [
         "12 count nuggets",
-        "12 ct nuggets"
+        "12 ct nuggets",
+        "chick-fil-a nuggets 12 count",
+        "12 count chick-fil-a nuggets"
       ]
     },
     {
@@ -1638,6 +1664,59 @@
         "premier protein",
         "premier protein shake"
       ]
+    },
+    {
+      "id": "snickers_minis",
+      "canonicalName": "Snickers Minis Chocolate Candy Bar",
+      "brand": "Snickers",
+      "servingQuantity": 1,
+      "servingUnit": "piece",
+      "servingGrams": 9,
+      "calories": 43.33,
+      "protein": 0.67,
+      "carbs": 5.67,
+      "fat": 2,
+      "fiber": 0,
+      "sugar": 4.67,
+      "sodium": 21.67,
+      "sourceId": "snickers_minis_label",
+      "active": true,
+      "aliases": ["snickers minis", "snickers mini", "mini snickers", "snickers minis chocolate candy bars"]
+    },
+    {
+      "id": "quest_cookies_cream",
+      "canonicalName": "Quest Cookies & Cream Protein Bar",
+      "brand": "Quest",
+      "servingQuantity": 1,
+      "servingUnit": "bar",
+      "servingGrams": 60,
+      "calories": 190,
+      "protein": 21,
+      "carbs": 22,
+      "fat": 8,
+      "fiber": 13,
+      "sugar": 1,
+      "sodium": 290,
+      "sourceId": "quest_cookies_cream_label",
+      "active": true,
+      "aliases": ["quest cookies and cream", "quest cookies & cream", "quest cookies and cream protein bar"]
+    },
+    {
+      "id": "premier_protein_chocolate",
+      "canonicalName": "Premier Protein Chocolate Shake",
+      "brand": "Premier Protein",
+      "servingQuantity": 1,
+      "servingUnit": "bottle",
+      "calories": 160,
+      "protein": 30,
+      "carbs": 4,
+      "fat": 3,
+      "fiber": 2,
+      "sugar": 1,
+      "sodium": 230,
+      "sourceId": "premier_chocolate_label",
+      "active": true,
+      "aliases": ["premier protein chocolate", "premier protein chocolate shake", "premier protein chocolate protein shake"]
     },
     {
       "id": "quest_protein_bar",

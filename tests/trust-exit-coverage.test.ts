@@ -3,7 +3,8 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { finalizeFoodItem, finalizeSearchResults } from '@/lib/nutrition/trust/finalize';
+import { finalizeFoodItem, finalizeMealResponse, finalizeSearchResults } from '@/lib/nutrition/trust/finalize';
+import { sumNutrition } from '@/lib/nutrition';
 
 /**
  * Every API route that returns food must pass it through the exit check. A new route that returns
@@ -54,6 +55,13 @@ describe('finalizeFoodItem', () => {
     expect(item.confidence_label).toBe('Estimated');
   });
 
+  it('recomputes an impossible estimate and updates the meal totals', () => {
+    const row = { ...base, calories: 150, confidence_label: 'Estimated' as const, source_type: 'AI_ESTIMATE' as const };
+    const meal = finalizeMealResponse({ items: [row], totals: sumNutrition([row]) });
+    expect(meal.items[0]).toMatchObject({ calories: 219, confidence_label: 'Needs Review', review_status: 'required' });
+    expect(meal.totals.calories).toBe(219);
+  });
+
   it('leaves honest records alone', () => {
     const item = { ...base, calories: 230, confidence_label: 'Verified' as const, source_type: 'GENERIC_REFERENCE' as const };
     expect(finalizeFoodItem(item)).toBe(item);
@@ -61,11 +69,12 @@ describe('finalizeFoodItem', () => {
 
   it('flags an impossible search result', () => {
     const [result] = finalizeSearchResults([{
-      id: 'x', name: 'Funyuns', brand: null, restaurant: null, sourceLabel: 'Database match', sourceType: 'GENERIC_REFERENCE',
+      id: 'x', name: 'Funyuns', brand: null, restaurant: null, sourceLabel: 'Brand verified', sourceType: 'GENERIC_REFERENCE',
       sourceName: 'Open Food Facts', providerId: 'open-food-facts', servingQuantity: 1, servingUnit: 'serving',
       calories: 68, protein: 1, carbs: 14, fat: 5, barcode: null, mealType: 'snack', confidenceScore: 0.7, estimated: false,
       needsReview: false, reason: null, sourceReusableMealId: null, items: [],
     }]);
     expect(result!.needsReview).toBe(true);
+    expect(result!.sourceLabel).toBe('Database match');
   });
 });

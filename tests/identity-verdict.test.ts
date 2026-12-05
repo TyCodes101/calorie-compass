@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
-import { checkIdentity } from '@/lib/nutrition/trust/identityGate';
+import { brandConflict, checkIdentity } from '@/lib/nutrition/trust/identityGate';
 
 const names = (text: string) => detectBrands(text).map((entry) => entry.canonical);
+
+it('uses declared brand provenance and recognizes a named Fairlife product line', () => {
+  expect(brandConflict('Peter Pan peanut butter', {
+    name: 'Peter Pan creamy peanut butter', brand: 'Jif',
+  }).kind).toBe('different');
+  expect(brandConflict('Core Power Elite', {
+    name: 'Fairlife Core Power Elite 42 g Protein Shake', brand: 'Fairlife',
+  }).kind).toBe('match');
+});
 
 describe('brand detection is whole words only', () => {
   it.each([

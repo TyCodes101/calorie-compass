@@ -65,6 +65,7 @@ function normalizeItem(item: Record<string, unknown>) {
     is_trusted: isTrusted,
     source_type: sourceType,
     source_name: item.source_name ? String(item.source_name) : item.sourceName ? String(item.sourceName) : null,
+    source_brand: typeof item.source_brand === 'string' ? item.source_brand : undefined,
     confidence_label: normalizeNutritionVerificationLabel(rawConfidenceLabel, {
       source_type: sourceType as never,
       is_trusted: isTrusted,

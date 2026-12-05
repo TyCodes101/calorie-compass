@@ -54,6 +54,7 @@ import { normalizeServingUnit as normalizeNutritionServingUnit, scaleNutritionIt
 import { buildLearnedFoodItem, isLearnedFoodItem, type LearnedFood } from '@/lib/nutrition/learnedFoods';
 import { splitHomemadeDish } from '@/lib/nutrition/homemadeDishes';
 import { applyStandardPortion } from '@/lib/nutrition/standardPortions';
+import { resolveExplicitMeal } from '@/lib/nutrition/trust/explicitMeal';
 import { withPlausibleCount } from '@/lib/nutrition/countSanity';
 import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib/nutrition/namedToppings';
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
@@ -11268,6 +11269,18 @@ export async function runMealAssistant(
       },
       message: workingInput.message,
       activeQuestion: state.pendingClarification,
+    }), workingInput, context);
+  }
+
+  const explicitMeal = resolveExplicitMeal(rawInput.message, state);
+  if (explicitMeal) {
+    return finalizeResponse(buildDirectFoodEstimateResponse({
+      input: workingInput,
+      state,
+      items: [explicitMeal.item],
+      intent: explicitMeal.replacesCurrentItem ? 'clarification_answer' : undefined,
+      followUpMessage: mixedIntent.followUpMessage,
+      context,
     }), workingInput, context);
   }
 

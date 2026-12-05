@@ -59,6 +59,23 @@ The default command only reports presence/configuration and never makes network 
 
 `Verified` is reserved for an exact authoritative record, `Matched` is used for strong database matches such as USDA, `Estimated` is used for AI or derived approximations, and `Needs Review` is used for ambiguity or identity/serving conflicts. An AI estimate can never become `Verified`.
 
+## Choosing the Nutrition Source
+
+| Food | Preferred evidence | When it is unavailable |
+| --- | --- | --- |
+| Generic ingredients | USDA Foundation Foods for suitable basic foods. Match raw versus cooked and use the matching edible weight. Use FNDDS for prepared foods and documented portions. | Use another appropriate USDA record or label the approximation. |
+| Packaged food | The current label for the exact barcode, flavor, market, and serving. USDA Branded or a commercial barcode entry can supply the label data. | Scan the label or let the user confirm an identified item. A product name found from barcode metadata needs review. |
+| Chain menu item | The restaurant's published nutrition for the item, preparation, size, and applicable market. | Show a reviewable estimate or ask about the one detail that would materially change it. |
+| Independent restaurant or custom order | Nutrition published by the restaurant for that dish, or a portion and recipe supplied by the restaurant or user. | Use the menu to identify the dish. Show a range when the portion or recipe is uncertain. |
+
+FoodData Central includes analytically derived Foundation Foods, compiled FNDDS records, and manufacturer label data in its Branded collection. MacroMesh retains the FDC ID and distinguishes a manufacturer label from a Foundation record in its source notes. [USDA data types](https://fdc.nal.usda.gov/data-documentation/)
+
+A GTIN identifies a product variant. A registry or menu feed can supply identity without authoritative nutrition. Toast's menu data can include a calorie field and allows it to be empty. The FDA's U.S. menu labeling requirements generally apply to standard items at qualifying chains with 20 or more locations. [GS1 barcode FAQ](https://www.gs1us.org/faqs/gs1-company-prefix-barcodes-and-indentification) · [Toast MenuItem](https://doc.toasttab.com/openapi/menus/tag/Data-definitions/schema/MenuItem/) · [FDA menu labeling](https://www.fda.gov/food/nutrition-food-labeling-and-critical-foods/menu-labeling-requirements)
+
+Cronometer separates common-food references from curated package labels. MacroFactor puts database matches and editable amounts on a review plate before saving. MyFitnessPal lets users replace a barcode match and report an inaccurate record. MacroMesh uses the same safeguards of visible provenance, editable portions, and a way to correct the selected food. [Cronometer data sources](https://support.cronometer.com/hc/en-us/articles/55829140616212-Data-Sources) · [MacroFactor food logging](https://help.macrofactorapp.com/en/articles/215-how-to-log-food-in-macrofactor) · [MyFitnessPal barcode corrections](https://support.myfitnesspal.com/hc/en-us/articles/360032270912-The-barcode-scanner-returned-the-wrong-item)
+
+For commercial coverage, benchmark the existing FatSecret adapter first and compare it with Nutritionix on U.S. barcode and chain-menu misses. Edamam is another candidate where richer search or diet metadata is useful. Rank feeds by exact label and serving agreement, correct abstention, and permission to keep user-confirmed nutrition in meal history. Vendor coverage counts alone do not establish accuracy on MacroMesh's foods. [FatSecret barcode lookup](https://platform.fatsecret.com/docs/v3/food.find_id_for_barcode) · [Nutritionix API](https://docx.syndigo.com/developers/docs/nutritionix-api-guide) · [Edamam Food Database API](https://developer.edamam.com/food-database-api)
+
 ## Failure Behavior and Mock Policy
 
 OpenAI failures have typed reasons such as `missing_api_key`, `timeout`, `rate_limited`, `invalid_json`, or `unsafe_schema`. Provider failures are recorded as not configured, no match, or unavailable. If a reliable match is not possible, the user gets clarification or an explicitly reviewable estimate. Production never silently substitutes `getMockParsedMeal`.

@@ -21,7 +21,7 @@ type UsdaFood = {
     measureUnitName?: string;
     modifier?: string;
   }>;
-  foodNutrients?: Array<{ nutrientName?: string; nutrientNumber?: string; unitName?: string; value?: number }>;
+  foodNutrients?: Array<{ nutrientId?: number; nutrientName?: string; nutrientNumber?: string; unitName?: string; value?: number }>;
 };
 
 type UsdaSearchResponse = {
@@ -271,6 +271,23 @@ function findUsdaNutrient(food: UsdaFood, names: string[], nutrientNumbers: stri
   return nutrient?.value ?? 0;
 }
 
+function readUsdaCalories(food: UsdaFood) {
+  const nutrients = food.foodNutrients ?? [];
+  const id = (entry: (typeof nutrients)[number]) => String(entry.nutrientId ?? entry.nutrientNumber ?? '');
+  // Foundation Foods can omit legacy Energy (1008) and report Atwater energy instead.
+  const ids = /foundation/i.test(food.dataType ?? '') ? ['2048', '2047', '1008'] : ['1008', '2048', '2047'];
+  for (const wanted of ids) {
+    const value = nutrients.find((entry) => id(entry) === wanted && (!entry.unitName || /^kcal$/i.test(entry.unitName)))?.value;
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value;
+  }
+  const kcal = nutrients.find((entry) => /^energy$/i.test(entry.nutrientName ?? '') &&
+    (!entry.unitName || /^kcal$/i.test(entry.unitName)))?.value;
+  if (typeof kcal === 'number' && Number.isFinite(kcal) && kcal >= 0) return kcal;
+  const kilojoules = nutrients.find((entry) => id(entry) === '1062' ||
+    (/^energy$/i.test(entry.nutrientName ?? '') && /^kj$/i.test(entry.unitName ?? '')))?.value;
+  return typeof kilojoules === 'number' && Number.isFinite(kilojoules) && kilojoules >= 0 ? kilojoules / 4.184 : null;
+}
+
 function pickServingText(food: UsdaFood, preferredUnits: PreferredUnits = []) {
   const naturalServing = pickNaturalServing(food, preferredUnits);
   if (naturalServing) return naturalServing.unit;
@@ -324,7 +341,8 @@ function scoreUsdaFood(food: UsdaFood, searchText: string, brandHint: string | n
   ].join(' '));
   const servingText = normalizeText(`${food.servingSizeUnit ?? ''} ${food.householdServingFullText ?? ''}`);
   const isBranded = Boolean(food.brandOwner) || /branded/i.test(food.dataType ?? '');
-  const calories = findUsdaNutrient(food, ['Energy']);
+  const calories = readUsdaCalories(food);
+  if (calories === null) return Number.NEGATIVE_INFINITY;
 
   const headTokens = tokenize((food.description ?? '').split(',').slice(0, 3).join(' '));
   let score = 0;
@@ -447,6 +465,8 @@ function buildUsdaResponse(
   mealType: Parameters<NutritionLookupProvider['lookup']>[0]['mealType'],
   trace?: Parameters<NutritionLookupProvider['lookup']>[0]['trace'],
 ) {
+  const calories = readUsdaCalories(bestMatch);
+  if (calories === null) return null;
   const preferredUnits = [normalizedQuery.quantityUnit, normalizedQuery.unitHint];
   const unresolvedServing = unresolvedDishServing(bestMatch, normalizedQuery.quantityUnit);
   const servingReviewReason = unresolvedServing
@@ -462,7 +482,7 @@ function buildUsdaResponse(
       : bestMatch.description?.trim() || normalizedQuery.matchedQuery,
     quantity: pickServingQuantity(bestMatch, preferredUnits),
     unit: pickServingText(bestMatch, preferredUnits),
-    calories: nutrient(['Energy'], ['1008']),
+    calories: calories * nutrientScale,
     protein: nutrient(['Protein'], ['1003']),
     carbs: nutrient(['Carbohydrate, by difference'], ['1005']),
     fat: nutrient(['Total lipid (fat)'], ['1004']),
@@ -470,12 +490,13 @@ function buildUsdaResponse(
     sugar: nutrient(['Sugars, total including NLEA', 'Sugars, total'], ['2000', '1063']),
     sodium: nutrient(['Sodium, Na'], ['1093']),
     notes: [
-      `Matched using USDA FoodData Central${bestMatch.fdcId ? ` FDC ${bestMatch.fdcId}` : ''}. Query: ${normalizedQuery.matchedQuery}.`,
+      `Matched using USDA FoodData Central${bestMatch.fdcId ? ` FDC ${bestMatch.fdcId}` : ''}${bestMatch.dataType ? ` (${bestMatch.dataType === 'Branded' ? 'manufacturer label' : bestMatch.dataType})` : ''}. Query: ${normalizedQuery.matchedQuery}.`,
       servingReviewReason,
     ].filter(Boolean).join(' '),
     is_trusted: !unresolvedServing,
     source_type: 'GENERIC_REFERENCE' as const,
     source_name: 'USDA FoodData Central',
+    source_brand: bestMatch.brandOwner ?? undefined,
     confidence_label: unresolvedServing ? 'Needs Review' as const : 'Matched' as const,
     matched_query: normalizedQuery.matchedQuery,
     original_user_text: normalizedQuery.rawText,
