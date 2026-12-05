@@ -423,6 +423,22 @@
       "brand": "Ensure",
       "citation": "Abbott Ensure product nutrition labels",
       "notes": "Used for branded packaged food matching"
+    },
+    {
+      "id": "cinnabon_official",
+      "name": "Cinnabon official nutrition",
+      "sourceType": "OFFICIAL_RESTAURANT",
+      "brand": "Cinnabon",
+      "citation": "https://www.cinnabon.com/-/media/cinnabon/nutrition/nutritional-guide-domestic-042025.pdf",
+      "notes": "Cinnabon domestic nutritional guide, April 2025"
+    },
+    {
+      "id": "innout_official",
+      "name": "In-N-Out Burger official nutrition",
+      "sourceType": "OFFICIAL_RESTAURANT",
+      "brand": "In-N-Out",
+      "citation": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "notes": "In-N-Out nutrition facts PDF"
     }
   ],
   "foods": [
@@ -2809,6 +2825,201 @@
         "ensure shake",
         "ensure original vanilla"
       ]
+    },
+    {
+      "id": "cinnabon_classic_roll",
+      "canonicalName": "Cinnabon Classic Roll",
+      "brand": "Cinnabon",
+      "servingQuantity": 1,
+      "servingUnit": "roll",
+      "calories": 880,
+      "protein": 12,
+      "carbs": 129,
+      "fat": 37,
+      "fiber": 2,
+      "sugar": 61,
+      "sodium": 1150,
+      "sourceId": "cinnabon_official",
+      "active": true,
+      "aliases": [
+        "cinnabon classic roll",
+        "cinnabon roll",
+        "cinnabon cinnamon roll",
+        "cinnabon classic"
+      ],
+      "sourceUrl": "https://www.cinnabon.com/-/media/cinnabon/nutrition/nutritional-guide-domestic-042025.pdf",
+      "retrievedAt": "2026-12-05"
+    },
+    {
+      "id": "cinnabon_minibon",
+      "canonicalName": "Cinnabon MiniBon Roll",
+      "brand": "Cinnabon",
+      "servingQuantity": 1,
+      "servingUnit": "roll",
+      "calories": 350,
+      "protein": 5,
+      "carbs": 52,
+      "fat": 15,
+      "fiber": 1,
+      "sugar": 24,
+      "sodium": 350,
+      "sourceId": "cinnabon_official",
+      "active": true,
+      "aliases": [
+        "cinnabon minibon",
+        "minibon",
+        "cinnabon mini bon",
+        "cinnabon minibon roll"
+      ],
+      "sourceUrl": "https://www.cinnabon.com/-/media/cinnabon/nutrition/nutritional-guide-domestic-042025.pdf",
+      "retrievedAt": "2026-12-05"
+    },
+    {
+      "id": "innout_double_double",
+      "canonicalName": "In-N-Out Double-Double",
+      "brand": "In-N-Out",
+      "servingQuantity": 1,
+      "servingUnit": "burger",
+      "calories": 610,
+      "protein": 34,
+      "carbs": 42,
+      "fat": 34,
+      "fiber": 2,
+      "sugar": 9,
+      "sodium": 1670,
+      "sourceId": "innout_official",
+      "active": true,
+      "aliases": [
+        "in n out double double",
+        "in-n-out double-double",
+        "innout double double",
+        "in and out double double"
+      ],
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05"
+    },
+    {
+      "id": "innout_cheeseburger",
+      "canonicalName": "In-N-Out Cheeseburger",
+      "brand": "In-N-Out",
+      "servingQuantity": 1,
+      "servingUnit": "burger",
+      "calories": 430,
+      "protein": 20,
+      "carbs": 40,
+      "fat": 21,
+      "fiber": 2,
+      "sugar": 9,
+      "sodium": 1080,
+      "sourceId": "innout_official",
+      "active": true,
+      "aliases": [
+        "in n out cheeseburger",
+        "in-n-out cheeseburger",
+        "innout cheeseburger",
+        "in and out cheeseburger"
+      ],
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05"
+    },
+    {
+      "id": "innout_hamburger",
+      "canonicalName": "In-N-Out Hamburger",
+      "brand": "In-N-Out",
+      "servingQuantity": 1,
+      "servingUnit": "burger",
+      "calories": 360,
+      "protein": 16,
+      "carbs": 38,
+      "fat": 16,
+      "fiber": 2,
+      "sugar": 8,
+      "sodium": 670,
+      "sourceId": "innout_official",
+      "active": true,
+      "aliases": [
+        "in n out hamburger",
+        "in-n-out hamburger",
+        "innout hamburger",
+        "in and out hamburger",
+        "in n out burger"
+      ],
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05"
+    },
+    {
+      "id": "innout_french_fries",
+      "canonicalName": "In-N-Out French Fries",
+      "brand": "In-N-Out",
+      "servingQuantity": 1,
+      "servingUnit": "order",
+      "calories": 360,
+      "protein": 6,
+      "carbs": 49,
+      "fat": 15,
+      "fiber": 6,
+      "sugar": 0,
+      "sodium": 150,
+      "sourceId": "innout_official",
+      "active": true,
+      "aliases": [
+        "in n out fries",
+        "in-n-out fries",
+        "innout fries",
+        "in and out fries",
+        "in n out french fries"
+      ],
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05"
+    },
+    {
+      "id": "mcdonalds_hash_browns",
+      "canonicalName": "McDonald's Hash Browns",
+      "brand": "McDonald's",
+      "servingQuantity": 1,
+      "servingUnit": "hash brown",
+      "calories": 140,
+      "protein": 2,
+      "carbs": 18,
+      "fat": 8,
+      "fiber": 2,
+      "sugar": 0,
+      "sodium": 310,
+      "sourceId": "mcdonalds_official",
+      "active": true,
+      "aliases": [
+        "mcdonalds hash browns",
+        "mcdonalds hash brown",
+        "mcdonalds hashbrown",
+        "mcdonalds hashbrowns",
+        "hashbrown mcdonalds",
+        "hash brown mcdonalds"
+      ],
+      "sourceUrl": "https://www.mcdonalds.com/us/en-us/product/hash-browns.html",
+      "retrievedAt": "2026-12-05"
+    },
+    {
+      "id": "starbucks_pink_drink_grande",
+      "canonicalName": "Starbucks Pink Drink Grande",
+      "brand": "Starbucks",
+      "servingQuantity": 1,
+      "servingUnit": "grande (16 fl oz)",
+      "calories": 140,
+      "protein": 0,
+      "carbs": 28,
+      "fat": 2.5,
+      "fiber": 1,
+      "sugar": 25,
+      "sodium": 85,
+      "sourceId": "starbucks_official",
+      "active": true,
+      "aliases": [
+        "starbucks pink drink",
+        "starbucks pink drink grande",
+        "grande pink drink"
+      ],
+      "sourceUrl": "https://www.starbucks.com/menu/product/2122275/iced/nutrition",
+      "retrievedAt": "2026-12-05"
     }
   ]
 }

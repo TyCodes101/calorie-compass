@@ -20,6 +20,7 @@ import { brandConflict, foodIdentityViolations, identityReviewReason, type Ident
 import { brandLexicon, detectBrands, normalizeBrandText, recordHasBrand } from '@/lib/nutrition/trust/brandLexicon';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { correctFoodQuery, isFoodWord, namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
+import { applySearchRoute } from '@/lib/nutrition/search/sourceRouter';
 
 export type FoodSearchSourceLabel =
   | 'Brand verified'
@@ -1481,6 +1482,7 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
   const genericForNamedBrand = new Map<FoodSearchResult, string>();
   const ownVariantWords = new Set(detectBrands(queries[0]!).flatMap((entry) => entry.ownVariantWords ?? []));
   const typedName = normalizeSearchText(queries[0]!);
+  const normalizedTyped = normalizeFoodQuery(queries[0]!).searchText || queries[0]!;
   const maybeBrandFragment = /^[a-z]{4,}$/.test(typedName) && !detectBrands(queries[0]!).length
     && namedWordsInQuery(queries[0]!).length > 0;
   let anyCoveredByRawQuery = false;
@@ -1573,7 +1575,9 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
     const genericBrand = genericForNamedBrand.get(result);
     // "Galil rice cakes" is a brand the lexicon doesn't know: a Quaker record covers "rice cakes" but
     // not the name the person typed, so it is never a confident match.
-    if (identityClean && !impossible && !genericBrand && missingNamedWords(queries[0]!, candidateText, realWords).length) {
+    if (identityClean && !impossible && !genericBrand && missingNamedWords(queries[0]!, candidateText, realWords).length
+      // "bk whopper" and "big mak" are shorthand the normalizer expands; judge the expanded words.
+      && missingNamedWords(normalizedTyped, candidateText, realWords).length) {
       kept.push(flagForReview(result, 'This may not be the brand or product you named. Check it before saving.'));
       continue;
     }
@@ -1766,7 +1770,10 @@ export async function buildFoodSearchResponse(
     correctFoodQuery(query) ?? '',
     resolver?.normalizedQuery ?? '',
     ...(resolver?.aliases ?? []),
-  ], results).slice(0, 10);
+  ], results);
+  // Restaurant, package, generic or mixed: which records may look like a match for this query.
+  results = applySearchRoute(query, results);
+  results = [...results.filter((result) => !result.needsReview), ...results.filter((result) => result.needsReview)].slice(0, 10);
 
   if (diagnostics) {
     diagnostics.mergedCandidateCount = combinedResults.length;

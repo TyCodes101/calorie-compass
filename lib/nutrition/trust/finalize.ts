@@ -8,10 +8,12 @@ import { hasImpossibleMacros, macroKcal } from '@/lib/nutrition/trust/macroCheck
  * The last check before food leaves the server, on every route that returns it. It can only demote
  * a label or add a reason, never promote one:
  * - numbers that can't come from their own macros are never Verified or Matched;
- * - an AI estimate is always labeled Estimated.
+ * - an AI estimate is always labeled Estimated;
+ * - a search row flagged for review never carries a match-style badge.
  */
 const impossibleReason = "These label numbers don't add up. Check them before saving.";
 const estimateLabels = new Set(['ai_estimate', 'generic_estimate']);
+const personalLabels = new Set(['Custom', 'Recent', 'Favorite']);
 
 type LabeledItem = Pick<ParsedFoodItem, 'calories' | 'protein' | 'carbs' | 'fat' | 'confidence_label' | 'source_type' | 'match_type' | 'review_status' | 'notes'>
   & Partial<Pick<ParsedFoodItem, 'fiber' | 'sugar' | 'sodium' | 'nutrition_basis' | 'is_trusted'>>;
@@ -72,8 +74,11 @@ export function finalizeSearchResults(results: FoodSearchResult[]): FoodSearchRe
       : typeof result.calories === 'number' && hasImpossibleMacros(result);
     if (impossible) return [];
     const needsReview = result.needsReview || demoted;
+    // A row flagged for review is shown as Estimated: people read the badge, not the flag, so
+    // "Database match" or any Verified badge on a row we aren't sure of reads as a match.
+    // The person's own foods (Custom, Recent, Favorite) keep their label.
     const sourceLabel = result.estimated ? 'Estimated' as const
-      : needsReview && /\bverified$/i.test(result.sourceLabel) ? 'Database match' as const : result.sourceLabel;
+      : needsReview && !personalLabels.has(result.sourceLabel) ? 'Estimated' as const : result.sourceLabel;
     const changedEnergy = items.some((item, index) => item.calories !== original[index].calories);
     if (!demoted && sourceLabel === result.sourceLabel) return result;
     return {

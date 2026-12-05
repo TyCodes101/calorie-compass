@@ -17,6 +17,8 @@ const officialRestaurantBrands = new Set([
   'CAVA',
   'Chick-fil-A',
   'Chipotle',
+  'Cinnabon',
+  'In-N-Out',
   "McDonald's",
   'Panera',
   'Panda Express',
