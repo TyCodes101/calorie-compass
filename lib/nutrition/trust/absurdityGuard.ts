@@ -1,5 +1,6 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { deterministicParse } from '@/lib/nutrition/ir/deterministicParse';
+import { irItemFor } from '@/lib/nutrition/ir/matchItem';
 
 /**
  * Exit check for amounts nobody said. One logged item above these limits is a unit blow-up (an
@@ -36,11 +37,15 @@ export function absurdityOf(item: GuardItem): AbsurdityKind | null {
   return null;
 }
 
-/** True when the person's own words state an amount at least this large. */
-export function statedAmountAllows(item: GuardItem) {
-  const text = [item.userTextSpan, item.original_user_text].filter(Boolean).join(', ');
-  if (!text) return false;
-  const parsed = deterministicParse(text);
+/**
+ * True when the person's own words (`said`, the message they typed) state an amount at least this
+ * large. Never the item's own text fields: those are rebuilt from the AI's quantity ("60 bars").
+ */
+export function statedAmountAllows(item: GuardItem, said?: string | null) {
+  if (!said?.trim()) return false;
+  const all = deterministicParse(said);
+  const matched = irItemFor({ food_name: item.food_name ?? '' }, all) ?? (all.length === 1 ? all[0]! : null);
+  const parsed = matched ? [matched] : [];
   const grams = Number(item.normalizedGrams ?? 0);
   const servings = impliedServings(item) ?? 0;
   for (const ir of parsed) {
@@ -63,9 +68,9 @@ function round(value: number, places = 0) {
  * Returns the item unchanged when it's within limits or the person stated the amount. Otherwise
  * returns it at the record's default serving (basis scale 1), or per one unit when there is no basis.
  */
-export function guardAbsurdAmount<T extends GuardItem>(item: T): T {
+export function guardAbsurdAmount<T extends GuardItem>(item: T, said?: string | null): T {
   const kind = absurdityOf(item);
-  if (!kind || statedAmountAllows(item)) return item;
+  if (!kind || statedAmountAllows(item, said)) return item;
   const notes = [item.notes, absurdReason].filter(Boolean).join(' ');
   const flagged = { confidence_label: 'Needs Review' as const, review_status: 'required' as const, is_trusted: false, notes };
   const basis = item.nutrition_basis;

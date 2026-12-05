@@ -38,3 +38,27 @@ describe('chat field contract pass', () => {
     expect(irItemFor(item('Bread, toasted'), ir)?.food?.value).toMatch(/toast/);
   });
 });
+
+import { applyStatedProteinLine } from '@/lib/ai/mealContract';
+import { checkFields } from '@/lib/nutrition/trust/fieldContract';
+
+describe('stated protein line', () => {
+  it('names the 42 g product before lookup', () => {
+    expect(applyStatedProteinLine({ name: 'Fairlife Shake', brand: null }, 'the 42 gram fairlife shake').name).toBe('Fairlife Shake 42g protein');
+  });
+  it('leaves items alone without a protein line, or when the name already has it', () => {
+    const shake = { name: 'Fairlife Shake', brand: null };
+    expect(applyStatedProteinLine(shake, 'a fairlife shake')).toBe(shake);
+    const named = { name: 'Core Power 42g', brand: null };
+    expect(applyStatedProteinLine(named, 'the 42 gram fairlife shake')).toBe(named);
+  });
+  it('150 g of chicken is a weight, not a protein line', () => {
+    const chicken = { name: 'Chicken breast', brand: null };
+    expect(applyStatedProteinLine(chicken, '150 g of chicken breast')).toBe(chicken);
+  });
+  it('the 42 g Elite record is not an added "Elite" when the protein line matches', () => {
+    const r = checkFields(deterministicParse('the 42 gram fairlife shake')[0]!, { name: 'Fairlife Core Power Elite 42g Protein Shake' }, { withIdentity: false });
+    expect(r.verdicts.variant).toBe('compatible');
+    expect(r.verdicts.nutrientLine).toBe('match');
+  });
+});

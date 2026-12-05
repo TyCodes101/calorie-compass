@@ -194,6 +194,8 @@ export function checkFields(ir: MealIrItem, candidate: CandidateRecord, options:
     fatLevel: checkFatLevel(ir, record, said),
     nutrientLine: checkNutrientLine(ir, record, candidate, said),
   };
+  // "the 42 gram fairlife": the protein line names the product, so its line word ("Elite") isn't added.
+  if (verdicts.nutrientLine === 'match' && verdicts.variant === 'unstated_added') verdicts.variant = 'compatible';
   const conflictField = order.find((name) => verdicts[name] === 'conflict');
   const addedField = order.find((name) => verdicts[name] === 'unstated_added');
   let overall: IdentityVerdict = conflictField ? 'conflict' : addedField ? 'compatible' : 'exact';

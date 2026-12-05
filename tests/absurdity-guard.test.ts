@@ -30,24 +30,35 @@ describe('absurdity guard', () => {
     expect(guarded.notes).toContain(absurdReason);
   });
 
+  it("ignores the item's own rebuilt text (\"60 bars\"): only the person's words allow an amount", () => {
+    const spanned = { ...blownUpQuest, userTextSpan: '60 bars Quest Cookies & Cream Protein Bar' };
+    expect(guardAbsurdAmount(spanned, 'a protein bar, quest cookies and cream').calories).toBe(190);
+    expect(guardAbsurdAmount(spanned).calories).toBe(190);
+  });
+
+  it('a whole pizza stated in an earlier turn still counts when the follow-up adds a coke', () => {
+    const pizza = item({ food_name: 'Large pepperoni pizza', quantity: 1, unit: 'pizza', calories: 3_300 });
+    expect(guardAbsurdAmount(pizza, 'and a coke, a whole large pepperoni pizza by myself')).toBe(pizza);
+  });
+
   it('leaves normal items untouched (same object)', () => {
     const normal = item({ original_user_text: 'quest bar' });
-    expect(guardAbsurdAmount(normal)).toBe(normal);
+    expect(guardAbsurdAmount(normal, 'quest bar')).toBe(normal);
   });
 
   it('honors a stated whole large pizza', () => {
     const pizza = item({ food_name: 'Large pepperoni pizza', quantity: 1, unit: 'pizza', calories: 2_900 + 400, original_user_text: 'a whole large pizza by myself' });
-    expect(guardAbsurdAmount(pizza)).toBe(pizza);
+    expect(guardAbsurdAmount(pizza, 'a whole large pizza by myself')).toBe(pizza);
   });
 
   it('honors a stated weight ("1.5 kg of brisket")', () => {
     const brisket = item({ food_name: 'Beef brisket', quantity: 1500, unit: 'g', calories: 3_700, normalizedGrams: 1500, original_user_text: '1.5 kg of brisket' });
-    expect(guardAbsurdAmount(brisket)).toBe(brisket);
+    expect(guardAbsurdAmount(brisket, '1.5 kg of brisket')).toBe(brisket);
   });
 
   it('honors a stated big count ("10000 eggs" is left for the implausible-amount check)', () => {
     const eggs = item({ food_name: 'Egg', quantity: 10_000, unit: 'egg', calories: 780_000, original_user_text: '10000 eggs' });
-    expect(guardAbsurdAmount(eggs)).toBe(eggs);
+    expect(guardAbsurdAmount(eggs, '10000 eggs')).toBe(eggs);
   });
 
   it('flags more than 24 implied servings nobody said', () => {
