@@ -1,0 +1,43 @@
+name: Restaurant Nutrition Ingest
+
+# Fetches allowlisted official restaurant nutrition documents and posts a review diff.
+# It never commits: a person reads the diff and applies reviewed rows in a pull request.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Source id to run (blank for all)
+        required: false
+        default: ''
+  push:
+    paths:
+      - data/restaurant-ingest/**
+      - scripts/restaurant-ingest/**
+  schedule:
+    - cron: '23 14 3 * *' # monthly, 3rd at 14:23 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install pdftotext
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - name: Fetch, parse and diff
+        run: node scripts/restaurant-ingest/run.mjs --out tmp/restaurant-ingest ${{ inputs.only && format('--only {0}', inputs.only) || '' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: restaurant-ingest
+          path: |
+            tmp/restaurant-ingest/*.txt
+            tmp/restaurant-ingest/*.json
+            tmp/restaurant-ingest/diff.md
+          retention-days: 14
