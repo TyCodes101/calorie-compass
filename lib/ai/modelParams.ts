@@ -14,9 +14,13 @@ export function isReasoningModel(model: string) {
   return /^(?:gpt-5|gpt-6|o\d)/i.test(model.trim());
 }
 
+// Trial 1 with reasoning off logged 2 confidently wrong meals of 144 (egg whites as "fat added",
+// a whole-milk Greek yogurt cup) where gpt-4.1-mini logs 0. Trial 2 lets the model reason briefly.
+const DEFAULT_EFFORT: Effort = 'low';
+
 export function reasoningEffort(env: Env = process.env): Effort {
   const value = env.OPENAI_REASONING_EFFORT?.trim().toLowerCase();
-  return value && /^(?:none|minimal|low|medium|high)$/.test(value) ? value as Effort : 'none';
+  return value && /^(?:none|minimal|low|medium|high)$/.test(value) ? value as Effort : DEFAULT_EFFORT;
 }
 
 export function modelSamplingOptions(model: string, sampling: { temperature?: number; seed?: number }, env: Env = process.env) {

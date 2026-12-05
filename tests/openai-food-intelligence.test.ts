@@ -158,8 +158,7 @@ describe('OpenAI food intelligence wrapper', () => {
     expect(createChatCompletion).toHaveBeenCalledWith(
       expect.objectContaining({
         model: 'gpt-6-luna',
-        reasoning_effort: 'none',
-        temperature: 0,
+        reasoning_effort: 'low',
         response_format: expect.objectContaining({
           type: 'json_schema',
         }),

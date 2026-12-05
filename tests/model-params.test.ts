@@ -11,12 +11,13 @@ describe('model request options', () => {
 
   it('turns reasoning off on GPT-5/6 models and drops seed', () => {
     expect(isReasoningModel('gpt-6-luna')).toBe(true);
-    expect(modelSamplingOptions('gpt-6-luna', { temperature: 0, seed: 7 }, {})).toEqual({ reasoning_effort: 'none', temperature: 0 });
+    expect(modelSamplingOptions('gpt-6-luna', { temperature: 0, seed: 7 }, { OPENAI_REASONING_EFFORT: 'none' })).toEqual({ reasoning_effort: 'none', temperature: 0 });
+    expect(modelSamplingOptions('gpt-6-luna', { temperature: 0, seed: 7 }, {})).toEqual({ reasoning_effort: 'low' });
   });
 
   it('drops temperature when reasoning is turned on, since those models reject it', () => {
     expect(modelSamplingOptions('gpt-6-luna', { temperature: 0 }, { OPENAI_REASONING_EFFORT: 'low' })).toEqual({ reasoning_effort: 'low' });
-    expect(reasoningEffort({ OPENAI_REASONING_EFFORT: 'turbo' })).toBe('none');
+    expect(reasoningEffort({ OPENAI_REASONING_EFFORT: 'turbo' })).toBe('low');
   });
 
   it('defaults chat to gpt-6-luna and can roll back by env', () => {
