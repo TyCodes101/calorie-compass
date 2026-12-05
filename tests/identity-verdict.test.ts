@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+
+import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
+import { checkIdentity } from '@/lib/nutrition/trust/identityGate';
+
+const names = (text: string) => detectBrands(text).map((entry) => entry.canonical);
+
+describe('brand detection is whole words only', () => {
+  it.each([
+    ['mike and ikes', ['Mike and Ike']],
+    ['jersey mikes turkey sub', ["Jersey Mike's"]],
+    ['mikes hard lemonade', ["Mike's Hard Lemonade"]],
+    ['cracker jack', ['Cracker Jack']],
+    ['cracker barrel pancakes', ['Cracker Barrel']],
+    ['jack in the box tacos', ['Jack in the Box']],
+    ['in n out double double', ['In-N-Out']],
+    ['chikfila nugs', ['Chick-fil-A']],
+    ['papa murphys pizza', ["Papa Murphy's"]],
+    ['prime hydration drink', ['Prime']],
+    ['white claw', ['White Claw']],
+  ])('%s', (text, expected) => {
+    expect(names(text)).toEqual(expected);
+  });
+
+  it.each(['mike', 'jack', 'white bread', 'prime rib', 'ghost pepper wings', 'chipotle mayo', 'candy canes', 'monster cookie', 'kind of hungry'])(
+    'finds no brand in "%s"',
+    (text) => {
+      expect(names(text)).toEqual([]);
+    },
+  );
+});
+
+describe('checkIdentity', () => {
+  it.each([
+    ['mike and ikes', "Jersey Mike's Turkey Sub Regular", "Jersey Mike's"],
+    ['cracker jack', 'Goldfish Crackers', 'Goldfish'],
+    ['papa murphys pizza', 'Pepperoni Pizza', "Papa John's"],
+    ['owyn protein shake', 'Core Power 26g Protein Shake', 'Fairlife'],
+    ['in n out double double', 'Double Cheeseburger', "McDonald's"],
+    ['peter pan peanut butter', 'Jif Creamy Peanut Butter', 'Jif'],
+  ])('%s vs %s is a brand conflict', (query, recordName, recordBrand) => {
+    const check = checkIdentity({ query, recordName, recordBrand });
+    expect(check.verdict).toBe('conflict');
+    expect(check.violations.map((violation) => violation.code)).toContain('BRAND');
+  });
+
+  it('a rewrite cannot vouch for a record the typed text rules out', () => {
+    expect(checkIdentity({ query: 'peter pan peanut butter', resolvedQuery: 'peanut butter', recordName: 'Creamy Peanut Butter', recordBrand: 'Jif' }).verdict).toBe('conflict');
+  });
+
+  it('a generic record for a branded query is compatible, never exact', () => {
+    expect(checkIdentity({ query: 'kind bar', recordName: 'Nutrition bar or meal replacement bar, NFS' }).verdict).not.toBe('exact');
+    expect(checkIdentity({ query: 'corona beer', recordName: 'Beer' }).verdict).toBe('compatible');
+  });
+
+  it.each([
+    ['michelob ultra', 'Michelob ULTRA Superior Light Beer', null],
+    ['bud light', 'Bud Light Beer', 'Anheuser-Busch'],
+    ['diet coke', 'Diet Coke', 'Coca-Cola'],
+    ["reese's pieces", "Reese's Pieces", null],
+    ['mike and ikes', 'Mike and Ike Original Fruits Chewy Candy', 'Mike and Ike'],
+    ['fairlife core power elite', 'Core Power Elite 42g Protein Shake', 'Fairlife'],
+  ])('%s matches %s exactly', (query, recordName, recordBrand) => {
+    const check = checkIdentity({ query, recordName, recordBrand });
+    expect(check.violations).toEqual([]);
+    expect(check.verdict).toBe('exact');
+  });
+
+  it('still catches real variants', () => {
+    expect(checkIdentity({ query: 'coke', recordName: 'Diet Coke', recordBrand: 'Coca-Cola' }).verdict).toBe('conflict');
+    expect(checkIdentity({ query: 'white rice', recordName: 'Rice, white, raw' }).verdict).toBe('conflict');
+  });
+});

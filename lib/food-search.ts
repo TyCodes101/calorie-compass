@@ -17,7 +17,8 @@ import { defaultNutritionProviders } from '@/lib/nutrition/providerRegistry';
 import { NutritionProviderError } from '@/lib/nutrition/providers/providerHttp';
 import { isCountableServingUnit, normalizeServingUnit } from '@/lib/nutrition/scaling';
 import type { NormalizedFoodQuery, NutritionLookupProvider } from '@/lib/nutrition/types';
-import { foodIdentityViolations, identityReviewReason, type IdentityViolation } from '@/lib/nutrition/trust/identityGate';
+import { brandConflict, foodIdentityViolations, identityReviewReason, type IdentityViolation } from '@/lib/nutrition/trust/identityGate';
+import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
 
 export type FoodSearchSourceLabel =
   | 'Brand verified'
@@ -1360,12 +1361,18 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
 
   const kept: FoodSearchResult[] = [];
   const coveredOnlyByRewrite = new Set<FoodSearchResult>();
+  const genericForNamedBrand = new Map<FoodSearchResult, string>();
+  const ownVariantWords = new Set(detectBrands(queries[0]!).flatMap((entry) => entry.ownVariantWords ?? []));
   let anyCoveredByRawQuery = false;
   for (const result of results) {
     if (identityExempt(result)) {
       kept.push(result);
       continue;
     }
+    // "mike and ikes" names the candy: Jersey Mike's is a different brand, never a match.
+    const namedBrand = brandConflict(queries[0]!, result);
+    if (namedBrand.kind === 'different') continue;
+    if (namedBrand.kind === 'generic' && namedBrand.named) genericForNamedBrand.set(result, namedBrand.named);
     let fullPhrasing: string | null = null;
     const candidateText = `${result.brand ?? ''} ${result.restaurant ?? ''} ${result.name}`;
     const candidateTokens = tokens(candidateText);
@@ -1418,10 +1425,16 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
     const versionViolations = phrasingsWithPrefix
       .map((query) => foodIdentityViolations(query, result.name, brand).filter((violation) =>
         ['PREP', 'MOD'].includes(violation.code)
-        || (violation.code === 'VAR' && !violation.detail.endsWith(' flavored'))))
+        || (violation.code === 'VAR' && !violation.detail.endsWith(' flavored')
+          && ![...ownVariantWords].some((word) => violation.detail.includes(` ${word} `)))))
       .reduce((fewest, next) => (next.length < fewest.length ? next : fewest));
     const identityClean = coverage === 'full' && !versionViolations.length;
     const impossible = hasImpossibleMacros(result);
+    const genericBrand = genericForNamedBrand.get(result);
+    if (identityClean && !impossible && genericBrand) {
+      kept.push(flagForReview(result, `This is a general food, not the ${genericBrand} product. Check it before saving.`));
+      continue;
+    }
     if (identityClean && !impossible) {
       if (fullPhrasing === queries[0]) anyCoveredByRawQuery = true;
       else coveredOnlyByRewrite.add(result);
