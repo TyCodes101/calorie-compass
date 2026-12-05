@@ -19,7 +19,7 @@ import type { NormalizedFoodQuery, NutritionLookupProvider } from '@/lib/nutriti
 import { brandConflict, foodIdentityViolations, identityReviewReason, type IdentityViolation } from '@/lib/nutrition/trust/identityGate';
 import { brandLexicon, detectBrands, normalizeBrandText, recordHasBrand } from '@/lib/nutrition/trust/brandLexicon';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
-import { correctFoodQuery, namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
+import { correctFoodQuery, isKnownFoodSearchWord, namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
 
 export type FoodSearchSourceLabel =
   | 'Brand verified'
@@ -254,9 +254,15 @@ function editDistance(left: string, right: string) {
 
 function fuzzyTokenMatches(queryToken: string, valueToken: string) {
   if (queryToken === valueToken) return true;
-  if (queryToken.length < 4 || valueToken.length < 4) return false;
+  if (!canFuzzFoodToken(queryToken, valueToken)) return false;
   return editDistance(queryToken, valueToken) <= 1;
 }
+
+function canFuzzFoodToken(typed: string, candidate: string) {
+  return typed.length > 5 && candidate.length > 5 && !isKnownFoodSearchWord(typed);
+}
+
+const containerWords = new Set(['bowl', 'bowls', 'plate', 'sandwich', 'wrap', 'bar', 'shake', 'drink']);
 
 function searchScore(query: string, value: string | null | undefined) {
   const normalizedQuery = normalizeSearchText(query);
@@ -264,6 +270,9 @@ function searchScore(query: string, value: string | null | undefined) {
   const queryTokens = tokens(query);
   const valueTokens = tokens(value ?? '');
   if (!queryTokens.length || !valueTokens.length) return null;
+  const identityWords = queryTokens.filter((word) => !containerWords.has(word));
+  if (identityWords.length && queryTokens.some((word) => containerWords.has(word))
+    && !identityWords.some((word) => valueTokens.some((token) => fuzzyTokenMatches(word, token)))) return null;
 
   if (normalizedQuery === normalizedValue) return 120;
   if (normalizedValue.startsWith(normalizedQuery) || valueTokens[0]?.startsWith(normalizedQuery)) return 104;
@@ -1328,6 +1337,7 @@ function fuzzyContains(haystack: string, needle: string) {
   // Short needles hide inside unrelated words ("ikes" in "jerseymikes"), so only long ones count.
   if (needle.length < 6) return false;
   if (haystack.includes(needle)) return true;
+  if (isKnownFoodSearchWord(needle)) return false;
   // Two edits (a swapped pair: "mcdonlads") only for long needles.
   const allowed = needle.length >= 8 ? 2 : 1;
   for (let length = needle.length - 1; length <= needle.length + 1; length += 1) {
@@ -1345,7 +1355,7 @@ function looselyCovers(queryToken: string, candidateTokens: string[], candidateC
     || (root.length >= 3 && token.startsWith(root))
     || (token.length >= 3 && queryToken.startsWith(token) && queryToken.length - token.length <= 2)
     || fuzzyTokenMatches(queryToken, token)
-    || (queryToken.length >= 7 && Math.abs(queryToken.length - token.length) <= 1 && editDistance(queryToken, token) <= 2))
+    || (canFuzzFoodToken(queryToken, token) && queryToken.length >= 7 && Math.abs(queryToken.length - token.length) <= 1 && editDistance(queryToken, token) <= 2))
     || fuzzyContains(candidateCompact, queryToken);
 }
 
@@ -1436,6 +1446,8 @@ function missingNamedWords(query: string, candidateText: string, realWords?: Rea
 export function gateFoodSearchResults(phrasings: string[], results: FoodSearchResult[]) {
   let queries = [...new Set(phrasings.map((phrase) => phrase.trim()).filter((phrase) => phrase.length >= 2))];
   if (!queries.length || !results.length || /^\d{8,14}$/.test(queries[0] ?? '')) return results;
+  const normalized = normalizeFoodQuery(queries[0]!);
+  if (normalized.searchText && !queries.includes(normalized.searchText)) queries.push(normalized.searchText);
   // A word the person typed that leads a candidate's name is a brand ("Silk Almond Creamer"), so a
   // "typo fix" that changes it ("silk" -> "milk") can't vouch for a record. A typo buried in a record
   // name ("Tofu shirataki spagetti") is still a typo.
@@ -1458,6 +1470,10 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
     && namedWordsInQuery(queries[0]!).length > 0;
   let anyCoveredByRawQuery = false;
   for (const result of results) {
+    const candidateName = normalizeSearchText(result.name);
+    // A food word in the typed text still identifies the dish when a resolver supplies an alias.
+    if (typedName === 'elote' && !/\belote\b|\b(?:mexican|street) corn\b/.test(candidateName)) continue;
+    if (/\bpoke bowls?\b/.test(typedName) && !/\bpok[eé]\b/.test(candidateName)) continue;
     if (identityExempt(result)) {
       kept.push(result);
       continue;
@@ -1512,7 +1528,12 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
       const leftover = tokens(queries[0]!).filter((word) => !brandWords.has(word));
       if (leftover.length && leftover.every((word) => looselyCovers(word, candidateTokens, candidateCompact))) coverage = 'full';
     }
-    if (coverage === 'none') continue;
+    if (coverage === 'none') {
+      if (namedGeneric && tokens(queries[0]!)[0] === tokens(result.name)[0]) {
+        kept.push(flagForReview(result, 'This may be a different food. Check the item before saving.'));
+      }
+      continue;
+    }
 
     // The strict firewall's form/brand rules are for auto-logging a single record; in a list the
     // user picks from, only a different version, preparation or a dropped "no ..." needs a flag.

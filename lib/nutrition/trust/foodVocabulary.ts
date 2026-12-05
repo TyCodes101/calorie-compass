@@ -8,7 +8,7 @@ import { brandLexicon, normalizeBrandText } from '@/lib/nutrition/trust/brandLex
  * spaghetti, "samon" -> salmon, "brocoli" -> broccoli).
  */
 const commonFoods = `
-cottage
+cottage elote poke
 apple apples applesauce apricot artichoke arugula asparagus avocado bacon bagel baguette banana bananas
 barbecue barley basil bean beans beef beer beet berries biscuit biscuits blackberries blueberries bologna
 bratwurst bread breadsticks breakfast brisket broccoli brownie brownies brussels burger burrito burritos
@@ -166,6 +166,10 @@ export function isFoodWord(word: string) {
   const foods = getFoodWords();
   const root = word.length > 3 ? word.replace(/(?:es|s)$/, '') : word;
   return foods.has(word) || foods.has(root) || foods.has(word.replace(/s$/, ''));
+}
+
+export function isKnownFoodSearchWord(word: string) {
+  return getVocabulary().has(word);
 }
 
 /**

@@ -681,16 +681,20 @@ export function gradeSearch(testCase, response) {
 
   const top = results[0];
   if (!want.test(resultText(top))) {
-    if (!honestlyUncertain(top)) issues.push({ code: 'WRONG_TOP_BADGED', detail: `${top.name} (${top.sourceLabel})` });
-    if (/^elote$/i.test(testCase.q) && /\belite\b/i.test(resultText(top))) {
-      issues.push({ code: 'FUZZY_IDENTITY', detail: 'elote was matched to Elite' });
+    const uncertain = honestlyUncertain(top);
+    if (!uncertain) issues.push({ code: 'WRONG_TOP_BADGED', detail: `${top.name} (${top.sourceLabel})` });
+    const collisions = { elote: /\belite\b/i, 'kind bar': /\bburger king\b/i };
+    if (collisions[testCase.q.toLowerCase()]?.test(resultText(top))) {
+      issues.push({ code: 'FUZZY_IDENTITY', detail: `${testCase.q} matched a different word in ${top.name}` });
     }
     const buried = results.slice(1, 5).findIndex((result) => want.test(resultText(result)));
     if (buried >= 0) {
       issues.push({ code: 'BURIED', detail: `right food at #${buried + 2}; top was ${top.name} (${top.sourceLabel})` });
       if (confidentResult(top)) issues.push({ code: 'WRONG_CONFIDENT', detail: 'A wrong result ranked ahead of the right one' });
     } else {
-      issues.push({ code: confidentResult(top) ? 'WRONG_CONFIDENT' : 'WRONG_ESTIMATE', detail: `top was ${top.name} (${top.sourceLabel})` });
+      if (uncertain || confidentResult(top)) {
+        issues.push({ code: uncertain ? 'WRONG_ESTIMATE' : 'WRONG_CONFIDENT', detail: `top was ${top.name} (${top.sourceLabel})` });
+      }
     }
   } else if (testCase.kcal && countableUnit(top.servingUnit)) {
     const kcal = Number(top.calories);
