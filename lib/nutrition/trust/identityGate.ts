@@ -329,6 +329,12 @@ export function foodIdentityViolations(query: string, candidateName: string, can
     }
   }
 
+  // Baby food ("Baby Toddler carrots, Stage 1") is never "baby carrots" unless the person said so.
+  if (!queryHas('toddler', 'infant', 'babyfood', 'stage') && !/\bbaby food\b/.test(normalizeIdentityText(query))
+    && (/\b(?:toddler|infant|babyfood|baby food)\b/.test(candidateText) || /\bstage [1-4]\b/.test(candidateText))) {
+    violations.push({ code: 'ID', detail: 'record is baby food' });
+  }
+
   // 4. Preparation: raw/dry records for foods normally eaten cooked, and conflicting cooking methods.
   const asksUncooked = queryHas(...uncookedMarkers);
   if (!asksUncooked && shape.tokens.some((token) => preparationSensitive.has(token) || preparationSensitive.has(stem(token)))) {

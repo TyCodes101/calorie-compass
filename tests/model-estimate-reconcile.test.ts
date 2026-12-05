@@ -374,3 +374,24 @@ describe('search again by the USDA-style name before estimating', () => {
     expect(logged.confidence_label).toBe('Estimated');
   });
 });
+
+describe('fifth live run findings', () => {
+  it('never logs baby food for "baby carrots"', async () => {
+    const [logged] = await logWith('handful of baby carrots', [
+      item('baby carrots', 1, 'handful', { grams: 85, calories: 30, protein: 0.5, carbs: 7, fat: 0.1 }),
+    ], { 'baby carrots': createQaItem({ food_name: 'Baby Toddler carrots, Stage 1', quantity: 1, unit: 'tbsp', calories: 4 }) });
+
+    expect(logged.food_name).not.toMatch(/toddler|stage/i);
+    expect(logged.calories).toBe(30);
+  });
+
+  it('never logs a crowd-sourced brand for a food named without one', async () => {
+    const record = { ...createQaItem({ food_name: "Kwality Wall's Vanilla Ice Cream", quantity: 1, unit: 'scoop', calories: 135 }), provider_used: 'open-food-facts' };
+    const [logged] = await logWith('scoop of vanilla ice cream', [
+      item('vanilla ice cream', 1, 'scoop', { grams: 66, calories: 137, protein: 2.3, carbs: 16, fat: 7 }),
+    ], { 'vanilla ice cream': record });
+
+    expect(logged.food_name).not.toMatch(/kwality/i);
+    expect(logged.confidence_label).toBe('Estimated');
+  });
+});

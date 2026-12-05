@@ -47,6 +47,8 @@ import type { FoodIntelligenceUserData } from '@/lib/food-intelligence/engine';
 import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
+import { normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
+import { namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
 import { checkIdentity } from '@/lib/nutrition/trust/identityGate';
 import { normalizeServingUnit as normalizeNutritionServingUnit, scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
 import { buildLearnedFoodItem, isLearnedFoodItem, type LearnedFood } from '@/lib/nutrition/learnedFoods';
@@ -10312,6 +10314,14 @@ function recordAddsUnrequestedPrep(query: string, recordName: string) {
   return recordText.split(',').length >= 5;
 }
 
+// Crowd-sourced branded records (Open Food Facts) for a food named without a brand: "scoop of vanilla
+// ice cream" is not Kwality Wall's. The record must not add product words the person never said.
+function unaskedBrandedProduct(item: MealAssistantItem, resolved: ParsedFoodItem) {
+  if (item.brand?.trim() || resolved.provider_used !== 'open-food-facts') return false;
+  const said = new Set(normalizeBrandText(`${item.name} ${item.unit ?? ''}`).trim().split(' '));
+  return namedWordsInQuery(resolved.food_name).some((word) => !said.has(word) && !said.has(word.replace(/s$/, '')));
+}
+
 function rescaleToEstimatedWeight(resolved: ParsedFoodItem, grams: number): ParsedFoodItem | null {
   const basis = resolved.nutrition_basis;
   const baseGrams = basis?.provider_weight_grams;
@@ -10362,7 +10372,8 @@ function reconcileWithModelEstimate(item: MealAssistantItem, resolvedItems: Pars
   // ("core power elite" is a shake) and a different brand is a conflict.
   const identityProblems = checkIdentity({ query, recordName: resolved.food_name }).violations
     .filter((violation) => !(violation.code === 'BRAND' && violation.detail.endsWith('record is generic')));
-  if (identityProblems.length || recordAddsUnrequestedPrep(query, resolved.food_name) || recordHeadIsDifferentFood(query, resolved.food_name)) {
+  if (identityProblems.length || recordAddsUnrequestedPrep(query, resolved.food_name) || recordHeadIsDifferentFood(query, resolved.food_name)
+    || unaskedBrandedProduct(cleanItem, resolved)) {
     return [buildModelEstimateItem(item, `The closest database record (${resolved.food_name}) was a different food, so this is an estimate.`) ?? resolved];
   }
 

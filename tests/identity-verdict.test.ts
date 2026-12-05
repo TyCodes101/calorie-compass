@@ -77,3 +77,10 @@ describe('checkIdentity', () => {
     expect(checkIdentity({ query: 'chicken breast no skin', recordName: 'Chicken, breast, roasted, skin eaten' }).verdict).toBe('conflict');
   });
 });
+
+describe('baby food', () => {
+  it('is a different food from baby carrots unless baby food was asked for', () => {
+    expect(checkIdentity({ query: 'baby carrots', recordName: 'Baby Toddler carrots, Stage 1' }).verdict).toBe('conflict');
+    expect(checkIdentity({ query: 'stage 1 carrots baby food', recordName: 'Babyfood, carrots, Stage 1' }).verdict).not.toBe('conflict');
+  });
+});
