@@ -50,6 +50,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Verify preview database isolation
+        if: >-
+          (github.event_name == 'deployment_status' && !contains(github.event.deployment_status.environment, 'Production')) ||
+          (github.event_name == 'workflow_dispatch' && github.event.inputs.base_url != 'https://calorie-compass-chi.vercel.app')
+        env:
+          ISOLATION_EXPECTED_COMMIT: ${{ github.event.deployment.sha }}
+        run: node scripts/preview/assert-isolated-db.mjs
       - name: Check opt-in
         id: optin
         run: |
@@ -96,6 +103,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Verify preview database isolation
+        if: >-
+          (github.event_name == 'deployment_status' && !contains(github.event.deployment_status.environment, 'Production')) ||
+          (github.event_name == 'workflow_dispatch' && github.event.inputs.base_url != 'https://calorie-compass-chi.vercel.app')
+        env:
+          ISOLATION_EXPECTED_COMMIT: ${{ github.event.deployment.sha }}
+        run: node scripts/preview/assert-isolated-db.mjs
       - name: Check opt-in
         id: optin
         run: |
@@ -180,6 +194,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Verify preview database isolation
+        if: >-
+          (github.event_name == 'deployment_status' && !contains(github.event.deployment_status.environment, 'Production')) ||
+          (github.event_name == 'workflow_dispatch' && github.event.inputs.base_url != 'https://calorie-compass-chi.vercel.app')
+        env:
+          ISOLATION_EXPECTED_COMMIT: ${{ github.event.deployment.sha }}
+        run: node scripts/preview/assert-isolated-db.mjs
       - uses: actions/download-artifact@v4
         with:
           name: branded-foods

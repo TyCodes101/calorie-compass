@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { resolvePreviewMigrationEnvironment } from '../lib/deployment/databaseTarget.ts';
 
 function truthy(value) {
   return /^(1|true|yes)$/i.test(String(value ?? '').trim());
@@ -19,6 +20,10 @@ function resolvePrismaCommand(cwd = process.cwd()) {
 
 /** @param {Readonly<Record<string, string | undefined>>} env */
 export function getPrismaMigrationPlan(env = process.env, cwd = process.cwd()) {
+  const preview = env.VERCEL_ENV === 'preview';
+  const isolated = preview ? resolvePreviewMigrationEnvironment(env) : null;
+  if (isolated?.error) return { shouldRun: false, reason: isolated.error, command: null, args: [], failed: true };
+
   if (truthy(env.SKIP_PRISMA_MIGRATE_DEPLOY)) {
     return {
       shouldRun: false,
@@ -47,7 +52,7 @@ export function getPrismaMigrationPlan(env = process.env, cwd = process.cwd()) {
     };
   }
 
-  if (env.VERCEL_ENV !== 'production') {
+  if (!preview && env.VERCEL_ENV !== 'production') {
     return {
       shouldRun: false,
       reason: 'Only a confirmed Vercel production build can deploy migrations.',
@@ -66,12 +71,17 @@ export function getPrismaMigrationPlan(env = process.env, cwd = process.cwd()) {
     reason: 'DATABASE_URL is configured.',
     command,
     args,
+    ...(isolated?.env ? { childEnv: isolated.env } : {}),
   };
 }
 
 function run() {
   const plan = getPrismaMigrationPlan(process.env, process.cwd());
 
+  if (plan.failed) {
+    console.error('[prisma] ' + plan.reason);
+    return 1;
+  }
   if (!plan.shouldRun) {
     console.log(`[prisma] Skipping migration deploy: ${plan.reason}`);
     return 0;
@@ -85,10 +95,16 @@ function run() {
   console.log('[prisma] Deploying database migrations before build.');
   const result = spawnSync(plan.command, plan.args, {
     cwd: process.cwd(),
-    env: process.env,
-    stdio: 'inherit',
+    env: plan.childEnv ?? process.env,
+    stdio: plan.childEnv ? 'ignore' : 'inherit',
     shell: false,
   });
+
+  if (plan.childEnv) {
+    if (result.status !== 0) console.error('[prisma] Preview database migration failed.');
+    else console.log('[prisma] Preview database migrations finished.');
+    return result.status ?? 1;
+  }
 
   if (result.error) {
     console.error(`[prisma] Failed to start migration deploy: ${result.error.message}`);

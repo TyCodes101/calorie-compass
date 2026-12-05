@@ -16,5 +16,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Verify preview database isolation
+        if: "!contains(github.event.deployment_status.environment, 'Production')"
+        env:
+          ISOLATION_EXPECTED_COMMIT: ${{ github.event.deployment.sha }}
+        run: node scripts/preview/assert-isolated-db.mjs
       - name: Test normalized preview search contract
         run: npm run smoke:preview
