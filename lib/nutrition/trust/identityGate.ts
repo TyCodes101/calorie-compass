@@ -319,6 +319,10 @@ export function foodIdentityViolations(query: string, candidateName: string, can
   if (queryHas('regular') && candidateTokens.some((token) => ['diet', 'zero', 'light', 'sugarfree'].includes(token))) {
     violations.push({ code: 'VAR', detail: 'record is a diet variant' });
   }
+  if (queryHas('broccoli') && !queryHas('chinese', 'gai', 'lan')
+    && ((candidateTokens.includes('chinese') && candidateTokens.includes('broccoli')) || /\bgai lan\b/.test(candidateText))) {
+    violations.push({ code: 'VAR', detail: 'record is Chinese broccoli (gai lan)' });
+  }
   const headBase = headTokens.find((token) => flavorSensitiveHeads.has(token));
   if (headBase) {
     for (const flavor of flavors) {

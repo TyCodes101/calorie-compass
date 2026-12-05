@@ -11277,7 +11277,7 @@ export async function runMealAssistant(
     return finalizeResponse(buildDirectFoodEstimateResponse({
       input: workingInput,
       state,
-      items: [explicitMeal.item],
+      items: explicitMeal.items,
       intent: explicitMeal.replacesCurrentItem ? 'clarification_answer' : undefined,
       followUpMessage: mixedIntent.followUpMessage,
       context,

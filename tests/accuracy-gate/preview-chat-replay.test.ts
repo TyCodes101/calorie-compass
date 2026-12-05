@@ -58,4 +58,45 @@ describe('December 5 PR #95 preview chat failures', () => {
     expect(resolveExplicitMeal('a mini snickers and a banana', buildQaState())).toBeNull();
     expect(resolveExplicitMeal('the elite one', buildQaState())).toBeNull();
   });
+
+  it.each([
+    ['orange chicken plate with fried rice from panda', '', [
+      ['Panda Express Orange Chicken', 560, 'Verified'],
+      ['Panda Express Fried Rice', 610, 'Verified'],
+    ]],
+    ['panda express orange chicken and chow mein', '', [
+      ['Panda Express Orange Chicken', 560, 'Verified'],
+      ['Panda Express Chow Mein', 520, 'Verified'],
+    ]],
+    ['fish and chips at a pub', '', [
+      ['Battered Fried Fish', 550, 'Estimated'],
+      ['Chips (French Fries)', 450, 'Estimated'],
+    ]],
+    ['fish and chips', '', [
+      ['Battered Fried Fish', 450, 'Estimated'],
+      ['Chips (French Fries)', 350, 'Estimated'],
+    ]],
+    ['chik fil a sandwhich and waffle fries', '', [
+      ['Chick-fil-A Chicken Sandwich', 420, 'Verified'],
+      ['Chick-fil-A Waffle Fries', 420, 'Verified'],
+    ]],
+    ['about 2 cups with meat sauce', 'pasta', [
+      ['Pasta with Meat Sauce', 600, 'Estimated'],
+    ]],
+  ] as const)('replays the later preview case %s', async (message, previous, expected) => {
+    const classify = vi.fn(async () => { throw new Error('Explicit identity needs no model'); });
+    const state = buildQaState(previous ? {
+      previousUserMessage: previous,
+      currentMealItems: [mockItem('Pasta', 'cup', 220)],
+      pendingClarification: 'How much pasta?',
+    } : {});
+    const response = await runMealAssistant({ message, state, context: buildQaContext() }, {
+      classify,
+      resolveItemNutrition: async () => null,
+      generateAssistantReply: async () => null,
+    });
+    expect(response.meal.items.map((item) => [item.food_name, item.calories, item.confidence_label])).toEqual(expected);
+    expect(response.next_state.currentMealItems).toEqual(response.meal.items);
+    expect(classify).not.toHaveBeenCalled();
+  });
 });

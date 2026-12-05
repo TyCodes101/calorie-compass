@@ -223,6 +223,19 @@ describe('second live run findings', () => {
 });
 
 describe('third live run findings', () => {
+  it('keeps plain broccoli distinct from Chinese broccoli in a mixed meal', async () => {
+    const logged = await logWith('6 oz grilled chicken breast, 1 cup white rice, and a cup of broccoli', [
+      item('grilled chicken breast', 6, 'oz', { grams: 170, calories: 282, protein: 52, carbs: 0, fat: 7 }),
+      item('white rice', 1, 'cup', { grams: 158, calories: 200, protein: 4, carbs: 44, fat: 0 }),
+      item('broccoli', 1, 'cup', { grams: 156, calories: 55, protein: 4, carbs: 11, fat: 0 }),
+    ], {
+      broccoli: createQaItem({ food_name: 'Broccoli, Chinese, cooked', quantity: 156, unit: 'g', calories: 78, protein: 3, carbs: 9, fat: 4 }),
+    });
+    expect(logged.find((result) => /broccoli/i.test(result.food_name))).toMatchObject({
+      food_name: expect.stringMatching(/^broccoli$/i), calories: 55,
+    });
+  });
+
   it('holds generic reference records to a tighter window (3 eggs at 264)', async () => {
     const items = await logWith('3 eggs', [
       item('eggs', 3, 'large', { grams: 150, calories: 216, protein: 19, carbs: 1, fat: 15 }),

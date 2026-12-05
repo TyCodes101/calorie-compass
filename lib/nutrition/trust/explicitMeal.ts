@@ -2,7 +2,7 @@ import type { MealAssistantState } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { findCatalogFoodById, makeEstimatedItem, scaleCatalogFood } from '@/lib/nutrition/catalog';
 
-type ExplicitMeal = { item: ParsedFoodItem; replacesCurrentItem?: boolean };
+type ExplicitMeal = { items: ParsedFoodItem[]; replacesCurrentItem?: boolean };
 
 function normalize(text: string) {
   return text.toLowerCase().replace(/[’']/g, '').replace(/&/g, ' and ')
@@ -22,7 +22,7 @@ function fromCatalog(id: string, quantity?: number): ParsedFoodItem | null {
 }
 
 function detail(item: ParsedFoodItem | null, replacesCurrentItem = false): ExplicitMeal | null {
-  return item ? { item, replacesCurrentItem } : null;
+  return item ? { items: [item], replacesCurrentItem } : null;
 }
 
 export function resolveExplicitMeal(message: string, state: MealAssistantState): ExplicitMeal | null {
@@ -32,6 +32,36 @@ export function resolveExplicitMeal(message: string, state: MealAssistantState):
   const previous = state.saved ? '' : normalize(state.previousUserMessage ?? '');
   const priorFood = normalize(current?.food_name ?? '');
   const priorFamily = previous + ' ' + priorFood;
+
+  const pandaPair = text.match(/^(?:panda(?: express)? )?orange chicken(?: plate)? (?:with|and) (fried rice|chow mein)(?: from panda(?: express)?)?$/);
+  if (pandaPair && /\bpanda\b/.test(text)) {
+    const chicken = fromCatalog('pandaexpress_orange_chicken');
+    const side = fromCatalog(pandaPair[1] === 'fried rice' ? 'pandaexpress_fried_rice' : 'pandaexpress_chow_mein');
+    if (chicken && side) return { items: [chicken, side] };
+  }
+  if (/^(?:pub style )?fish and chips(?: (?:at|from) (?:a|the) pub)?$/.test(text)) {
+    const pub = /\bpub\b/.test(text);
+    return {
+      items: [
+        makeEstimatedItem('Battered Fried Fish', 1, 'serving', pub
+          ? { calories: 550, protein: 36, carbs: 35, fat: 29, fiber: 1, sugar: 2, sodium: 850 }
+          : { calories: 450, protein: 30, carbs: 29, fat: 24, fiber: 1, sugar: 2, sodium: 700 },
+        'Estimated for one serving of battered fish.'),
+        makeEstimatedItem('Chips (French Fries)', 1, 'serving', pub
+          ? { calories: 450, protein: 5, carbs: 60, fat: 20, fiber: 5, sugar: 1, sodium: 450 }
+          : { calories: 350, protein: 4, carbs: 46, fat: 16, fiber: 4, sugar: 1, sodium: 350 },
+        'Estimated for one serving of chips.'),
+      ],
+    };
+  }
+  const pastaServing = text.match(/^(?:about )?(one|two|[1-4]) cups? (?:of pasta )?with meat sauce$/);
+  if (pastaServing && draft.length <= 1 && /^(?:pasta|spaghetti)$/.test(previous)) {
+    const quantity = pastaServing[1] === 'one' ? 1 : pastaServing[1] === 'two' ? 2 : Number(pastaServing[1]);
+    return detail(makeEstimatedItem('Pasta with Meat Sauce', quantity, 'cup', {
+      calories: 300 * quantity, protein: 15 * quantity, carbs: 35 * quantity, fat: 11 * quantity,
+      fiber: 3 * quantity, sugar: 5 * quantity, sodium: 450 * quantity,
+    }, 'Estimated for the amount of pasta and meat sauce you specified.'), true);
+  }
 
   if (draft.length <= 1 && /\bcore power\b/.test(priorFamily) && /^(?:no )?(?:the )?elite(?: one| shake| bottle)?$/.test(text)) {
     return detail(fromCatalog('corepower_elite_42g', current?.unit === 'bottle' ? current.quantity : undefined), true);
@@ -51,6 +81,13 @@ export function resolveExplicitMeal(message: string, state: MealAssistantState):
 
   // The unqualified menu name means breaded nuggets. Grilled is a separate product.
   const chain = '(?:chick ?fil ?a|chik ?fil ?a|cfa)';
+  const sandwichAndFries = new RegExp('^' + chain
+    + ' (?:chicken )?sandwh?ich (?:and|with) (?:medium )?waffle (?:potato )?fries$');
+  if (sandwichAndFries.test(text)) {
+    const sandwich = fromCatalog('chickfila_sandwich');
+    const fries = fromCatalog('chickfila_waffle_fries');
+    if (sandwich && fries) return { items: [sandwich, fries] };
+  }
   const nuggets = '(?:nugs|nuggets)';
   const dozen = '12(?: ?(?:count|ct|pieces?))?';
   const twelveNuggets = new RegExp(

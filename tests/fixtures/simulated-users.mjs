@@ -42,7 +42,7 @@ export const simulatedUsers = [
     { text: 'small fries', items: [f('fries', 220, 400)] },
   ] },
   { id: 'u008', who: 'mall food court', meals: [
-    { text: 'panda express orange chicken and chow mein', items: [f('orange chicken', 440, 530), f('chow mein', 480, 620)] },
+    { text: 'panda express orange chicken and chow mein', items: [f('orange chicken', 550, 570), f('chow mein', 480, 620)] },
   ] },
   { id: 'u009', who: 'costco member', meals: [
     { text: 'costco hot dog and a soda', items: [f('hot dog', 540, 600), f('soda|cola|coke|pepsi', 100, 300)] },

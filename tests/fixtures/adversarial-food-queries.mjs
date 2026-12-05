@@ -506,7 +506,8 @@ export const chatCases = [
   { id: 'c091', text: 'combo plate at a mexican restaurant with an enchilada a taco rice and beans', items: [f('enchilada', 200, 500), f('taco', 150, 350), f('rice', 150, 400), f('bean', 120, 400)], total: [800, 1600] },
   { id: 'c092', text: 'chicken alfredo at olive garden', items: [f('alfredo', 1100, 1700)] },
   { id: 'c093', text: 'general tsos chicken from the chinese place', items: [f("tso", 800, 1600)] },
-  { id: 'c094', text: 'orange chicken plate with fried rice from panda', items: [f('orange chicken', 440, 530), f('fried rice', 450, 560)] },
+  // Panda Express lists 560 kcal for the standard entree and 610 for the full fried rice side.
+  { id: 'c094', text: 'orange chicken plate with fried rice from panda', items: [f('orange chicken', 550, 570), f('fried rice', 600, 620)] },
   { id: 'c095', text: 'pho from a vietnamese restaurant', items: [f('pho', 350, 900)] },
   { id: 'c096', text: 'gyro platter', items: [f('gyro|platter', 700, 1400)] },
   { id: 'c097', text: 'fish and chips at a pub', items: [f('fish', 400, 1100), f('chip|fries', 300, 700)], total: [800, 1600] },
