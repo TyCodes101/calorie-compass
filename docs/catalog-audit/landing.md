@@ -32,3 +32,17 @@ The test stages the exact PR #96 catalog in a temporary directory, runs the comm
 - Run the preview adversarial search and chat checks, then the user simulations. Wait for each run to finish before starting the next.
 
 No existing test expectations were changed in the draft. The monthly refresh schedule awaits landing.
+## Draft verification
+
+| Check | Result |
+|---|---|
+| Lint and TypeScript | Passed |
+| Full Vitest suite | 4,148 tests passed |
+| Accuracy gate | 572 tests passed |
+| Food release checks | Passed |
+| Main-branch catalog and candidate audit | Passed |
+| Exact PR #96 snapshot before landing | Found the expected In-N-Out source drift |
+| Staged catalog quality and repeat application | Passed |
+| Production build | Passed with migration deployment disabled |
+| Tracked-file secret scan | Passed |
+| Live adversarial search, chat and simulations | Deferred until Phase 8 lands |
