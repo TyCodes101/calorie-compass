@@ -9,8 +9,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/custom-foods', () => ({ getCustomFoods: mocks.getCustomFoods }));
 vi.mock('@/lib/reusable-meals', () => ({ getReusableMealLibrary: mocks.getReusableMealLibrary }));
 vi.mock('@/lib/food-intelligence/engine', () => ({ searchFoodIntelligence: mocks.searchFoodIntelligence }));
+vi.mock('@/lib/rate-limit/route', () => ({ guardRoute: vi.fn().mockResolvedValue(null) }));
 
 import { GET } from '@/app/api/food-search/route';
+import { guardRoute } from '@/lib/rate-limit/route';
 
 const responseBody = {
   query: 'Kit',
@@ -59,6 +61,18 @@ describe('food search route diagnostics', () => {
     const body = await response.json();
 
     expect(body).not.toHaveProperty('pipeline_debug');
-    expect(mocks.searchFoodIntelligence).toHaveBeenCalledWith(expect.anything(), undefined);
+    expect(mocks.searchFoodIntelligence).toHaveBeenCalledWith(expect.anything(), { search: expect.objectContaining({ diagnostics: undefined }) });
+  });
+
+  it('charges the AI budget only when search actually calls the resolver', async () => {
+    const guard = vi.mocked(guardRoute);
+    guard.mockClear();
+    await GET(new Request('http://localhost/api/food-search?q=Kit'));
+    expect(guard.mock.calls.filter(([, policy]) => policy === 'ai')).toHaveLength(0);
+
+    const options = mocks.searchFoodIntelligence.mock.calls.at(-1)?.[1] as { search: { ai: { resolveQuery: (input: { rawQuery: string }) => Promise<unknown> } } };
+    await options.search.ai.resolveQuery({ rawQuery: 'Kit' });
+    await options.search.ai.resolveQuery({ rawQuery: 'Kit' });
+    expect(guard.mock.calls.filter(([, policy]) => policy === 'ai')).toHaveLength(1);
   });
 });

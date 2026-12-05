@@ -875,7 +875,7 @@ function foodSearchAiTimeoutMs() {
   return Number.isFinite(parsed) && parsed >= 500 && parsed <= 10_000 ? Math.round(parsed) : 2_500;
 }
 
-async function defaultResolveQuery(input: { rawQuery: string }) {
+export async function defaultResolveQuery(input: { rawQuery: string }) {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) return null;
 
@@ -905,7 +905,7 @@ async function defaultResolveQuery(input: { rawQuery: string }) {
   return parsed.success ? parsed.data : null;
 }
 
-async function defaultRankCandidates(input: FoodSearchRankingInput) {
+export async function defaultRankCandidates(input: FoodSearchRankingInput) {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) return null;
 
@@ -949,10 +949,11 @@ async function resolveWithCache(rawQuery: string, ai: FoodSearchAiClient | undef
     const output = await resolver({ rawQuery });
     const parsed = resolverOutputSchema.safeParse(output);
     const resolved = parsed.success ? parsed.data : null;
-    resolverCache.set(key, resolved);
+    // Only remember real answers. A timeout, a rate-limited request or AI being off returns null,
+    // and caching that would turn the resolver off for this query until the server restarts.
+    if (resolved) resolverCache.set(key, resolved);
     return resolved;
   } catch {
-    resolverCache.set(key, null);
     return null;
   }
 }
@@ -1229,10 +1230,9 @@ async function rankWithCache(
     const output = await ranker(input);
     const parsed = rankingOutputSchema.safeParse(output);
     const ranking = parsed.success ? parsed.data : null;
-    rankingCache.set(key, ranking);
+    if (ranking) rankingCache.set(key, ranking);
     return ranking;
   } catch {
-    rankingCache.set(key, null);
     return null;
   }
 }
@@ -1299,6 +1299,170 @@ export function enforceFoodIdentity(query: string, results: FoodSearchResult[]) 
     };
   });
   return [...clean, ...flagged];
+}
+
+/** Calories that can't come from the record's own macros (Funyuns: 68 kcal with 14 g carbs and 5 g fat). */
+export function hasImpossibleMacros(row: { calories: number; protein: number; carbs: number; fat: number }) {
+  const kcal = Number(row.calories) || 0;
+  const protein = Number(row.protein) || 0;
+  const macroKcal = 4 * protein + 4 * (Number(row.carbs) || 0) + 9 * (Number(row.fat) || 0);
+  if (macroKcal < 40) return false;
+  // Fiber and sugar alcohols pull honest labels ~15-20% under 4/4/9; never below 80%, and protein
+  // alone can never exceed the total.
+  return kcal + 10 < macroKcal * 0.8 || 4 * protein > kcal + 5;
+}
+
+function fuzzyContains(haystack: string, needle: string) {
+  // Short needles hide inside unrelated words ("ikes" in "jerseymikes"), so only long ones count.
+  if (needle.length < 6) return false;
+  if (haystack.includes(needle)) return true;
+  // Two edits (a swapped pair: "mcdonlads") only for long needles.
+  const allowed = needle.length >= 8 ? 2 : 1;
+  for (let length = needle.length - 1; length <= needle.length + 1; length += 1) {
+    for (let start = 0; start + length <= haystack.length; start += 1) {
+      if (editDistance(haystack.slice(start, start + length), needle) <= allowed) return true;
+    }
+  }
+  return false;
+}
+
+/** Loose coverage for typos and half-typed words: "chikfila nugs" covers "Chick-fil-A Nuggets". */
+function looselyCovers(queryToken: string, candidateTokens: string[], candidateCompact: string) {
+  const root = queryToken.length > 3 ? queryToken.replace(/s$/, '') : queryToken;
+  return candidateTokens.some((token) => token === queryToken
+    || (root.length >= 3 && token.startsWith(root))
+    || (token.length >= 3 && queryToken.startsWith(token) && queryToken.length - token.length <= 2)
+    || fuzzyTokenMatches(queryToken, token)
+    || (queryToken.length >= 7 && Math.abs(queryToken.length - token.length) <= 1 && editDistance(queryToken, token) <= 2))
+    || fuzzyContains(candidateCompact, queryToken);
+}
+
+/** Query words that only describe size, amount or a generic food class. */
+const looseCoverageFillers = new Set([
+  ...queryStopTokens, 'my', 'some', 'small', 'medium', 'large', 'big', 'little', 'regular', 'extra',
+  'bar', 'bars', 'candy', 'drink', 'shake', 'snack', 'protein', 'sauce', 'original', 'classic', 'flavor',
+  'flavored', 'size', 'box', 'pack', 'packet', 'bottle', 'piece', 'pieces', 'fillet', 'filet', 'portion',
+]);
+
+/**
+ * Last check before the list leaves search, run on every phrasing of the query (what the user typed,
+ * the deterministic normalization and the AI resolver's) so a typo doesn't count against a record:
+ * - A record that covers half or less of the distinctive words is a different food and is dropped
+ *   ("Mike and Ikes" is not Jersey Mike's Turkey Sub; "white claw" is not white bread). An empty
+ *   list beats a wrong one.
+ * - A record that fails the identity firewall stays, but marked for review and below clean ones.
+ * - A record whose label math is impossible is marked for review.
+ * The last word may be half typed, so it counts as covered by any record word it starts.
+ */
+export function gateFoodSearchResults(phrasings: string[], results: FoodSearchResult[]) {
+  const queries = [...new Set(phrasings.map((phrase) => phrase.trim()).filter((phrase) => phrase.length >= 2))];
+  if (!queries.length || !results.length || /^\d{8,14}$/.test(queries[0] ?? '')) return results;
+
+  const kept: FoodSearchResult[] = [];
+  const coveredOnlyByRewrite = new Set<FoodSearchResult>();
+  let anyCoveredByRawQuery = false;
+  for (const result of results) {
+    if (identityExempt(result)) {
+      kept.push(result);
+      continue;
+    }
+    let fullPhrasing: string | null = null;
+    const candidateText = `${result.brand ?? ''} ${result.restaurant ?? ''} ${result.name}`;
+    const candidateTokens = tokens(candidateText);
+    const candidateCompact = compactSearchText(candidateText);
+    const aliases = catalogAliasesById.get(result.id) ?? [];
+
+    // full: every distinctive word is covered under some phrasing. partial: most are (3+ words).
+    let coverage: 'full' | 'partial' | 'none' = 'none';
+    for (const query of queries) {
+      const words = tokens(query).filter((token) => !looseCoverageFillers.has(token));
+      // Only the user's own words may be all filler ("protein shake"); an AI alias like "candy" can't vouch.
+      if (!words.length) {
+        if (query === queries[0]) coverage = 'full';
+        continue;
+      }
+      // "Kit kat" is "KitKat"; "mcdonlads" is a typo of one word.
+      const compactWords = words.join('');
+      const hits = compactWords.length >= 4 && (candidateCompact.includes(compactWords) || (words.length === 1 && fuzzyContains(candidateCompact, compactWords)))
+        ? words
+        : words.filter((word, index) => looselyCovers(word, candidateTokens, candidateCompact)
+          || (index === words.length - 1 && word.length >= 2 && candidateTokens.some((token) => token.startsWith(word)))
+          || aliases.some((alias) => looselyCovers(word, tokens(alias), compactSearchText(alias))));
+      if (hits.length === words.length) {
+        // "mike" alone names part of "Jersey Mike's", not one of its sandwiches.
+        const brandWords = tokens(`${result.brand ?? ''} ${result.restaurant ?? ''}`).filter((token) => token.length > 1);
+        const nameWords = tokens(result.name).filter((token) => !brandWords.includes(token));
+        const onlyPartOfBrand = brandWords.length > 1
+          && !words.some((word) => looselyCovers(word, nameWords, compactSearchText(nameWords.join(' '))))
+          && !brandWords.every((brandWord) => words.some((word) => looselyCovers(word, [brandWord], brandWord)));
+        coverage = onlyPartOfBrand ? 'partial' : 'full';
+        if (coverage === 'full') {
+          fullPhrasing = query;
+          break;
+        }
+        continue;
+      }
+      if (words.length >= 3 && hits.length / words.length > 0.5) coverage = 'partial';
+    }
+    if (coverage === 'none') continue;
+
+    // The strict firewall's form/brand rules are for auto-logging a single record; in a list the
+    // user picks from, only a different version, preparation or a dropped "no ..." needs a flag.
+    const phrasingsWithPrefix = queries.map((query) => {
+      const words = normalizeSearchText(query).split(' ');
+      const last = words[words.length - 1] ?? '';
+      const completion = last.length >= 2 ? candidateTokens.find((token) => token.startsWith(last) && token !== last) : undefined;
+      return completion ? [...words.slice(0, -1), completion].join(' ') : query;
+    });
+    const brand = result.brand ?? result.restaurant;
+    const versionViolations = phrasingsWithPrefix
+      .map((query) => foodIdentityViolations(query, result.name, brand).filter((violation) =>
+        ['PREP', 'MOD'].includes(violation.code)
+        || (violation.code === 'VAR' && !violation.detail.endsWith(' flavored'))))
+      .reduce((fewest, next) => (next.length < fewest.length ? next : fewest));
+    const identityClean = coverage === 'full' && !versionViolations.length;
+    const impossible = hasImpossibleMacros(result);
+    if (identityClean && !impossible) {
+      if (fullPhrasing === queries[0]) anyCoveredByRawQuery = true;
+      else coveredOnlyByRewrite.add(result);
+      kept.push(result);
+      continue;
+    }
+    const reason = impossible
+      ? "This record's calories don't add up from its protein, carbs and fat. Check the label before saving."
+      : identityReviewReason(versionViolations) ?? "This record may not be the food you named. Check it's the right item before saving.";
+    kept.push({
+      ...result,
+      needsReview: true,
+      reason,
+      items: result.items.map((item) => ({
+        ...item,
+        confidence_label: item.confidence_label === 'Estimated' ? 'Estimated' as const : 'Needs Review' as const,
+        review_status: 'required' as const,
+        notes: [item.notes, reason].filter(Boolean).join(' '),
+      })),
+    });
+  }
+  // "Peter Pan peanut butter" is rewritten to "peanut butter"; when other records match the words the
+  // user typed, one that only matches the rewrite (Jif) is a different brand, not the food they named.
+  const gated = anyCoveredByRawQuery
+    ? kept.map((result) => (coveredOnlyByRewrite.has(result) ? flagForReview(result, "This may be a different brand or product from the one you named. Check it before saving.") : result))
+    : kept;
+  return [...gated.filter((result) => !result.needsReview || identityExempt(result)), ...gated.filter((result) => result.needsReview && !identityExempt(result))];
+}
+
+function flagForReview(result: FoodSearchResult, reason: string): FoodSearchResult {
+  return {
+    ...result,
+    needsReview: true,
+    reason,
+    items: result.items.map((item) => ({
+      ...item,
+      confidence_label: item.confidence_label === 'Estimated' ? 'Estimated' as const : 'Needs Review' as const,
+      review_status: 'required' as const,
+      notes: [item.notes, reason].filter(Boolean).join(' '),
+    })),
+  };
 }
 
 function buildEstimatedFallback(query: string, resolver: FoodSearchResolverOutput | null): FoodSearchResult | null {
@@ -1468,6 +1632,14 @@ export async function buildFoodSearchResponse(
     favoriteMeals: input.favoriteMeals,
     recentMeals: input.recentMeals,
   }).slice(0, 10);
+
+  results = gateFoodSearchResults([
+    query,
+    deterministicQuery.matchedQuery ?? '',
+    deterministicQuery.searchText ?? '',
+    resolver?.normalizedQuery ?? '',
+    ...(resolver?.aliases ?? []),
+  ], results);
 
   if (!results.length && resolver?.shouldAskClarification && resolver.clarificationQuestion) {
     return {

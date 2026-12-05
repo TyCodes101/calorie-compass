@@ -97,3 +97,20 @@ describe('food shorthand', () => {
     expect(expandFoodShorthand('mojo pork')).toBe('mojo pork');
   });
 });
+
+describe('bare product names', () => {
+  it('says what a brand-only message is, so the parser logs it instead of asking', async () => {
+    const { expandFoodShorthand } = await import('@/lib/ai/messageAmounts');
+    expect(expandFoodShorthand('celsius')).toBe('1 can of Celsius Energy Drink');
+    expect(expandFoodShorthand('ensure max protein')).toBe('1 bottle of Ensure Max Protein Shake');
+    expect(expandFoodShorthand('a celsius')).toBe('1 can of Celsius Energy Drink');
+    expect(expandFoodShorthand('celsius and a banana')).toBe('celsius and a banana');
+    expect(expandFoodShorthand('chicken and rice')).toBe('chicken and rice');
+  });
+
+  it('leaves a negative amount for the invalid-amount question', async () => {
+    const { expandFoodShorthand } = await import('@/lib/ai/messageAmounts');
+    expect(expandFoodShorthand('-1 celsius')).toBe('-1 celsius');
+    expect(expandFoodShorthand('- 1 ensure max protein')).toBe('- 1 ensure max protein');
+  });
+});

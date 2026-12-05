@@ -52,6 +52,7 @@ import { normalizeServingUnit as normalizeNutritionServingUnit, scaleNutritionIt
 import { buildLearnedFoodItem, isLearnedFoodItem, type LearnedFood } from '@/lib/nutrition/learnedFoods';
 import { splitHomemadeDish } from '@/lib/nutrition/homemadeDishes';
 import { applyStandardPortion } from '@/lib/nutrition/standardPortions';
+import { withPlausibleCount } from '@/lib/nutrition/countSanity';
 import { findMissingNamedToppings } from '@/lib/nutrition/namedToppings';
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
 
@@ -10210,7 +10211,7 @@ function brandedProteinMatches(item: MealAssistantItem, resolved: ParsedFoodItem
 }
 
 function buildModelEstimateItem(item: MealAssistantItem, reason: string): ParsedFoodItem | null {
-  const estimate = withConsistentEstimate(item).estimate;
+  const estimate = withPlausibleCount(withConsistentEstimate(item)).estimate;
   if (!estimate) return null;
   const cleanItem = removeInternalGuardrailModifiers(item);
   const brand = cleanItem.brand?.trim();
@@ -10386,7 +10387,7 @@ type PreparedLookupItems = {
 function prepareItemsForLookup(items: MealAssistantItem[], message: string, learnedFoods: LearnedFood[] = []): PreparedLookupItems {
   const prepared: PreparedLookupItems = { items: [], learned: new Map(), notes: new Map() };
   for (const rawItem of items) {
-    const item = withConsistentEstimate(rawItem);
+    const item = withPlausibleCount(withConsistentEstimate(rawItem));
     const cleanItem = removeInternalGuardrailModifiers(item);
     const learnedItem = item.action === 'remove' ? null : buildLearnedFoodItem(cleanItem, learnedFoods);
     if (learnedItem) {

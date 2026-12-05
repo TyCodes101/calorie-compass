@@ -116,7 +116,7 @@ describe('universal Food Intelligence Engine', () => {
       searchCandidates: vi.fn().mockResolvedValue([
         response(item({ food_name: 'KitKat Milk Chocolate', calories: 210 })),
         response(item({ food_name: 'KitKat King Size', quantity: 1, unit: 'package', calories: 420 })),
-        response(item({ food_name: 'KitKat Mini', calories: 90 })),
+        response(item({ food_name: 'KitKat Mini', calories: 90, protein: 1, carbs: 12, fat: 5 })),
         response(item({ food_name: 'KitKat White Creme', calories: 220 })),
       ]),
     };

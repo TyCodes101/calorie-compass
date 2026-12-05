@@ -80,8 +80,25 @@ function extractProteinSignal(text: string) {
   return value >= 20 && value <= 50 ? value : null;
 }
 
+const flavorWords = new Set([
+  'chocolate', 'vanilla', 'strawberry', 'cream', 'caramel', 'peanut', 'mint', 'birthday', 'cinnamon', 'banana',
+  'coffee', 'mocha', 'cherry', 'lemon', 'blueberry', 'raspberry', 'coconut', 'almond', 'maple', 'honey', 'chip',
+  'nacho', 'bbq', 'ranch', 'cheddar', 'sour', 'salted', 'pumpkin', 'cake', 'brownie', 'smores', 'fudge', 'orange',
+]);
+
+/** "Quest cookies and cream" is not the "Quest Chocolate Chip Cookie": each names a flavor the other lacks. */
+function flavorConflict(food: CatalogFoodRecord, normalizedQuery: string) {
+  const queryWords = new Set(normalizedQuery.split(' '));
+  const foodWords = new Set(normalizeSearchText(food.canonicalName).split(' '));
+  const foodFlavors = [...foodWords].filter((word) => flavorWords.has(word));
+  if (!foodFlavors.length) return false;
+  const queryFlavors = [...queryWords].filter((word) => flavorWords.has(word));
+  return queryFlavors.some((word) => !foodWords.has(word)) && foodFlavors.some((word) => !queryWords.has(word));
+}
+
 function scoreCatalogFoodMatch(food: CatalogFoodRecord, text: string, brand?: string | null): CatalogFoodMatch | null {
   const normalized = normalizeSearchText(text);
+  if (flavorConflict(food, normalized)) return null;
   const aliasScores = food.aliases.map((alias) => {
     const normalizedAlias = normalizeSearchText(alias);
     const exactAlias = normalizedAlias === normalized;

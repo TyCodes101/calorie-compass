@@ -323,6 +323,12 @@ function buildBrandedPackagedSearch(text: string) {
   return null;
 }
 
+const genericCompoundWords = new Set([
+  'some', 'small', 'medium', 'large', 'big', 'little', 'side', 'order', 'bag', 'bowl', 'cup', 'cups', 'plate',
+  'serving', 'servings', 'handful', 'piece', 'pieces', 'slice', 'slices', 'scoop', 'scoops', 'bar', 'bars',
+  'tbsp', 'tablespoon', 'tablespoons', 'tsp', 'g', 'oz', 'of', 'plain', 'regular', 'normal', 'few', 'couple', 'potato', 'salted', 'unsalted',
+]);
+
 function detectCompoundFood(text: string) {
   const brandedPackaged = buildBrandedPackagedSearch(text);
   if (brandedPackaged) {
@@ -330,7 +336,16 @@ function detectCompoundFood(text: string) {
   }
 
   for (const definition of compoundFoodDefinitions) {
-    if (definition.pattern.test(text)) {
+    const match = text.match(definition.pattern);
+    if (match) {
+      // "peter pan peanut butter" and "stacys pita chips" name a product: search all of it, not "peanut butter".
+      const leftover = `${text.slice(0, match.index)} ${text.slice((match.index ?? 0) + match[0].length)}`
+        .split(' ')
+        .filter((word) => word && !genericCompoundWords.has(word) && !/^\d/.test(word));
+      if (leftover.length) {
+        const searchText = text.replace(definition.pattern, definition.baseSearch).replace(/\s+/g, ' ').trim();
+        return { searchText, matchedQuery: titleCase(searchText), unitHint: definition.unitHint };
+      }
       return {
         searchText: definition.baseSearch,
         matchedQuery: definition.matched,
