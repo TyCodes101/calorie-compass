@@ -6,7 +6,7 @@
 // For each allowlisted source (data/restaurant-ingest/sources.json): checks terms flags and
 // robots.txt, fetches the document once, logged out, with an identifying User-Agent and a pause
 // between requests, extracts text with `pdftotext -layout`, parses rows, runs the label check, and
-// writes a review diff against data/restaurant-nutrition.json. Nothing ships until a person reads
+// writes a review diff against the rows already in data/nutrition-catalog.json. Nothing ships until a person reads
 // the diff and runs again with --apply (or commits the reviewed file by hand).
 // Sources with `columns: null` only dump extracted text, so a person can set the columns first.
 
@@ -15,7 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 
-import { buildCandidates, diffMarkdown, diffRows, parseNutritionTable, robotsAllows, sourceMayBeFetched } from './core.mjs';
+import { applyCandidates, buildCandidates, diffMarkdown, diffRows, parseNutritionTable, robotsAllows, sourceMayBeFetched } from './core.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const args = process.argv.slice(2);
@@ -26,8 +26,13 @@ const option = (name) => {
 };
 
 const config = JSON.parse(readFileSync(path.join(root, 'data/restaurant-ingest/sources.json'), 'utf8'));
-const reviewedPath = path.join(root, 'data/restaurant-nutrition.json');
-const reviewed = existsSync(reviewedPath) ? JSON.parse(readFileSync(reviewedPath, 'utf8')) : { foods: [] };
+// Reviewed rows live in the verified catalog itself (so search, chat, menu scan and the DB sync all
+// use them), with per-row provenance in a sidecar file the catalog schema doesn't need to know about.
+const catalogPath = path.join(root, 'data/nutrition-catalog.json');
+const provenancePath = path.join(root, 'data/restaurant-ingest/provenance.json');
+let catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
+let provenance = existsSync(provenancePath) ? JSON.parse(readFileSync(provenancePath, 'utf8')) : {};
+const withProvenance = (row) => ({ ...row, ...(provenance[row.id] ?? {}) });
 const outDir = path.resolve(option('--out') ?? path.join(root, 'tmp/restaurant-ingest'));
 mkdirSync(outDir, { recursive: true });
 
@@ -79,16 +84,18 @@ for (const source of sources) {
     continue;
   }
 
-  const parsed = parseNutritionTable(text, source.columns);
+  const parsed = parseNutritionTable(text, source.columns, { variantRows: source.variantRows });
   const { accepted, rejected } = buildCandidates(source, parsed, { retrievedAt, sha256 });
-  const previous = reviewed.foods.filter((row) => row.sourceId === source.id);
+  const previous = catalog.foods.filter((row) => row.sourceId === source.id).map(withProvenance);
   const diff = diffRows(previous, accepted);
   summary.push(diffMarkdown(source, diff, rejected, parsed.skipped.length));
   writeFileSync(path.join(outDir, `${source.id}.candidates.json`), JSON.stringify({ accepted, rejected, skipped: parsed.skipped }, null, 2));
 
+  writeFileSync(path.join(outDir, `${source.id}.meta.json`), JSON.stringify({ sourceId: source.id, retrievedAt, sha256 }, null, 2));
+  console.log(`CANDIDATES ${JSON.stringify({ sourceId: source.id, retrievedAt, sha256, accepted })}`);
+
   if (flag('--apply')) {
-    const kept = reviewed.foods.filter((row) => row.sourceId !== source.id);
-    reviewed.foods = [...kept, ...accepted].sort((a, b) => a.id.localeCompare(b.id));
+    ({ catalog, provenance } = applyCandidates({ catalog, provenance }, source, accepted, { retrievedAt, sha256 }));
   }
 }
 
@@ -98,6 +105,7 @@ if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMA
 console.log(report);
 
 if (flag('--apply')) {
-  writeFileSync(reviewedPath, JSON.stringify({ ...reviewed, sources: config.sources.map(({ id, chain, url, termsUrl }) => ({ id, chain, url, termsUrl })) }, null, 2) + '\n');
-  console.log(`Wrote ${reviewed.foods.length} reviewed rows to data/restaurant-nutrition.json`);
+  writeFileSync(catalogPath, JSON.stringify(catalog, null, 2) + '\n');
+  writeFileSync(provenancePath, JSON.stringify(provenance, null, 2) + '\n');
+  console.log('Applied reviewed rows to data/nutrition-catalog.json and data/restaurant-ingest/provenance.json');
 }

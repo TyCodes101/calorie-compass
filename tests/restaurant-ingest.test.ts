@@ -125,3 +125,18 @@ describe('candidates and diff', () => {
     expect(diff.removed.map((row: { id: string }) => row.id)).toEqual(['testchain_gone']);
   });
 });
+
+describe('variant rows', () => {
+  it('names a variant after the base item above it', () => {
+    const { rows } = parseNutritionTable([
+      'Hamburger w/Onion    209   360   16   38   16',
+      'with mustard & ketchup instead of spread   202   300   16   38   10',
+      'Protein Style® (Bun replaced with Lettuce)   211   210   12   9   14',
+    ].join('\n'), ['servingGrams', 'calories', 'protein', 'carbs', 'fat'], { variantRows: '^(?:with |Protein Style)' });
+    expect(rows.map((row: { name: string }) => row.name)).toEqual([
+      'Hamburger w/Onion',
+      'Hamburger w/Onion with mustard & ketchup instead of spread',
+      'Hamburger w/Onion Protein Style (Bun replaced with Lettuce)',
+    ]);
+  });
+});

@@ -72,9 +72,13 @@ const NUMBER = /^(?:<\s*)?\d+(?:\.\d+)?$/;
  * `columns.length` numbers. Anything else (headers, footnotes, wrapped names, rows with a
  * missing or extra value) is reported as skipped, with the reason, and never guessed.
  */
-export function parseNutritionTable(text, columns) {
+export function parseNutritionTable(text, columns, options = {}) {
   const rows = [];
   const skipped = [];
+  // Some tables list variants under their base item ("with mustard & ketchup instead of spread"
+  // under "Hamburger w/Onion"). Those rows get the last base item's name in front.
+  const variantPattern = options.variantRows ? new RegExp(options.variantRows, 'i') : null;
+  let baseName = null;
   for (const rawLine of String(text).split(/\r?\n/)) {
     const line = rawLine.replace(/ /g, ' ').trimEnd();
     if (!line.trim()) continue;
@@ -93,8 +97,17 @@ export function parseNutritionTable(text, columns) {
       cells[cells.length - 1] = tail.join(' ');
       if (!cells[cells.length - 1]) cells.pop();
     }
-    const name = cells.join(' ').replace(/\s+/g, ' ').trim();
+    let name = cells.join(' ').replace(/[®™]/g, '').replace(/\s+/g, ' ').trim();
     if (!numbers.length) continue;
+    if (variantPattern && variantPattern.test(name)) {
+      if (!baseName) {
+        skipped.push({ line: line.trim(), reason: 'variant row with no base item above it' });
+        continue;
+      }
+      name = `${baseName} ${name}`;
+    } else if (name && numbers.length === columns.length) {
+      baseName = name;
+    }
     if (!name || !/[a-z]/i.test(name)) {
       skipped.push({ line: line.trim(), reason: 'no item name' });
       continue;
@@ -218,4 +231,33 @@ export function diffMarkdown(source, diff, rejected, skippedCount) {
     lines.push('<details><summary>Failed the label check</summary>', '', ...rejected.map((row) => `- ${row.name}: ${row.reason} (\`${row.line}\`)`), '', '</details>', '');
   }
   return lines.join('\n');
+}
+
+/**
+ * Puts reviewed rows into the verified catalog and their provenance into the sidecar file.
+ * Replaces every earlier row from the same source. Pure: returns new objects.
+ */
+export function applyCandidates({ catalog, provenance }, source, accepted, meta) {
+  const nextProvenance = { ...provenance };
+  for (const row of catalog.foods) if (row.sourceId === source.id) delete nextProvenance[row.id];
+  const rows = accepted.map(({ sourceUrl, retrievedAt, documentSha256, sourceLine, servingGrams, ...food }) => {
+    nextProvenance[food.id] = { sourceUrl, retrievedAt, documentSha256, sourceLine, servingGrams };
+    return { ...food, active: true };
+  });
+  const sourceRecord = {
+    id: source.id,
+    name: `${source.chain} official nutrition`,
+    sourceType: 'OFFICIAL_RESTAURANT',
+    brand: source.chain,
+    citation: source.url,
+    notes: `Ingested ${meta.retrievedAt} from the official document (sha256 ${meta.sha256.slice(0, 16)}); reviewed before merge.`,
+  };
+  return {
+    catalog: {
+      ...catalog,
+      sources: [...catalog.sources.filter((entry) => entry.id !== source.id), sourceRecord],
+      foods: [...catalog.foods.filter((row) => row.sourceId !== source.id), ...rows],
+    },
+    provenance: Object.fromEntries(Object.entries(nextProvenance).sort(([a], [b]) => a.localeCompare(b))),
+  };
 }

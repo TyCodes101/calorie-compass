@@ -16,9 +16,23 @@
       "termsUrl": "https://www.in-n-out.com/terms-and-conditions",
       "termsReviewed": true,
       "format": "pdf",
-      "columns": null,
+      "columns": [
+        "servingGrams",
+        "calories",
+        null,
+        "fat",
+        null,
+        null,
+        null,
+        "sodium",
+        "carbs",
+        "fiber",
+        "sugar",
+        "protein"
+      ],
       "automatedAccessAllowed": true,
-      "termsNote": "Reviewed 2026-12-05: no clause on automated access; content reuse needs consent, so only nutrition facts (numbers) are stored, never the PDF or its layout."
+      "termsNote": "Reviewed 2026-12-05: no clause on automated access; content reuse needs consent, so only nutrition facts (numbers) are stored, never the PDF or its layout.",
+      "variantRows": "^(?:with |Protein Style)"
     },
     {
       "id": "fiveguys_official",
