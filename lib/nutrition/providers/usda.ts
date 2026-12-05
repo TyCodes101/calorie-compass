@@ -1,3 +1,4 @@
+import { allowPreviewUsdaRequest } from './previewUsdaBudget';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import type { ParsedMealResponse } from '@/lib/ai/types';
 import { recordServingScaling } from '@/lib/ai/foodPipelineTrace';
@@ -436,6 +437,7 @@ function scoreUsdaFood(food: UsdaFood, searchText: string, brandHint: string | n
 }
 
 async function fetchJson<T>(url: string, init?: RequestInit, timeoutMs = 3500) {
+  if (!await allowPreviewUsdaRequest()) return null;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
