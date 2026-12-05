@@ -10986,6 +10986,49 @@ function reattachParserEstimates(decision: MealAssistantModelOutput, parserItems
 }
 
 // "Pancakes with syrup": a topping the person named but the parser folded away is logged as its own item.
+/**
+ * Size words expand to a stated portion before the parser reads the message ("a mini snickers" becomes
+ * "1 snickers Minis piece (about 9 g, 42 kcal)"). The parser sometimes drops it and names the full-size
+ * product. An item named by the words just before an "(about N g, M kcal)" note gets that portion back.
+ */
+export function applyStatedPortionNotes(items: MealAssistantItem[], message: string): MealAssistantItem[] {
+  const notes = [...message.matchAll(/((?:[\w'&-]+\s+){1,4})\(about (\d+(?:\.\d+)?) g, (\d+(?:\.\d+)?) kcal\)/gi)];
+  if (!notes.length) return items;
+  return items.map((item) => {
+    if (item.action !== 'add') return item;
+    const itemWords = new Set(normalizeBrandText(`${item.brand ?? ''} ${item.name}`).trim().split(' '));
+    for (const note of notes) {
+      const allWords = normalizeBrandText(note[1]!).trim().split(' ');
+      const measured = allWords.some((word) => /^(?:cups?|oz|ounces?|tbsp|tsp|slices?|bowls?|handfuls?|servings?)$/.test(word));
+      const words = allWords.filter((word) => word.length > 2 && !/^(?:pieces?|cups?|ounces?|tbsp|tsp|slices?|bowls?|handfuls?|servings?|the|and|with)$/.test(word));
+      const named = words.filter((word) => itemWords.has(word) || itemWords.has(word.replace(/s$/, '')));
+      if (!named.length) continue;
+      const sizeWords = words.filter((word) => !itemWords.has(word) && !itemWords.has(word.replace(/s$/, '')));
+      // A note after a measured amount ("8 cups of popcorn (about 88 g, ...)") is the whole amount.
+      const count = measured ? 1 : Math.max(1, Number(item.quantity) || 1);
+      const grams = Number(note[2]) * count;
+      const calories = Number(note[3]) * count;
+      const previous = item.estimate;
+      const factor = previous?.calories ? calories / previous.calories : 1;
+      if (previous && Math.abs(factor - 1) < 0.25) return item;
+      return {
+        ...item,
+        name: sizeWords.length ? `${item.name} ${sizeWords.join(' ')}` : item.name,
+        quantity: measured ? grams : count,
+        unit: measured ? 'g' : 'piece',
+        estimate: {
+          grams,
+          calories,
+          protein: Math.round((previous?.protein ?? 0) * factor * 10) / 10,
+          carbs: Math.round((previous?.carbs ?? 0) * factor * 10) / 10,
+          fat: Math.round((previous?.fat ?? 0) * factor * 10) / 10,
+        },
+      };
+    }
+    return item;
+  });
+}
+
 function addMissingNamedToppings(decision: MealAssistantModelOutput, message: string): MealAssistantModelOutput {
   if (
     !decision.should_lookup_nutrition
@@ -10997,7 +11040,7 @@ function addMissingNamedToppings(decision: MealAssistantModelOutput, message: st
   ) {
     return decision;
   }
-  const items = standardizeNamedToppingPortions(message, decision.items);
+  const items = standardizeNamedToppingPortions(message, applyStatedPortionNotes(decision.items, message));
   const missing = findMissingNamedToppings(message, items);
   if (!missing.length && items === decision.items) return decision;
   return { ...decision, items: [...items, ...missing] };

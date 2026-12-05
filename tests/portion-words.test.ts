@@ -5,7 +5,7 @@ import { expandPortionWords } from '@/lib/nutrition/trust/portionWords';
 
 describe('vague amounts become plain amounts (estimate, do not ask)', () => {
   it.each([
-    ['a lot of popcorn', '8 cups of popcorn'],
+    ['a lot of popcorn', '8 cups of popcorn (about 88 g, 440 kcal)'],
     ['a few chips', '1 handful of chips (about 10)'],
     ['a sliver of pie', 'half a slice of pie'],
     ['a large pizza by myself', 'a whole large pizza (8 slices)'],

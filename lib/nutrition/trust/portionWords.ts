@@ -9,7 +9,7 @@ type PortionRewrite = { pattern: RegExp; replace: string; source: string };
 
 export const portionRewrites: PortionRewrite[] = [
   // "a lot of popcorn": a big bowl, about 8 cups popped (USDA: 1 cup air-popped is 8 g).
-  { pattern: /\b(?:a lot of|lots of|tons of|a ton of|a whole lot of|a big bowl of)\s+popcorn\b/gi, replace: '8 cups of popcorn', source: 'USDA FNDDS popcorn cup = 8-11 g' },
+  { pattern: /\b(?:a lot of|lots of|tons of|a ton of|a whole lot of|a big bowl of)\s+popcorn\b/gi, replace: '8 cups of popcorn (about 88 g, 440 kcal)', source: 'USDA FNDDS popcorn cup = 8-11 g; oil-popped 500 kcal/100 g (the amount is a guess, so it logs as an estimate)' },
   { pattern: /\b(?:a lot of|lots of|tons of|a ton of)\s+(chips|fries|french fries)\b/gi, replace: '2 servings of $1', source: '2x the 1 oz / medium serving' },
   // "a few chips": about 10 chips, a third of a 1 oz serving.
   { pattern: /\b(?:a few|a couple|a handful of)\s+(chips|tortilla chips|potato chips|crackers|pretzels)\b/gi, replace: '1 handful of $1 (about 10)', source: '1 oz is ~15-28 chips' },

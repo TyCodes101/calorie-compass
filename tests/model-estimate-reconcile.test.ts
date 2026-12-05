@@ -434,6 +434,13 @@ describe('adversarial chat sweep findings', () => {
     expect(logged.confidence_label).toBe('Estimated');
   });
 
+  it('"a mini snickers" keeps the mini portion when the parser names the full bar', async () => {
+    const fullBar = item('Snickers Bar', 1, 'bar', { grams: 52, calories: 250, protein: 4, carbs: 33, fat: 12 }, 'Snickers');
+    const [logged] = await logWith('a mini snickers', [fullBar], { 'Snickers Bar': createQaItem({ food_name: 'Snickers Bar', quantity: 1, unit: 'bar', calories: 250 }) });
+    expect(logged.calories).toBeLessThan(60);
+    expect(logged.confidence_label).toBe('Estimated');
+  });
+
   it('still matches pork bacon and the flavor the person named', async () => {
     const bacon = item('bacon', 2, 'strip', { grams: 16, calories: 87, protein: 6, carbs: 0, fat: 7 });
     const [pork] = await logWith('2 strips of bacon', [bacon], { [bacon.name]: createQaItem({ food_name: 'Pork, cured, bacon, cooked', quantity: 2, unit: 'strip', calories: 86 }) });
@@ -469,5 +476,14 @@ describe('a follow-up that names a version of the item just logged', () => {
     const corePower = createQaItem({ food_name: 'Fairlife Core Power 26g Protein Shake', quantity: 1, unit: 'bottle', calories: 170 });
     const { classify } = await refine('the elite one', corePower, { 'Core Power elite': createQaItem({ food_name: 'Fairlife Core Power 26g Protein Shake', quantity: 1, unit: 'bottle', calories: 170 }) });
     expect(classify).toHaveBeenCalled();
+  });
+});
+
+describe('stated portion notes', () => {
+  it('"a lot of popcorn" logs the stated 8 cups as an estimate, not a 24 g match', async () => {
+    const small = item('popcorn', 24, 'g', { grams: 24, calories: 92, protein: 3, carbs: 19, fat: 1 });
+    const [logged] = await logWith('a lot of popcorn', [small], { popcorn: createQaItem({ food_name: 'Popcorn, air-popped, no butter added', quantity: 24, unit: 'g', calories: 92 }) });
+    expect(logged.calories).toBeGreaterThanOrEqual(250);
+    expect(logged.confidence_label).toBe('Estimated');
   });
 });
