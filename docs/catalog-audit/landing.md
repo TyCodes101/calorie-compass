@@ -64,3 +64,14 @@ The patch filters catalog rows using the original query before aliases, names or
 The previous Actions run covered Foundation, SR Legacy, FNDDS and Branded archives. Its matcher compared generic foods only when the catalog had a compatible 100 g reference. The continuation can now pair a reviewed description and preparation with a publisher portion and preserve the portion ID, nutrient IDs and JSON paths. Confirmed rows retain their existing nutrition within the requested rounding range. The test covers a correction, retention inside rounding, and ambiguity.
 
 The ready-to-run rules cover large eggs, cooked white rice, grilled chicken breast without skin, oatmeal cooked with water, and unsweetened almond milk. Banana, apple, corn on the cob, rice cake and bagel need a defensible size. Dry oats, cooked pasta, butter, bread, cheese, Greek yogurt, protein bars and whey powder need a definite preparation or product. No additional receipt has been established from the staged code. [USDA FoodData Central downloads](https://fdc.nal.usda.gov/download-datasets/)
+
+## Continuation verification
+
+| Check | Result |
+|---|---|
+| Food-reliability branch | 4,405 tests and 827 accuracy-gate cases passed |
+| Catalog draft | 4,156 tests and 580 accuracy-gate cases passed |
+| Both branches | Lint, typecheck, release-food tests, build with migrations disabled, and secret scan passed |
+| Staged catalog | 10 In-N-Out receipts, 117 estimated legacy rows and no unverified badge findings in the staged data |
+| Shared previews | Live gates and runtime landing deferred because the preview request paths can write to the shared production database |
+| Public archives and chain terms | Extended CI workflows prepared and tested offline. Publisher evidence still pending |
