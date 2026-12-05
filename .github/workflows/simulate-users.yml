@@ -25,6 +25,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: macromesh-live-food-verification
+  cancel-in-progress: false
+
 jobs:
   simulate-users:
     if: >-
@@ -46,6 +50,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Verify preview database isolation
+        if: >-
+          (github.event_name == 'deployment_status' && !contains(github.event.deployment_status.environment, 'Production')) ||
+          (github.event_name == 'workflow_dispatch' && github.event.inputs.base_url != 'https://calorie-compass-chi.vercel.app')
+        env:
+          ISOLATION_EXPECTED_COMMIT: ${{ github.event.deployment.sha }}
+        run: node scripts/preview/assert-isolated-db.mjs
       - name: Check opt-in
         id: optin
         run: |
@@ -74,13 +85,15 @@ jobs:
     strategy:
       fail-fast: false
       # Nightly runs one sweep at a time: concurrent sweeps trip Open Food Facts rate limits.
-      max-parallel: ${{ github.event_name == 'schedule' && 1 || 2 }}
+      max-parallel: 1
       matrix:
         sweep: [search, chat]
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
       SIM_BASE_URL: ${{ github.event.inputs.base_url || github.event.deployment_status.environment_url || 'https://calorie-compass-chi.vercel.app' }}
       SWEEP: ${{ matrix.sweep }}
+      SWEEP_ONLY: ${{ github.event.inputs.only }}
+      SWEEP_DIAGNOSTICS_TOKEN: ${{ secrets.SWEEP_DIAGNOSTICS_TOKEN }}
       SWEEP_SEARCH_INTERVAL_MS: ${{ github.event_name == 'schedule' && '15000' || '3500' }}
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
     steps:
@@ -90,6 +103,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Verify preview database isolation
+        if: >-
+          (github.event_name == 'deployment_status' && !contains(github.event.deployment_status.environment, 'Production')) ||
+          (github.event_name == 'workflow_dispatch' && github.event.inputs.base_url != 'https://calorie-compass-chi.vercel.app')
+        env:
+          ISOLATION_EXPECTED_COMMIT: ${{ github.event.deployment.sha }}
+        run: node scripts/preview/assert-isolated-db.mjs
       - name: Check opt-in
         id: optin
         run: |
@@ -100,7 +120,7 @@ jobs:
           fi
       - name: Run adversarial sweep
         # With suite=adversarial, `only` may name one sweep (search or chat) to skip the other.
-        if: steps.optin.outputs.run == 'true' && (github.event.inputs.only == '' || github.event.inputs.only == null || github.event.inputs.only == matrix.sweep)
+        if: steps.optin.outputs.run == 'true' && (github.event.inputs.only == '' || github.event.inputs.only == null || github.event.inputs.only == matrix.sweep || (github.event.inputs.only == 'failing' && matrix.sweep == 'search'))
         run: node scripts/sweep-adversarial.mjs
 
   # 10,000 most-scanned US branded foods from Open Food Facts. Offline: every food through the Food
@@ -174,6 +194,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Verify preview database isolation
+        if: >-
+          (github.event_name == 'deployment_status' && !contains(github.event.deployment_status.environment, 'Production')) ||
+          (github.event_name == 'workflow_dispatch' && github.event.inputs.base_url != 'https://calorie-compass-chi.vercel.app')
+        env:
+          ISOLATION_EXPECTED_COMMIT: ${{ github.event.deployment.sha }}
+        run: node scripts/preview/assert-isolated-db.mjs
       - uses: actions/download-artifact@v4
         with:
           name: branded-foods

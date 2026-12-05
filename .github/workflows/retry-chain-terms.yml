@@ -1,9 +1,5 @@
 name: Chain Terms Retry
 on:
-  push:
-    branches: [codex/catalog-receipts]
-    paths:
-      - 'scripts/catalog/retry-chain-terms.mjs'
   workflow_dispatch:
 permissions:
   contents: read

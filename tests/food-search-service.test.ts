@@ -78,6 +78,38 @@ describe('LLM-assisted food search service', () => {
     resetFoodSearchCaches();
   });
 
+  it('gates unrelated candidates even when the ranking model asks for clarification', async () => {
+    const rankCandidates = vi.fn(async () => ({
+      orderedCandidateIds: [],
+      bestCandidateId: null,
+      confidence: 0.5,
+      reason: null,
+      shouldAskClarification: true,
+      clarificationQuestion: 'Did you mean the candy?',
+    }));
+    const provider: NutritionLookupProvider = {
+      id: 'usda-fdc',
+      lookup: vi.fn(async () => null),
+      searchCandidates: vi.fn(async () => [
+        mealResponse(providerItem({ food_name: 'Milk, malted', provider_used: 'usda-fdc' }), 0.8),
+        mealResponse(providerItem({ food_name: 'Milk, malted, dry mix', provider_used: 'usda-fdc' }), 0.8),
+      ]),
+    };
+    const result = await buildFoodSearchResponse({
+      query: 'whoppers malted milk balls', customFoods: [], favoriteMeals: [], recentMeals: [],
+    }, {
+      catalogFoods: [],
+      providers: [provider],
+      ai: {
+        rankCandidates,
+        resolveQuery: async () => resolverOutput({ normalizedQuery: 'malted milk', category: 'branded' }),
+      },
+    });
+    expect(rankCandidates).toHaveBeenCalled();
+    expect(result.clarificationQuestion).toBe('Did you mean the candy?');
+    expect(result.results.every((candidate) => candidate.needsReview || candidate.estimated)).toBe(true);
+  });
+
   it('skips the OpenAI resolver when local catalog has a high-confidence exact match', async () => {
     const ai: FoodSearchAiClient = {
       resolveQuery: vi.fn(),
@@ -178,6 +210,7 @@ describe('LLM-assisted food search service', () => {
           carbs: 0,
           fat: 0,
           source_name: 'Coca-Cola nutrition reference',
+          source_brand: 'Coca-Cola',
           provider_used: 'brand-provider',
         }), 0.96);
       }),
@@ -197,6 +230,7 @@ describe('LLM-assisted food search service', () => {
       sourceLabel: 'Brand verified',
       needsReview: false,
       sourceName: 'Coca-Cola nutrition reference',
+      brand: 'Coca-Cola',
       providerId: 'brand-provider',
     });
   });
@@ -241,6 +275,26 @@ describe('LLM-assisted food search service', () => {
     expect(first.cache).toEqual({ resolverHit: false, rankingHit: false, selectedResultHit: false });
     expect(second.cache.resolverHit).toBe(true);
     expect(second.cache.rankingHit).toBe(true);
+  });
+
+  it('rechecks food identity on a cached resolver answer', async () => {
+    const resolveQuery = vi.fn(async () => resolverOutput({
+      normalizedQuery: 'pepsi', aliases: ['pepsi'], confidence: 0.95,
+    }));
+    const provider: NutritionLookupProvider = {
+      id: 'usda-test',
+      lookup: async ({ text }) => text === 'pepsi' ? mealResponse(providerItem({
+        food_name: 'Pepsi', source_brand: 'Pepsi', provider_used: 'usda-test', source_name: 'USDA FoodData Central',
+      })) : null,
+    };
+    const input = { query: 'coca cola', customFoods: [], favoriteMeals: [], recentMeals: [] };
+    const options = { ai: { resolveQuery }, providers: [provider], catalogFoods: [] };
+    for (const expectedCacheHit of [false, true]) {
+      const response = await buildFoodSearchResponse(input, options);
+      expect(response.cache.resolverHit).toBe(expectedCacheHit);
+      expect(response.results.some((result) => /pepsi/i.test(result.name) && !result.estimated && !result.needsReview)).toBe(false);
+    }
+    expect(resolveQuery).toHaveBeenCalledTimes(1);
   });
 
   it('lets ranking reorder candidates but never alter provider nutrition', async () => {

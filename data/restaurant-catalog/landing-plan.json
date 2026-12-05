@@ -1,5 +1,5 @@
 {
-  "catalogRef": "25e24f80937634de71d8e189c2bc620012241796",
+  "catalogRef": "2b0a44451a800d5e0a30f4ae03e024361414486d",
   "expectedBaseSha256": "5c01ec0a81414a3f477d455ceff0ec93105b6f4c61f347a124c0d27efd5e0be5",
   "estimateOnly": [
     "arbys_classic_roast_beef",
@@ -638,13 +638,6 @@
       ]
     },
     {
-      "id": "muscle_milk_protein_shake",
-      "patch": {},
-      "removeAliases": [
-        "musclemilk shake"
-      ]
-    },
-    {
       "id": "in_n_out_double_double",
       "patch": {
         "calories": 610,
@@ -1094,5 +1087,5 @@
       ]
     }
   },
-  "expectedResultSha256": "3e1d239c8c099c13f2bedc14e791591771034ac7539f56f918a3f239b4bade25"
+  "expectedResultSha256": "f6cfa505c200ccc1135d106850d7e1bef1b29a1ec667c7e00d71064ba493c096"
 }

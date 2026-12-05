@@ -170,6 +170,7 @@ export function buildProviderMealResponse(args: {
     is_trusted: candidate.isTrusted ?? true,
     source_type: 'GENERIC_REFERENCE' as const,
     source_name: candidate.sourceName,
+    source_brand: candidate.brand ?? undefined,
     confidence_label: candidate.confidenceLabel ?? (candidate.confidence < 0.72 ? 'Needs Review' as const : 'Matched' as const),
     match_type: candidate.exactRestaurantMatch
       ? 'exact_restaurant' as const

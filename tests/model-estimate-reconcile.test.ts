@@ -223,6 +223,19 @@ describe('second live run findings', () => {
 });
 
 describe('third live run findings', () => {
+  it('keeps plain broccoli distinct from Chinese broccoli in a mixed meal', async () => {
+    const logged = await logWith('6 oz grilled chicken breast, 1 cup white rice, and a cup of broccoli', [
+      item('grilled chicken breast', 6, 'oz', { grams: 170, calories: 282, protein: 52, carbs: 0, fat: 7 }),
+      item('white rice', 1, 'cup', { grams: 158, calories: 200, protein: 4, carbs: 44, fat: 0 }),
+      item('broccoli', 1, 'cup', { grams: 156, calories: 55, protein: 4, carbs: 11, fat: 0 }),
+    ], {
+      broccoli: createQaItem({ food_name: 'Broccoli, Chinese, cooked', quantity: 156, unit: 'g', calories: 78, protein: 3, carbs: 9, fat: 4 }),
+    });
+    expect(logged.find((result) => /broccoli/i.test(result.food_name))).toMatchObject({
+      food_name: expect.stringMatching(/^broccoli$/i), calories: 55,
+    });
+  });
+
   it('holds generic reference records to a tighter window (3 eggs at 264)', async () => {
     const items = await logWith('3 eggs', [
       item('eggs', 3, 'large', { grams: 150, calories: 216, protein: 19, carbs: 1, fat: 15 }),
@@ -412,6 +425,15 @@ describe('fifth live run findings', () => {
     expect(logged.calories).toBe(133);
   });
 
+  it('requires review when the parser supplies whole-milk yogurt without the user specifying it', async () => {
+    const [logged] = await logWith('greek yogurt with blueberries and granola', [
+      item('whole milk greek yogurt', 1, 'cup', { grams: 245, calories: 230, protein: 20, carbs: 9, fat: 11 }),
+    ], {
+      'whole milk greek yogurt': createQaItem({ food_name: 'Yogurt, Greek, whole milk, plain', quantity: 1, unit: 'cup', calories: 230 }),
+    });
+    expect(logged).toMatchObject({ confidence_label: 'Needs Review', review_status: 'required' });
+  });
+
   it('a database name that adds a fat level is not a match for the food the person named', async () => {
     const [logged] = await logWith('greek yogurt with blueberries', [
       { ...item('greek yogurt', 1, 'cup', { grams: 245, calories: 220, protein: 20, carbs: 9, fat: 11 }), databaseName: 'Yogurt, Greek, whole milk, plain' },
@@ -424,14 +446,16 @@ describe('fifth live run findings', () => {
 
 describe('adversarial chat sweep findings', () => {
   it.each([
-    ['a mini snickers', item('snickers', 1, 'mini', { grams: 9, calories: 42, protein: 0.6, carbs: 5, fat: 2 }, 'Snickers'), 'Snickers Bar', 250],
-    ['12 chick fil a nuggets', item('chick-fil-a nuggets', 12, 'count', { grams: 170, calories: 380, protein: 40, carbs: 16, fat: 17 }, 'Chick-fil-A'), 'Chick-fil-A Grilled Nuggets 8 Count', 130],
-    ['2 strips of bacon', item('bacon', 2, 'strip', { grams: 16, calories: 87, protein: 6, carbs: 0, fat: 7 }), 'Beef, bacon, cooked', 72],
-    ['quest cookies and cream bar', item('quest cookies and cream protein bar', 1, 'bar', { grams: 60, calories: 190, protein: 21, carbs: 22, fat: 8 }, 'Quest'), 'Quest Chocolate Chip Cookie', 250],
-  ])('"%s" never logs %s', async (message, parsed, recordName, kcal) => {
-    const [logged] = await logWith(message, [parsed], { [parsed.name]: createQaItem({ food_name: recordName as string, quantity: 1, unit: 'serving', calories: kcal as number }) });
+    ['a mini snickers', item('snickers', 1, 'mini', { grams: 9, calories: 42, protein: 0.6, carbs: 5, fat: 2 }, 'Snickers'), 'Snickers Bar', 250, /snickers minis/i, 43.33, 'Estimated'],
+    ['12 chick fil a nuggets', item('chick-fil-a nuggets', 12, 'count', { grams: 170, calories: 380, protein: 40, carbs: 16, fat: 17 }, 'Chick-fil-A'), 'Chick-fil-A Grilled Nuggets 8 Count', 130, /nuggets 12 count/i, 380, 'Verified'],
+    ['2 strips of bacon', item('bacon', 2, 'strip', { grams: 16, calories: 87, protein: 6, carbs: 0, fat: 7 }), 'Beef, bacon, cooked', 72, /bacon/i, 87, 'Estimated'],
+    ['quest cookies and cream bar', item('quest cookies and cream protein bar', 1, 'bar', { grams: 60, calories: 190, protein: 21, carbs: 22, fat: 8 }, 'Quest'), 'Quest Chocolate Chip Cookie', 250, /quest cookies & cream/i, 190, 'Verified'],
+  ] as const)('"%s" rejects the mismatched provider record', async (message, parsed, recordName, kcal, name, calories, label) => {
+    const [logged] = await logWith(message, [parsed], { [parsed.name]: createQaItem({ food_name: recordName, quantity: 1, unit: 'serving', calories: kcal }) });
     expect(logged.food_name).not.toBe(recordName);
-    expect(logged.confidence_label).toBe('Estimated');
+    expect(logged.food_name).toMatch(name);
+    expect(logged.calories).toBe(calories);
+    expect(logged.confidence_label).toBe(label);
   });
 
   it('"a mini snickers" keeps the mini portion when the parser names the full bar', async () => {

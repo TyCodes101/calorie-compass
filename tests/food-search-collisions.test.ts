@@ -1,6 +1,73 @@
 import { describe, expect, it } from 'vitest';
 
-import { gateFoodSearchResults, hasImpossibleMacros, type FoodSearchResult } from '@/lib/food-search';
+import { gateFoodSearchResults, hasImpossibleMacros, rankFoodSearchResultsByUserHistory, type FoodSearchResult } from '@/lib/food-search';
+
+import { brandLexicon, normalizeBrandText, recordHasBrand } from '@/lib/nutrition/trust/brandLexicon';
+
+it.each([
+  ["chick fil a sauce", "Chick-fil-A Chicken Sandwich", "Chick-fil-A"],
+  ["big mac sauce", "McDonald's Big Mac", "McDonald's"],
+  ["ranch", "Ranch Chicken Salad", null],
+  ["buffalo sauce", "Buffalo Wings", null],
+  ["polynesian sauce", "Chick-fil-A Chicken Sandwich", "Chick-fil-A"],
+  ["premier protein shake", "PREMIER WHITE MORSELS", "Nestlé"],
+  ["premier protein bar", "PREMIER WHITE BAKING BAR", "Nestlé"],
+  ["snickers bar", "Snickers Minis Chocolate Candy Bar", "Snickers"],
+  ["reese's cup", "Reese's Minis Peanut Butter Cups", "Reese's"],
+  ["reese's cup", "Reese's Big Cup", "Reese's"],
+  ["kit kat", "Kit Kat King Size", "KitKat"],
+])('excludes the conflicting food for %s even when a rewrite repeats it', (query, name, brand) => {
+  expect(gateFoodSearchResults([query, name], [record(name, { brand })])).toEqual([]);
+});
+
+it('preserves the requested sauce and full-phrase nutrition brand', () => {
+  const sauce = record("McDonald's Big Mac Sauce", { brand: "McDonald's" });
+  const shake = record('Premier Nutrition Cafe Latte High Protein Shake', { brand: 'Premier Nutrition' });
+  expect(gateFoodSearchResults(['big mac sauce'], [sauce])[0]?.needsReview).toBe(false);
+  expect(gateFoodSearchResults(['premier protein cafe latte'], [shake])[0]?.needsReview).toBe(false);
+});
+
+it('does not accept a multi-word brand from its first word alone', () => {
+  for (const entry of brandLexicon) {
+    const parts = normalizeBrandText(entry.canonical).trim().split(' ');
+    if (parts.length < 2) continue;
+    expect(recordHasBrand(entry, entry.canonical), entry.canonical).toBe(true);
+    expect(recordHasBrand(entry, parts[0]!), entry.canonical).toBe(false);
+  }
+});
+it.each([
+  ['Honey Nut Cheerios Protein', 'Honey Nut Cheerios', 'Cheerios'],
+  ['S&W Garbanzos Chick Peas', 'Organic Garbanzos Chick Peas', 'S&W'],
+])('requires review for a different packaged variant of %s', (query, name, brand) => {
+  const results = gateFoodSearchResults([query, name], [record(name, { brand })]);
+  expect(results.every((result) => result.needsReview || result.estimated)).toBe(true);
+});
+
+it('ranks the exact product name above a longer brand and name overlap', () => {
+  const query = 'Pure Pantry Roasted Tomato Sauce';
+  const exact = record(query, { brand: 'Pure Pantry' });
+  const different = record('Pure Pantry Roasted Tomato Sauce with Garlic', { brand: 'Pure Pantry' });
+  const [top] = rankFoodSearchResultsByUserHistory({
+    query,
+    results: [different, exact],
+    favoriteMeals: [],
+    recentMeals: [],
+  });
+  expect(top?.id).toBe(exact.id);
+});
+
+it.each([
+  ['Cinnabon classic roll', 'Roll, sweet, cinnamon bun, frosted', null],
+  ['spagetti', 'TOFU SHIRATAKI SPAGETTI', 'House Foods America Corporation'],
+  ['mike', "MIKE'S POPCORN, CHEESE POPCORN", "Mike's Popcorn, LLC"],
+  ['mike', "IRON MIKE'S HORSERADISH MUSTARD", 'Reed Legal Group, PLLC'],
+  ['caesar salad', 'Chicken or turkey caesar garden salad, no dressing', null],
+  ['caesar salad', 'Salad dressing, caesar dressing, regular', null],
+  ['one bar birthday cake', 'BIRTHDAY CAKE BAR, BIRTHDAY CAKE', 'Rexall Sundown, Inc.'],
+])('withholds confidence from the unrelated result for %s', (query, name, brand) => {
+  const results = gateFoodSearchResults([query], [record(name, { brand })]);
+  expect(results.every((result) => result.needsReview || result.estimated)).toBe(true);
+});
 
 // Wrong records production Food Search showed as verified matches in the Dec 2026 adversarial sweep
 // (tests/fixtures/adversarial-food-queries.mjs). Each must never be shown for that query.

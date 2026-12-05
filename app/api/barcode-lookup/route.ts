@@ -21,7 +21,9 @@ export async function GET(request: Request) {
     const lookup = await lookupBarcodeFoodIntelligence(barcode, {
       customFoods: await getCustomFoods(),
     });
-    return NextResponse.json(lookup.result ? { ...lookup, result: finalizeSearchResults([lookup.result])[0] } : lookup);
+    if (!lookup.result) return NextResponse.json(lookup);
+    const result = finalizeSearchResults([lookup.result])[0] ?? null;
+    return NextResponse.json({ ...lookup, found: result !== null, result });
   } catch {
     return apiFailure('/api/barcode-lookup');
   }

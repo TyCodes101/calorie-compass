@@ -1,10 +1,6 @@
 name: Legacy FoodData Central Receipts
 
 on:
-  push:
-    branches: [codex/catalog-receipts]
-    paths:
-      - 'scripts/catalog/fdc-snapshot.py'
   workflow_dispatch:
     inputs:
       catalog_ref:

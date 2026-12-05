@@ -34,6 +34,12 @@ Requirements:
 
 ## 2. USDA FoodData Central
 
+For generic foods, match preparation and serving to USDA Foundation Foods, FNDDS, or SR Legacy. USDA Branded Foods contains manufacturer-supplied label data. For a packaged product, prefer the current package label, and match the serving and variant to the GTIN. A GTIN identifies the product and packaging level. [USDA data type documentation](https://fdc.nal.usda.gov/data-documentation/) · [GS1 check digit and barcode guidance](https://www.gs1us.org/tools/check-digit-calculator)
+
+For a restaurant dish, prefer the chain's published nutrition for the specified size. Search can show an authoritative base serving with an Estimated badge if a requested modification has no verified nutrition. [FDA menu labeling requirements](https://www.fda.gov/food/nutrition-food-labeling-and-critical-foods/menu-labeling-requirements)
+
+Commercial sources can fill barcode and menu coverage where they return the exact food and serving. Nutritionix provides branded and UPC data through its search-item endpoint. The natural-language endpoint supplies estimates. [FatSecret barcode lookup](https://platform.fatsecret.com/docs/v3/food.find_id_for_barcode) · [Nutritionix API](https://docx.syndigo.com/developers/docs/nutritionix-api-guide)
+
 Use USDA FoodData Central when the local catalog does not contain a strong match.
 
 Use it for:
