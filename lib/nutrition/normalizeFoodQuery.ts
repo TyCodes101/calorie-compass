@@ -1,5 +1,6 @@
 import { normalizeQuantityNotation } from '@/lib/nutrition/quantityText';
 import type { NormalizedFoodQuery } from '@/lib/nutrition/types';
+import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
 
 const quantityWords: Record<string, number> = {
   half: 0.5,
@@ -265,7 +266,12 @@ function singularize(text: string) {
 }
 
 function detectBrandHint(text: string) {
-  return brandHints.find((entry) => entry.pattern.test(text))?.brand ?? null;
+  // The short list keeps the brand spellings downstream checks already use ("Dunkin", "Quest").
+  // Anything it misses comes from the brand lexicon, so "heath bar", "bk whopper" and "owyn shake"
+  // reach every provider with their brand instead of being searched as generic foods.
+  return brandHints.find((entry) => entry.pattern.test(text))?.brand
+    ?? detectBrands(text)[0]?.canonical
+    ?? null;
 }
 
 function detectBrandNaturalUnit(text: string) {

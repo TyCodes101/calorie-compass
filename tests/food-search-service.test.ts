@@ -96,7 +96,7 @@ describe('LLM-assisted food search service', () => {
       ]),
     };
     const result = await buildFoodSearchResponse({
-      query: 'whoppers malted milk balls', customFoods: [], favoriteMeals: [], recentMeals: [],
+      query: 'zorbix malted milk balls', customFoods: [], favoriteMeals: [], recentMeals: [],
     }, {
       catalogFoods: [],
       providers: [provider],
@@ -108,6 +108,37 @@ describe('LLM-assisted food search service', () => {
     expect(rankCandidates).toHaveBeenCalled();
     expect(result.clarificationQuestion).toBe('Did you mean the candy?');
     expect(result.results.every((candidate) => candidate.needsReview || candidate.estimated)).toBe(true);
+  });
+
+  it('a known candy brand with no candidate carrying it is an honest empty, not a malted milk record', async () => {
+    const rankCandidates = vi.fn(async () => ({
+      orderedCandidateIds: [],
+      bestCandidateId: null,
+      confidence: 0.5,
+      reason: null,
+      shouldAskClarification: true,
+      clarificationQuestion: 'Did you mean the candy?',
+    }));
+    const provider: NutritionLookupProvider = {
+      id: 'usda-fdc',
+      lookup: vi.fn(async () => null),
+      searchCandidates: vi.fn(async () => [
+        mealResponse(providerItem({ food_name: 'Milk, malted', provider_used: 'usda-fdc' }), 0.8),
+        mealResponse(providerItem({ food_name: 'Milk, malted, dry mix', provider_used: 'usda-fdc' }), 0.8),
+      ]),
+    };
+    const result = await buildFoodSearchResponse({
+      query: 'whoppers malted milk balls', customFoods: [], favoriteMeals: [], recentMeals: [],
+    }, {
+      catalogFoods: [],
+      providers: [provider],
+      ai: {
+        rankCandidates,
+        resolveQuery: async () => resolverOutput({ normalizedQuery: 'malted milk', category: 'branded' }),
+      },
+    });
+    expect(result.results).toEqual([]);
+    expect(result.emptyMessage).toMatch(/No match/);
   });
 
   it('skips the OpenAI resolver when local catalog has a high-confidence exact match', async () => {

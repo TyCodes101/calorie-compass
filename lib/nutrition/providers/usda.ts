@@ -5,11 +5,13 @@ import { computeServingScaleFactor, scaleNutritionItemOnce } from '@/lib/nutriti
 import { normalizeBarcode } from '@/lib/nutrition/barcode';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import type { NutritionLookupProvider } from '@/lib/nutrition/types';
+import { namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
 
 type UsdaFood = {
   fdcId?: number;
   description?: string;
   brandOwner?: string;
+  brandName?: string;
   servingSize?: number;
   servingSizeUnit?: string;
   householdServingFullText?: string;
@@ -332,7 +334,7 @@ function nutrientScaleForServing(food: UsdaFood, preferredUnits: PreferredUnits 
 function scoreUsdaFood(food: UsdaFood, searchText: string, brandHint: string | null, unitHint: string | null, requestedText: string = searchText) {
   const normalizedQuery = normalizeText(searchText);
   const normalizedDescription = normalizeText(food.description ?? '');
-  const normalizedBrand = normalizeText(food.brandOwner ?? '');
+  const normalizedBrand = normalizeText(`${food.brandOwner ?? ''} ${food.brandName ?? ''}`);
   const queryTokens = tokenize(normalizedQuery);
   const descriptionTokens = tokenize([
     normalizedDescription,
@@ -347,8 +349,14 @@ function scoreUsdaFood(food: UsdaFood, searchText: string, brandHint: string | n
   const headTokens = tokenize((food.description ?? '').split(',').slice(0, 3).join(' '));
   let score = 0;
 
+  // "ghost energy drink" against GHOST's "ENERGY DRINK, SOUR PATCH KIDS": the label's description
+  // leaves the brand out, so compare it with the rest of the query.
+  const hintTokens = brandHint ? tokenize(normalizeText(brandHint)) : [];
+  const recordCarriesHint = hintTokens.length > 0 && hintTokens.every((token) => ` ${normalizedBrand} ${normalizedDescription} `.includes(` ${token} `));
+  const queryWithoutBrand = recordCarriesHint ? queryTokens.filter((token) => !hintTokens.includes(token)).join(' ') : '';
   if (normalizedDescription === normalizedQuery) score += 140;
   else if (normalizedDescription.includes(normalizedQuery) || normalizedQuery.includes(normalizedDescription)) score += 92;
+  else if (queryWithoutBrand && normalizedDescription.includes(queryWithoutBrand)) score += 92;
   else if (queryTokens.length > 1 && queryTokens.every((token) => headTokens.includes(token))) {
     // USDA names foods head-first ("Rice, white, cooked"), so "white rice"
     // never matched as a substring while "Beans and white rice" did.
@@ -370,6 +378,8 @@ function scoreUsdaFood(food: UsdaFood, searchText: string, brandHint: string | n
     const normalizedHint = normalizeText(brandHint);
     if (normalizedBrand.includes(normalizedHint) || normalizedDescription.includes(normalizedHint)) score += 40;
     else if (normalizedBrand) score -= 10;
+    // A general record ("Energy drink") is never the named product ("ghost energy drink").
+    else score -= 30;
   } else {
     score += isBranded ? -36 : 14;
   }
@@ -532,23 +542,63 @@ function buildUsdaResponse(
   });
 }
 
+/** A record with no brand owner that isn't a manufacturer label ("Nutrition bar, NFS", "Energy drink"). */
+function isGeneralUsdaRecord(food: UsdaFood) {
+  return !food.brandOwner && !/branded/i.test(food.dataType ?? '');
+}
+
+/** Every named word ("heath", "owyn") appears in the record's brand owner or description. */
+function recordCarriesNamedWords(food: UsdaFood, namedWords: string[]) {
+  const text = ` ${normalizeText(`${food.brandOwner ?? ''} ${food.brandName ?? ''} ${food.description ?? ''}`)} `;
+  const compact = text.replace(/\s+/g, '');
+  return namedWords.every((word) => text.includes(` ${word} `) || (word.length >= 5 && compact.includes(word)));
+}
+
+type ScoredUsdaFood = { food: UsdaFood; score: number };
+
+function scoreUsdaCandidates(foods: UsdaFood[], normalizedQuery: ReturnType<typeof normalizeFoodQuery>, namedWords: string[] = []): ScoredUsdaFood[] {
+  return foods
+    .map((food) => {
+      let score = scoreUsdaFood(food, normalizedQuery.searchText, normalizedQuery.brandHint, normalizedQuery.unitHint, normalizedQuery.normalizedText || normalizedQuery.searchText);
+      // A product name the person typed works like a brand hint: the manufacturer label that carries
+      // it is the right record, not a penalized "branded" one.
+      if (namedWords.length && !isGeneralUsdaRecord(food) && recordCarriesNamedWords(food, namedWords)) score += 76;
+      return { food, score };
+    })
+    .filter((candidate) => candidate.score >= 44);
+}
+
+/**
+ * The words that name a product when no known brand did ("heath" in "heath bar"). Generic queries
+ * ("rice", "greek yogurt") have none, so they never reach manufacturer labels this way.
+ */
+function usdaNamedWords(normalizedQuery: ReturnType<typeof normalizeFoodQuery>) {
+  if (normalizedQuery.brandHint) return [];
+  return namedWordsInQuery(normalizedQuery.searchText).filter((word) => !/^\d/.test(word));
+}
+
+/** Named words no scored record carries ("cottage" is covered by "Cottage cheese, 2% milkfat"). */
+function uncoveredNamedWords(namedWords: string[], scored: ScoredUsdaFood[]) {
+  if (!namedWords.length) return namedWords;
+  return scored.some((candidate) => recordCarriesNamedWords(candidate.food, namedWords)) ? [] : namedWords;
+}
+
 async function searchUsdaCandidates(normalizedQuery: ReturnType<typeof normalizeFoodQuery>) {
   if (!getUsdaApiKey()) return [];
   const dataTypes = normalizedQuery.brandHint ? allUsdaDataTypes : genericUsdaDataTypes;
   const primaryFoods = await searchUsdaFoods(normalizedQuery.searchText, dataTypes);
-  const scoredPrimary = primaryFoods
-    .map((food) => ({
-      food,
-      score: scoreUsdaFood(food, normalizedQuery.searchText, normalizedQuery.brandHint, normalizedQuery.unitHint, normalizedQuery.normalizedText || normalizedQuery.searchText),
-    }))
-    .filter((candidate) => candidate.score >= 44);
-  const fallbackFoods = !scoredPrimary.length && !normalizedQuery.brandHint
-    ? await searchUsdaFoods(normalizedQuery.searchText, allUsdaDataTypes)
-    : [];
-  return [...scoredPrimary, ...fallbackFoods.map((food) => ({
-    food,
-    score: scoreUsdaFood(food, normalizedQuery.searchText, normalizedQuery.brandHint, normalizedQuery.unitHint, normalizedQuery.normalizedText || normalizedQuery.searchText),
-  })).filter((candidate) => candidate.score >= 44)]
+  const scoredPrimary = scoreUsdaCandidates(primaryFoods, normalizedQuery);
+  const namedWords = uncoveredNamedWords(usdaNamedWords(normalizedQuery), scoredPrimary);
+  let fallback: ScoredUsdaFood[] = [];
+  if (namedWords.length && scoredPrimary.every((candidate) => isGeneralUsdaRecord(candidate.food))) {
+    // "heath bar" scored "Nutrition bar, NFS" above the cutoff, so the all-types fallback never ran
+    // and the Heath label was never fetched. A named word with only general records means the
+    // product's own label is still missing: fetch it (one call, replacing the fallback).
+    fallback = scoreUsdaCandidates(await searchUsdaFoods(normalizedQuery.searchText, ['Branded']), normalizedQuery, namedWords);
+  } else if (!scoredPrimary.length && !normalizedQuery.brandHint) {
+    fallback = scoreUsdaCandidates(await searchUsdaFoods(normalizedQuery.searchText, allUsdaDataTypes), normalizedQuery);
+  }
+  return [...scoredPrimary, ...fallback]
     .sort((left, right) => right.score - left.score)
     .slice(0, 5)
     .map((candidate) => candidate.food);
@@ -571,21 +621,21 @@ export const usdaProvider: NutritionLookupProvider = {
   async lookup({ mealType, normalizedQuery, trace }) {
     if (!getUsdaApiKey()) return null;
 
-    const chooseBestMatch = (foods: UsdaFood[] = []) => foods
-      .map((food) => ({
-        food,
-        score: scoreUsdaFood(food, normalizedQuery.searchText, normalizedQuery.brandHint, normalizedQuery.unitHint, normalizedQuery.normalizedText || normalizedQuery.searchText),
-      }))
-      .filter((candidate) => candidate.score >= 44)
+    const chooseBestMatch = (candidates: ScoredUsdaFood[]) => [...candidates]
       .sort((left, right) => right.score - left.score)[0]?.food;
 
     const primaryDataTypes = normalizedQuery.brandHint ? allUsdaDataTypes : genericUsdaDataTypes;
     const primaryFoods = await searchUsdaFoods(normalizedQuery.searchText, primaryDataTypes);
-    const primaryMatch = chooseBestMatch(primaryFoods);
-    const fallbackFoods = !primaryMatch && !normalizedQuery.brandHint
-      ? await searchUsdaFoods(normalizedQuery.searchText, allUsdaDataTypes)
-      : [];
-    const bestMatch = primaryMatch ?? chooseBestMatch(fallbackFoods);
+    const scoredPrimary = scoreUsdaCandidates(primaryFoods, normalizedQuery);
+    const primaryMatch = chooseBestMatch(scoredPrimary);
+    const namedWords = uncoveredNamedWords(usdaNamedWords(normalizedQuery), scoredPrimary);
+    let bestMatch = primaryMatch;
+    if (namedWords.length && (!primaryMatch || isGeneralUsdaRecord(primaryMatch))) {
+      const branded = scoreUsdaCandidates(await searchUsdaFoods(normalizedQuery.searchText, ['Branded']), normalizedQuery, namedWords);
+      bestMatch = chooseBestMatch([...scoredPrimary, ...branded]);
+    } else if (!primaryMatch && !normalizedQuery.brandHint) {
+      bestMatch = chooseBestMatch(scoreUsdaCandidates(await searchUsdaFoods(normalizedQuery.searchText, allUsdaDataTypes), normalizedQuery));
+    }
 
     if (!bestMatch) {
       return null;
