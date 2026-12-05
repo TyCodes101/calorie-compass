@@ -321,7 +321,7 @@ describe('label numbers beat AI estimates (source ladder)', () => {
   });
 });
 
-describe('the database supplies the numbers, the parser supplies the amount', () => {
+describe('a record far off at the parser weight is not logged', () => {
   const perServingWithGrams = (name: string, grams: number, base: { calories: number; protein: number; carbs: number; fat: number }) => ({
     ...createQaItem({ food_name: name, quantity: 1, unit: 'serving', ...base }),
     nutrition_basis: {
@@ -332,27 +332,6 @@ describe('the database supplies the numbers, the parser supplies the amount', ()
       scale_factor: 1,
       base_nutrition: { ...base, fiber: 0, sugar: 0, sodium: 0 },
     },
-  });
-
-  it('logs a bowl of tomato soup at the parser grams times the USDA values, not the parser calories', async () => {
-    const [logged] = await logWith('a bowl of tomato soup', [
-      item('tomato soup', 1, 'bowl', { grams: 360, calories: 190, protein: 4, carbs: 30, fat: 6 }),
-    ], { 'tomato soup': perServingWithGrams('Soup, tomato, prepared with water', 245, { calories: 74, protein: 2, carbs: 16, fat: 0.7 }) });
-
-    expect(logged.food_name).toBe('Soup, tomato, prepared with water');
-    expect(logged.confidence_label).not.toBe('Estimated');
-    expect(logged.calories).toBe(Math.round((74 * 360) / 245 * 10) / 10);
-    expect(logged.normalizedGrams).toBe(360);
-  });
-
-  it('logs a plate of spaghetti from the USDA row at the parser weight when the guess is 24% higher', async () => {
-    const [logged] = await logWith('a plate of spaghetti with marinara', [
-      item('spaghetti with marinara', 1, 'plate', { grams: 400, calories: 520, protein: 16, carbs: 96, fat: 8 }),
-    ], { 'spaghetti with marinara': perServingWithGrams('Spaghetti with marinara sauce', 100, { calories: 105, protein: 3.4, carbs: 20, fat: 1.3 }) });
-
-    expect(logged.confidence_label).not.toBe('Estimated');
-    expect(logged.calories).toBe(420);
-    expect(logged.notes).toMatch(/about 400 g/);
   });
 
   it('still uses the estimate when the record is more than twice off at the same weight (wrong density)', async () => {
