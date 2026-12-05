@@ -425,6 +425,15 @@ describe('fifth live run findings', () => {
     expect(logged.calories).toBe(133);
   });
 
+  it('requires review when the parser supplies whole-milk yogurt without the user specifying it', async () => {
+    const [logged] = await logWith('greek yogurt with blueberries and granola', [
+      item('whole milk greek yogurt', 1, 'cup', { grams: 245, calories: 230, protein: 20, carbs: 9, fat: 11 }),
+    ], {
+      'whole milk greek yogurt': createQaItem({ food_name: 'Yogurt, Greek, whole milk, plain', quantity: 1, unit: 'cup', calories: 230 }),
+    });
+    expect(logged).toMatchObject({ confidence_label: 'Needs Review', review_status: 'required' });
+  });
+
   it('a database name that adds a fat level is not a match for the food the person named', async () => {
     const [logged] = await logWith('greek yogurt with blueberries', [
       { ...item('greek yogurt', 1, 'cup', { grams: 245, calories: 220, protein: 20, carbs: 9, fat: 11 }), databaseName: 'Yogurt, Greek, whole milk, plain' },

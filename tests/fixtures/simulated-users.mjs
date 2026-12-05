@@ -203,7 +203,7 @@ export const simulatedUsers = [
     { text: '2 bud lights', items: [f('bud light', 200, 230)] },
   ] },
   { id: 'u052', who: 'craft beer fan', meals: [
-    { text: 'pint of IPA', items: [f('ipa|beer', 180, 320)] },
+    { text: 'pint of IPA', items: [f('ipa|india pale ale|beer', 180, 320)] },
   ] },
   { id: 'u053', who: 'milk with dinner', meals: [
     { text: 'glass of whole milk', items: [f('whole milk|milk', 140, 165)] },
