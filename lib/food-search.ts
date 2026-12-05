@@ -19,6 +19,7 @@ import { isCountableServingUnit, normalizeServingUnit } from '@/lib/nutrition/sc
 import type { NormalizedFoodQuery, NutritionLookupProvider } from '@/lib/nutrition/types';
 import { brandConflict, foodIdentityViolations, identityReviewReason, type IdentityViolation } from '@/lib/nutrition/trust/identityGate';
 import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
+import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 
 export type FoodSearchSourceLabel =
   | 'Brand verified'
@@ -1303,15 +1304,7 @@ export function enforceFoodIdentity(query: string, results: FoodSearchResult[]) 
 }
 
 /** Calories that can't come from the record's own macros (Funyuns: 68 kcal with 14 g carbs and 5 g fat). */
-export function hasImpossibleMacros(row: { calories: number; protein: number; carbs: number; fat: number }) {
-  const kcal = Number(row.calories) || 0;
-  const protein = Number(row.protein) || 0;
-  const macroKcal = 4 * protein + 4 * (Number(row.carbs) || 0) + 9 * (Number(row.fat) || 0);
-  if (macroKcal < 40) return false;
-  // Fiber and sugar alcohols pull honest labels ~15-20% under 4/4/9; never below 80%, and protein
-  // alone can never exceed the total.
-  return kcal + 10 < macroKcal * 0.8 || 4 * protein > kcal + 5;
-}
+export { hasImpossibleMacros };
 
 function fuzzyContains(haystack: string, needle: string) {
   // Short needles hide inside unrelated words ("ikes" in "jerseymikes"), so only long ones count.

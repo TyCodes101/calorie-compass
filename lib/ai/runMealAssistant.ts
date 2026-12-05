@@ -47,7 +47,7 @@ import type { FoodIntelligenceUserData } from '@/lib/food-intelligence/engine';
 import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
-import { foodIdentityViolations } from '@/lib/nutrition/trust/identityGate';
+import { checkIdentity, foodIdentityViolations } from '@/lib/nutrition/trust/identityGate';
 import { normalizeServingUnit as normalizeNutritionServingUnit, scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
 import { buildLearnedFoodItem, isLearnedFoodItem, type LearnedFood } from '@/lib/nutrition/learnedFoods';
 import { splitHomemadeDish } from '@/lib/nutrition/homemadeDishes';
@@ -55,6 +55,8 @@ import { applyStandardPortion } from '@/lib/nutrition/standardPortions';
 import { withPlausibleCount } from '@/lib/nutrition/countSanity';
 import { findMissingNamedToppings } from '@/lib/nutrition/namedToppings';
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
+import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
+import { gramsNameProteinLine, labelRungs, rungOf } from '@/lib/nutrition/trust/sourceLadder';
 
 const greetingRegex = /^(?:hi|hello|hey|yo|sup|good morning|good afternoon|good evening)\b/i;
 const continuationRegex = /^(?:and|also|plus|with|anyway|wait(?:\s+also)?|i also had|and i had|also add|throw in|add)\b/i;
@@ -10210,6 +10212,29 @@ function brandedProteinMatches(item: MealAssistantItem, resolved: ParsedFoodItem
   return Math.abs(resolved.protein - estimate.protein) <= Math.max(3, 0.1 * resolved.protein);
 }
 
+function estimateIsImpossible(estimate: { calories: number; protein: number; carbs: number; fat: number }) {
+  return hasImpossibleMacros(estimate);
+}
+
+function asOneServing(resolved: ParsedFoodItem): ParsedFoodItem | null {
+  const basis = resolved.nutrition_basis;
+  const base = basis?.base_nutrition;
+  if (!basis || !base || basis.type === 'per_100g') return null;
+  return {
+    ...resolved,
+    quantity: basis.provider_quantity ?? 1,
+    unit: basis.provider_unit ?? 'serving',
+    calories: roundNutrition(base.calories),
+    protein: roundNutrition(base.protein),
+    carbs: roundNutrition(base.carbs),
+    fat: roundNutrition(base.fat),
+    fiber: roundNutrition(base.fiber ?? 0),
+    sugar: roundNutrition(base.sugar ?? 0),
+    sodium: roundNutrition(base.sodium ?? 0),
+    nutrition_basis: { ...basis, scale_factor: 1 },
+  };
+}
+
 function buildModelEstimateItem(item: MealAssistantItem, reason: string): ParsedFoodItem | null {
   const estimate = withPlausibleCount(withConsistentEstimate(item)).estimate;
   if (!estimate) return null;
@@ -10333,17 +10358,37 @@ function reconcileWithModelEstimate(item: MealAssistantItem, resolvedItems: Pars
 
   const cleanItem = removeInternalGuardrailModifiers(item);
   const query = [cleanItem.brand ?? '', cleanItem.name].filter(Boolean).join(' ');
-  const identityProblems = foodIdentityViolations(query, resolved.food_name);
+  // checkIdentity is foodIdentityViolations plus the brand lexicon: a named brand implies its form
+  // ("core power elite" is a shake) and a different brand is a conflict.
+  const identityProblems = checkIdentity({ query, recordName: resolved.food_name }).violations
+    .filter((violation) => !(violation.code === 'BRAND' && violation.detail.endsWith('record is generic')));
   if (identityProblems.length || recordAddsUnrequestedPrep(query, resolved.food_name) || recordHeadIsDifferentFood(query, resolved.food_name)) {
     return [buildModelEstimateItem(item, `The closest database record (${resolved.food_name}) was a different food, so this is an estimate.`) ?? resolved];
   }
 
   const strict = isGenericReferenceRecord(resolved);
+  // "the 42 gram fairlife shake": 42 g is the protein line, so the amount is one serving.
+  const proteinLine = (cleanItem.unit ?? '').trim().toLowerCase().match(/^(?:g|grams?)$/) && gramsNameProteinLine(cleanItem.quantity, resolved)
+    ? asOneServing(resolved)
+    : null;
+  if (proteinLine) return [proteinLine];
   if (caloriesAgree(resolved.calories, estimate.calories, strict)) return resolvedItems;
   if (brandedProteinMatches(item, resolved)) return resolvedItems;
 
-  const rescaled = estimate.grams ? rescaleToEstimatedWeight(resolved, estimate.grams) : null;
+  const rung = rungOf(resolved);
+  const rescaled = estimate.grams && !labelRungs.has(rung) ? rescaleToEstimatedWeight(resolved, estimate.grams) : null;
   if (rescaled && caloriesAgree(rescaled.calories, estimate.calories, strict)) return [rescaled];
+
+  // A barcode, exact branded, official restaurant or learned record keeps its label numbers. The AI
+  // estimate is the bottom rung: when it disagrees, the record stays and the amount is flagged.
+  if (labelRungs.has(rung)) {
+    const reason = estimateIsImpossible(estimate)
+      ? null
+      : 'Your description sounded like a different amount. Check the serving.';
+    return [reason
+      ? { ...resolved, review_status: resolved.review_status === 'required' ? 'required' : 'recommended', notes: [resolved.notes, reason].filter(Boolean).join(' ') }
+      : resolved];
+  }
 
   return [buildModelEstimateItem(
     item,

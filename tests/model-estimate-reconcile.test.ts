@@ -263,3 +263,60 @@ describe('large but real gram amounts', () => {
     expect(logged.calories).toBeLessThan(7400);
   });
 });
+
+describe('label numbers beat AI estimates (source ladder)', () => {
+  const elite = (quantity = 1, unit = 'bottle', scale = 1) => ({
+    ...createQaItem({
+      food_name: 'Fairlife Core Power Elite 42g Protein Shake',
+      quantity,
+      unit,
+      calories: 230 * scale,
+      protein: 42 * scale,
+      carbs: 6 * scale,
+      fat: 3.5 * scale,
+      source_type: 'GENERIC_REFERENCE',
+    }),
+    confidence_label: 'Verified' as const,
+    match_type: 'exact_branded' as const,
+    nutrition_basis: {
+      type: 'per_unit' as const,
+      provider_quantity: 1,
+      provider_unit: 'bottle',
+      provider_weight_grams: 414,
+      scale_factor: scale,
+      base_nutrition: { calories: 230, protein: 42, carbs: 6, fat: 3.5, fiber: 0, sugar: 2, sodium: 290 },
+    },
+  });
+
+  it('keeps Fairlife Elite at 230 kcal against an impossible 150 kcal estimate', async () => {
+    const [logged] = await logWith('core power elite', [
+      item('Core Power Elite', 1, 'bottle', { grams: 414, calories: 150, protein: 42, carbs: 6, fat: 3 }, 'Fairlife'),
+    ], { 'Core Power Elite': elite() });
+    expect(logged.calories).toBe(230);
+    expect(logged.confidence_label).not.toBe('Estimated');
+  });
+
+  it('keeps an exact branded record when the estimate disagrees, and flags the amount', async () => {
+    const [logged] = await logWith('core power elite', [
+      item('Core Power Elite', 1, 'bottle', { grams: 414, calories: 120, protein: 20, carbs: 6, fat: 1 }, 'Fairlife'),
+    ], { 'Core Power Elite': elite() });
+    expect(logged.calories).toBe(230);
+    expect(logged.review_status).toBe('recommended');
+  });
+
+  it('reads "42 gram" as the protein line, not 42 g of shake', async () => {
+    const [logged] = await logWith('the 42 gram fairlife shake', [
+      item('Core Power Elite', 42, 'g', { grams: 42, calories: 25, protein: 4, carbs: 1, fat: 0.3 }, 'Fairlife'),
+    ], { 'Core Power Elite': elite(42, 'g', 42 / 414) });
+    expect(logged.calories).toBe(230);
+    expect(logged.protein).toBe(42);
+    expect(logged.unit).toBe('bottle');
+  });
+
+  it('still swaps a generic record that does not fit for an estimate', async () => {
+    const [logged] = await logWith('2 slices of white bread', [
+      item('white bread', 2, 'slice', { grams: 56, calories: 150, protein: 5, carbs: 28, fat: 2 }),
+    ], { 'white bread': createQaItem({ food_name: 'Bread, white', quantity: 2, unit: 'slice', calories: 53 }) });
+    expect(logged.confidence_label).toBe('Estimated');
+  });
+});
