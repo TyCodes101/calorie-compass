@@ -6883,7 +6883,7 @@ const newFoodCueRegex = /\b(?:also|plus|added|had a|had some|ate a|ate some|and 
 // a version of the branded item just logged, not a new food.
 const variantRefinementPattern = /^(?:no,?\s+|oh,?\s+)?(?:(?:it was|it's|its|i meant|i had|i got|make it|actually)\s+)?the\s+([a-z0-9' &-]{2,40}?)(?:\s+(?:one|kind|version|flavor|flavour))?\s*[.!]?$/i;
 
-export function findVariantRefinement(message: string, items: ParsedFoodItem[]): { query: string; brand: string; targetIndex: number } | null {
+export function findVariantRefinement(message: string, items: ParsedFoodItem[]): { query: string; brand: string; targetIndex: number; words: string[] } | null {
   const match = message.trim().match(variantRefinementPattern);
   if (!match || !items.length) return null;
   const targetIndex = items.length - 1;
@@ -6894,8 +6894,9 @@ export function findVariantRefinement(message: string, items: ParsedFoodItem[]):
   const brand = brands[brands.length - 1]!.canonical;
   const brandWords = new Set(normalizeBrandText(brand).trim().split(' '));
   const refinement = normalizeBrandText(match[1]!).trim().split(' ').filter((word) => word && !brandWords.has(word));
-  if (!refinement.length) return null;
-  return { query: `${brand} ${refinement.join(' ')}`, brand, targetIndex };
+  // "the same one", "the usual", "the large one" are handled elsewhere (repeat, size changes).
+  if (!refinement.length || refinement.every((word) => /^(?:same|usual|other|one|big|bigger|small|smaller|large|medium|regular|whole|rest|first|second|last|normal)$/.test(word))) return null;
+  return { query: `${brand} ${refinement.join(' ')}`, brand, targetIndex, words: refinement };
 }
 
 function findPortionSizeUpCue(message: string, items: ParsedFoodItem[]): { factor: number; targetIndex: number | null } | null {
@@ -11529,6 +11530,31 @@ export async function runMealAssistant(
           intent: 'correction',
           assistantReply: `Got it, I switched that to ${record.food_name} (${Math.round(record.calories)} calories).`,
           nextState,
+          message: workingInput.message,
+        }), workingInput, context);
+      }
+      // No exact record for that version: the logged item is no longer the food the person means, so it
+      // can't stay Verified or Matched. Flag it for the person to pick the exact product. A longer answer
+      // ("no the chocolate chip quest cookie") names a food of its own, so the correction handlers take it.
+      if (refinement.words.length <= 2) {
+        const flagged: ParsedFoodItem = {
+          ...target,
+          review_status: 'required',
+          confidence_label: 'Needs Review',
+          is_trusted: false,
+          notes: [target.notes, `You said "${workingInput.message.trim()}". Pick the exact product before saving.`].filter(Boolean).join(' '),
+        };
+        const flaggedItems = state.currentMealItems.map((item, index) => (index === refinement.targetIndex ? flagged : item));
+        const flaggedState = createReadyPendingMeal({
+          state: { ...state, currentMealItems: flaggedItems, currentMealText: buildMealTextFromItems(flaggedItems), userCorrections: [...state.userCorrections, workingInput.message], pendingClarification: null, pendingClarificationDetails: null, lastAssistantQuestion: null, saved: false },
+          items: flaggedItems,
+          rawText: buildMealTextFromItems(flaggedItems),
+          replace: true,
+        });
+        return finalizeResponse(buildDirectResponse({
+          intent: 'correction',
+          assistantReply: `I couldn't find that exact ${refinement.brand} in the database. Tap "Not right?" on it to pick the exact product before saving.`,
+          nextState: flaggedState,
           message: workingInput.message,
         }), workingInput, context);
       }

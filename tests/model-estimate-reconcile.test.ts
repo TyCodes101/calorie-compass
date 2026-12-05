@@ -491,10 +491,11 @@ describe('a follow-up that names a version of the item just logged', () => {
     expect(items.some((logged) => logged.calories === 56)).toBe(false);
   });
 
-  it('leaves the message to the parser when no exact version is found', async () => {
+  it('flags the item for review when no exact version is found', async () => {
     const corePower = createQaItem({ food_name: 'Fairlife Core Power 26g Protein Shake', quantity: 1, unit: 'bottle', calories: 170 });
-    const { classify } = await refine('the elite one', corePower, { 'Core Power elite': createQaItem({ food_name: 'Fairlife Core Power 26g Protein Shake', quantity: 1, unit: 'bottle', calories: 170 }) });
-    expect(classify).toHaveBeenCalled();
+    const { items } = await refine('the elite one', corePower, { 'Core Power elite': createQaItem({ food_name: 'Fairlife Core Power 26g Protein Shake', quantity: 1, unit: 'bottle', calories: 170 }) });
+    expect(items).toHaveLength(1);
+    expect(items[0]?.confidence_label).toBe('Needs Review');
   });
 });
 
