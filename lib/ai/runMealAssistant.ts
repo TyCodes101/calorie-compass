@@ -10314,6 +10314,23 @@ function recordAddsUnrequestedPrep(query: string, recordName: string) {
   // person never said is a guess, so the record can't be logged as a match.
   const fatLevel = (text: string) => text.replace(/[-\s]+/g, ' ').match(/\b(?:whole milk|non ?fat|fat free|low ?fat|reduced fat|skim|full fat|[0-9.]+ ?% (?:milk ?)?fat|[12] ?%)/)?.[0] ?? null;
   if (fatLevel(recordText) && !fatLevel(queryText)) return true;
+  // "a mini snickers" is not a full Snickers Bar.
+  const sizeWord = /\b(?:minis?|fun size|bite size|snack size|king size|share size|sharing size)\b/;
+  const querySize = queryText.replace(/[-\s]+/g, ' ').match(sizeWord)?.[0];
+  if (querySize && !sizeWord.test(recordText.replace(/[-\s]+/g, ' '))) return true;
+  // "nuggets" are breaded unless the person said grilled (Chick-fil-A grilled 8 count is 130 kcal, breaded 250).
+  if (/\bgrilled\b/.test(recordText) && !/\bgrilled\b/.test(queryText) && /\b(?:nugg|nugs?\b|tenders?|strips?|sandwich|filet|wrap)/.test(queryText)) return true;
+  // "bacon" is pork: beef or turkey bacon, or a meatless one, is another food.
+  if (/\b(?:bacon|sausage|ham|hot ?dogs?|pepperoni|jerky)\b/.test(queryText)) {
+    const species = recordText.match(/\b(?:beef|turkey|chicken|plant based|meatless|vegan|veggie|vegetarian|soy)\b/)?.[0];
+    if (species && !queryText.includes(species)) return true;
+  }
+  // "quest cookies and cream" is not the chocolate chip one: two different flavors named.
+  const flavorPattern = /\b(?:cookies? (?:and|n|&) cream|chocolate chip|peanut butter|birthday cake|s ?mores|salted caramel|caramel|vanilla|strawberry|cinnamon|mint|blueberry|banana|coffee|mocha|chocolate)\b/g;
+  const flavors = (text: string) => new Set([...text.replace(/[-\s]+/g, ' ').replace(/&/g, 'and').matchAll(flavorPattern)].map((match) => match[0].replace(/cookie /, 'cookies ').replace(/ (?:n|&) /, ' and ')));
+  const queryFlavors = flavors(queryText);
+  const recordFlavors = flavors(recordText);
+  if (queryFlavors.size && recordFlavors.size && ![...queryFlavors].some((flavor) => recordFlavors.has(flavor))) return true;
   // Variety-pack records list several products ("WHOPPERS, KIT KAT, ROLO, ..."): not one food.
   return recordText.split(',').length >= 5;
 }
@@ -10376,7 +10393,7 @@ function reconcileWithModelEstimate(item: MealAssistantItem, resolvedItems: Pars
   // ("core power elite" is a shake) and a different brand is a conflict.
   const identityProblems = checkIdentity({ query, recordName: resolved.food_name }).violations
     .filter((violation) => !(violation.code === 'BRAND' && violation.detail.endsWith('record is generic')));
-  if (identityProblems.length || recordAddsUnrequestedPrep(query, resolved.food_name) || recordHeadIsDifferentFood(query, resolved.food_name)
+  if (identityProblems.length || recordAddsUnrequestedPrep(`${query} ${cleanItem.unit ?? ''}`, resolved.food_name) || recordHeadIsDifferentFood(query, resolved.food_name)
     || unaskedBrandedProduct(cleanItem, resolved)) {
     return [buildModelEstimateItem(item, `The closest database record (${resolved.food_name}) was a different food, so this is an estimate.`) ?? resolved];
   }
@@ -10513,7 +10530,10 @@ async function resolveAssistantItemsWithClarification(
   const trustedMessageResponse = !options.forceFoodItems && messageNeedsForcedTrustedCatalogMatch(message)
     ? getTrustedCatalogEstimate(message, mealType)
     : null;
-  if (trustedMessageResponse?.items.length && hasHighPriorityBrandedCatalogMatch(trustedMessageResponse.items)) {
+  // The catalog fast path skips the per-item checks, so it must not change the size, flavor or preparation
+  // the person named ("a mini snickers" is not a Snickers Bar; "quest cookies and cream" is not the chocolate chip cookie).
+  if (trustedMessageResponse?.items.length && hasHighPriorityBrandedCatalogMatch(trustedMessageResponse.items)
+    && !trustedMessageResponse.items.some((catalogItem) => recordAddsUnrequestedPrep(message, catalogItem.food_name))) {
     return {
       items: hardenResolvedItems({
         message,

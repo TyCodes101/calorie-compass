@@ -44,6 +44,7 @@ const entries: BrandEntry[] = [
   { canonical: "Domino's", aliases: ['dominos'], kind: 'restaurant' },
   { canonical: 'Pizza Hut', aliases: ['pizza hut'], kind: 'restaurant' },
   { canonical: "Papa John's", aliases: ['papa johns', 'papa john'], kind: 'restaurant' },
+  { canonical: 'Cinnabon', aliases: ['cinnabon', 'cinnabons'], kind: 'restaurant' },
   { canonical: "Papa Murphy's", aliases: ['papa murphys', 'papa murphy'], kind: 'restaurant' },
   { canonical: 'Little Caesars', aliases: ['little caesars', 'little caesar', 'little ceasars'], kind: 'restaurant' },
   { canonical: "Dunkin'", aliases: ['dunkin', 'dunkin donuts', 'dunkins'], kind: 'restaurant' },

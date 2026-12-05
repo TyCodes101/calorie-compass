@@ -1371,9 +1371,16 @@ function swapEditDistance(left: string, right: string) {
 }
 
 function unaskedCrowdProduct(query: string, result: FoodSearchResult) {
-  if (result.sourceLabel !== 'Database match' || detectBrands(query).length) return false;
+  // Crowd-sourced records, and USDA branded records (they carry a brand owner), are one company's product.
+  const usdaBranded = Boolean(result.brand) && (result.providerId ?? '').includes('usda');
+  if ((result.sourceLabel !== 'Database match' && !usdaBranded) || detectBrands(query).length) return false;
   const typed = new Set(normalizeBrandText(query).trim().split(' '));
-  const said = (word: string) => typed.has(word) || typed.has(word.replace(/s$/, '')) || [...typed].some((t) => t.length >= 4 && swapEditDistance(t, word) <= 1);
+  const typedWords = normalizeBrandText(query).trim().split(' ');
+  const lastTyped = typedWords[typedWords.length - 1] ?? '';
+  const said = (word: string) => typed.has(word) || typed.has(word.replace(/s$/, ''))
+    || [...typed].some((t) => t.length >= 4 && swapEditDistance(t, word) <= 1)
+    // "Mc" is McDonald's half typed.
+    || (lastTyped.length >= 2 && word.startsWith(lastTyped));
   // Brand words come before the food: the record's brand, and the name's words before the first word typed.
   const nameWords = normalizeBrandText(result.name).trim().split(' ');
   const firstTyped = nameWords.findIndex(said);
@@ -1681,6 +1688,16 @@ export async function buildFoodSearchResponse(
     recentMeals: input.recentMeals,
   }).slice(0, 24);
 
+  // Every list the person sees goes through the identity gate, including the one shown with a question.
+  const gate = (list: FoodSearchResult[]) => gateFoodSearchResults([
+    query,
+    deterministicQuery.matchedQuery ?? '',
+    deterministicQuery.searchText ?? '',
+    correctFoodQuery(query) ?? '',
+    resolver?.normalizedQuery ?? '',
+    ...(resolver?.aliases ?? []),
+  ], list);
+
   let ranking: FoodSearchRankingOutput | null = null;
   let usedRanking = false;
   if (needsRanking(query, resolver, results)) {
@@ -1690,7 +1707,7 @@ export async function buildFoodSearchResponse(
       return {
         query,
         normalizedQuery: resolver?.normalizedQuery ?? deterministicQuery.matchedQuery ?? query,
-        results,
+        results: gate(results.slice(0, 10)),
         clarificationQuestion: ranking.clarificationQuestion,
         usedResolver,
         usedRanking,
@@ -1709,14 +1726,7 @@ export async function buildFoodSearchResponse(
     recentMeals: input.recentMeals,
   }).slice(0, 10);
 
-  results = gateFoodSearchResults([
-    query,
-    deterministicQuery.matchedQuery ?? '',
-    deterministicQuery.searchText ?? '',
-    correctFoodQuery(query) ?? '',
-    resolver?.normalizedQuery ?? '',
-    ...(resolver?.aliases ?? []),
-  ], results);
+  results = gate(results);
 
   if (!results.length && resolver?.shouldAskClarification && resolver.clarificationQuestion) {
     return {

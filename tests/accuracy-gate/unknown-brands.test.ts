@@ -34,6 +34,7 @@ const wrongTopMatches: Array<[string, string]> = [
   ['prime rib', 'Beef, rib, small end (ribs 10-12), separable lean and fat, trimmed to 1/8" fat, prime, raw'],
   ['spagetti', 'Morrisons free from spagetti'],
   ['cobb salad', 'Signature Select Cobb Salad'],
+  ['cinnabon classic roll', 'Roll, sweet, cinnamon bun, frosted'],
 ];
 
 // The same rule must not cost the right product or a typo of a known brand.
@@ -85,3 +86,4 @@ describe('accuracy gate: brands the lexicon may not know', () => {
     expect(result?.needsReview).toBe(false);
   });
 });
+
