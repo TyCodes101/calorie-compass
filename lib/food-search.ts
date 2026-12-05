@@ -20,6 +20,7 @@ import type { NormalizedFoodQuery, NutritionLookupProvider } from '@/lib/nutriti
 import { brandConflict, foodIdentityViolations, identityReviewReason, type IdentityViolation } from '@/lib/nutrition/trust/identityGate';
 import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
+import { correctFoodQuery } from '@/lib/nutrition/trust/foodVocabulary';
 
 export type FoodSearchSourceLabel =
   | 'Brand verified'
@@ -70,6 +71,8 @@ export type FoodSearchResponse = {
   usedResolver: boolean;
   usedRanking: boolean;
   cache: FoodSearchCacheState;
+  /** Shown when nothing matched: an honest empty state instead of placeholder numbers. */
+  emptyMessage?: string | null;
 };
 
 export type FoodSearchProviderDiagnostic = {
@@ -973,6 +976,8 @@ function searchQueries(originalQuery: string, resolver: FoodSearchResolverOutput
     deterministic.searchText,
     deterministic.matchedQuery,
     useCompactVariant ? compact : null,
+    // "spagetti" -> spaghetti, "chkn tenders" -> chicken tenders: before any AI.
+    correctFoodQuery(originalQuery),
     resolver?.normalizedQuery,
     ...(resolver?.aliases ?? []),
   ]
@@ -1451,9 +1456,16 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
   }
   // "Peter Pan peanut butter" is rewritten to "peanut butter"; when other records match the words the
   // user typed, one that only matches the rewrite (Jif) is a different brand, not the food they named.
-  const gated = anyCoveredByRawQuery
+  let gated = anyCoveredByRawQuery
     ? kept.map((result) => (coveredOnlyByRewrite.has(result) ? flagForReview(result, "This may be a different brand or product from the one you named. Check it before saving.") : result))
     : kept;
+  // A typo matches records with the same typo ("Tofu shirataki spagetti"); the spelled-right food goes first.
+  const corrected = correctFoodQuery(queries[0]!);
+  if (corrected) {
+    const fixedWords = tokens(corrected).filter((word) => !tokens(queries[0]!).includes(word));
+    const spelledRight = (result: FoodSearchResult) => fixedWords.every((word) => tokens(`${result.brand ?? ''} ${result.name}`).includes(word));
+    gated = [...gated.filter(spelledRight), ...gated.filter((result) => !spelledRight(result))];
+  }
   return [...gated.filter((result) => !result.needsReview || identityExempt(result)), ...gated.filter((result) => result.needsReview && !identityExempt(result))];
 }
 
@@ -1471,46 +1483,6 @@ function flagForReview(result: FoodSearchResult, reason: string): FoodSearchResu
   };
 }
 
-function buildEstimatedFallback(query: string, resolver: FoodSearchResolverOutput | null): FoodSearchResult | null {
-  if (!resolver || resolver.shouldAskClarification) return null;
-  if (resolver.category === 'unknown' && resolver.confidence < 0.65) return null;
-
-  const normalized = resolver.normalizedQuery || query;
-  const item = makeEstimatedItem(
-    normalized,
-    1,
-    resolver.category === 'homemade' ? 'meal' : resolver.servingHint ?? 'serving',
-    resolver.category === 'homemade'
-      ? { calories: 520, protein: 36, carbs: 55, fat: 14, fiber: 6, sugar: 5, sodium: 650 }
-      : { calories: 240, protein: 8, carbs: 28, fat: 10, fiber: 2, sugar: 3, sodium: 360 },
-    'No verified provider match was found. Review this estimate before saving.',
-  );
-
-  return {
-    id: `estimate:${normalizeSearchText(normalized)}`,
-    name: normalized,
-    brand: resolver.brandIntent,
-    restaurant: resolver.restaurantIntent,
-    sourceLabel: 'Estimated',
-    sourceType: 'AI_ESTIMATE',
-    sourceName: item.source_name ?? 'Fallback estimate',
-    providerId: 'ai-estimate-fallback',
-    servingQuantity: item.quantity,
-    servingUnit: item.unit,
-    calories: Math.round(item.calories),
-    protein: Math.round(item.protein),
-    carbs: Math.round(item.carbs),
-    fat: Math.round(item.fat),
-    barcode: null,
-    mealType: 'snack',
-    confidenceScore: Math.min(Math.max(resolver.confidence, 0.42), 0.68),
-    estimated: true,
-    needsReview: true,
-    reason: 'No verified provider match found.',
-    sourceReusableMealId: null,
-    items: [item],
-  };
-}
 
 function localResultsForQueries(
   input: BuildFoodSearchResponseInput,
@@ -1643,6 +1615,7 @@ export async function buildFoodSearchResponse(
     query,
     deterministicQuery.matchedQuery ?? '',
     deterministicQuery.searchText ?? '',
+    correctFoodQuery(query) ?? '',
     resolver?.normalizedQuery ?? '',
     ...(resolver?.aliases ?? []),
   ], results);
@@ -1659,10 +1632,10 @@ export async function buildFoodSearchResponse(
     };
   }
 
-  if (!results.length) {
-    const estimated = buildEstimatedFallback(query, resolver);
-    results = estimated ? [estimated] : [];
-  }
+  // No placeholder numbers: an empty list with a way forward beats a made-up 240 kcal "estimate".
+  const emptyMessage = results.length
+    ? null
+    : `No match for "${query.trim().slice(0, 60)}". Log it in chat and we'll estimate it, or create a custom food.`;
 
   if (diagnostics) {
     diagnostics.normalizedQuery = resolver?.normalizedQuery ?? deterministicQuery.matchedQuery ?? query;
@@ -1683,5 +1656,6 @@ export async function buildFoodSearchResponse(
     usedResolver,
     usedRanking,
     cache,
+    emptyMessage,
   };
 }
