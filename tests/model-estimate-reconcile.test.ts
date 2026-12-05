@@ -506,3 +506,24 @@ describe('stated portion notes', () => {
     expect(logged.confidence_label).toBe('Estimated');
   });
 });
+
+describe('stated portion notes, review cases', () => {
+  const base = { brand: 'Snickers', modifiers: [], action: 'add' as const };
+  it('one note belongs to one item: the full-size bar keeps its portion', async () => {
+    const { applyStatedPortionNotes } = await import('@/lib/ai/runMealAssistant');
+    const [mini, full] = applyStatedPortionNotes([
+      { ...base, name: 'Snickers', quantity: 1, unit: 'bar', estimate: { grams: 52, calories: 250, protein: 4, carbs: 33, fat: 12 } },
+      { ...base, name: 'Snickers full-size bar', quantity: 1, unit: 'bar', estimate: { grams: 52, calories: 250, protein: 4, carbs: 33, fat: 12 } },
+    ], '1 snickers Minis piece (about 9 g, 42 kcal) and a full-size Snickers bar');
+    expect(mini?.estimate?.calories).toBe(42);
+    expect(full?.estimate?.calories).toBe(250);
+  });
+
+  it('a parser weight is not a piece count', async () => {
+    const { applyStatedPortionNotes } = await import('@/lib/ai/runMealAssistant');
+    const [mini] = applyStatedPortionNotes([
+      { ...base, name: 'Snickers Minis', quantity: 9, unit: 'g', estimate: { grams: 9, calories: 42, protein: 0.6, carbs: 5, fat: 2 } },
+    ], '1 snickers Minis piece (about 9 g, 42 kcal)');
+    expect(mini?.estimate?.calories).toBe(42);
+  });
+});

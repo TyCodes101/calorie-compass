@@ -5,11 +5,14 @@
  * sensible estimate instead. Amounts are typical single portions (USDA FNDDS portion weights and
  * common package sizes), not exact.
  */
-type PortionRewrite = { pattern: RegExp; replace: string; source: string };
+// `unless`: when the message says this, `fallback` is used instead (the amount without assumed nutrition).
+type PortionRewrite = { pattern: RegExp; replace: string; source: string; unless?: RegExp; fallback?: string };
 
 export const portionRewrites: PortionRewrite[] = [
   // "a lot of popcorn": a big bowl, about 8 cups popped (USDA: 1 cup air-popped is 8 g).
-  { pattern: /\b(?:a lot of|lots of|tons of|a ton of|a whole lot of|a big bowl of)\s+popcorn\b/gi, replace: '8 cups of popcorn (about 88 g, 440 kcal)', source: 'USDA FNDDS popcorn cup = 8-11 g; oil-popped 500 kcal/100 g (the amount is a guess, so it logs as an estimate)' },
+  { pattern: /\b(?:a lot of|lots of|tons of|a ton of|a whole lot of|a big bowl of)\s+popcorn\b/gi, replace: '8 cups of popcorn (about 88 g, 440 kcal)', source: 'USDA FNDDS popcorn cup = 8-11 g; oil-popped 500 kcal/100 g (the amount is a guess, so it logs as an estimate)',
+    // "a big bowl of air-popped popcorn": keep only the amount so the stated preparation decides the calories.
+    unless: /\b(?:air[\s-]?popped|no (?:butter|oil)|without (?:butter|oil)|plain|skinny|light|kettle|caramel|movie|theater|theatre|buttered|microwave)\b/i, fallback: '8 cups of popcorn' },
   { pattern: /\b(?:a lot of|lots of|tons of|a ton of)\s+(chips|fries|french fries)\b/gi, replace: '2 servings of $1', source: '2x the 1 oz / medium serving' },
   // "a few chips": about 10 chips, a third of a 1 oz serving.
   { pattern: /\b(?:a few|a couple|a handful of)\s+(chips|tortilla chips|potato chips|crackers|pretzels)\b/gi, replace: '1 handful of $1 (about 10)', source: '1 oz is ~15-28 chips' },
@@ -29,6 +32,9 @@ export const portionRewrites: PortionRewrite[] = [
 
 export function expandPortionWords(message: string) {
   let expanded = message;
-  for (const rewrite of portionRewrites) expanded = expanded.replace(rewrite.pattern, rewrite.replace);
+  for (const rewrite of portionRewrites) {
+    const replace = rewrite.unless && rewrite.fallback && rewrite.unless.test(message) ? rewrite.fallback : rewrite.replace;
+    expanded = expanded.replace(rewrite.pattern, replace);
+  }
   return expanded;
 }

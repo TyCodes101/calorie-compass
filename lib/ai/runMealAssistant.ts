@@ -10997,39 +10997,51 @@ function reattachParserEstimates(decision: MealAssistantModelOutput, parserItems
 export function applyStatedPortionNotes(items: MealAssistantItem[], message: string): MealAssistantItem[] {
   const notes = [...message.matchAll(/((?:[\w'&-]+\s+){1,4})\(about (\d+(?:\.\d+)?) g, (\d+(?:\.\d+)?) kcal\)/gi)];
   if (!notes.length) return items;
-  return items.map((item) => {
-    if (item.action !== 'add') return item;
-    const itemWords = new Set(normalizeBrandText(`${item.brand ?? ''} ${item.name}`).trim().split(' '));
-    for (const note of notes) {
-      const allWords = normalizeBrandText(note[1]!).trim().split(' ');
-      const measured = allWords.some((word) => /^(?:cups?|oz|ounces?|tbsp|tsp|slices?|bowls?|handfuls?|servings?)$/.test(word));
-      const words = allWords.filter((word) => word.length > 2 && !/^(?:pieces?|cups?|ounces?|tbsp|tsp|slices?|bowls?|handfuls?|servings?|the|and|with)$/.test(word));
-      const named = words.filter((word) => itemWords.has(word) || itemWords.has(word.replace(/s$/, '')));
-      if (!named.length) continue;
-      const sizeWords = words.filter((word) => !itemWords.has(word) && !itemWords.has(word.replace(/s$/, '')));
-      // A note after a measured amount ("8 cups of popcorn (about 88 g, ...)") is the whole amount.
-      const count = measured ? 1 : Math.max(1, Number(item.quantity) || 1);
-      const grams = Number(note[2]) * count;
-      const calories = Number(note[3]) * count;
-      const previous = item.estimate;
-      const factor = previous?.calories ? calories / previous.calories : 1;
-      if (previous && Math.abs(factor - 1) < 0.25) return item;
-      return {
-        ...item,
-        name: sizeWords.length ? `${item.name} ${sizeWords.join(' ')}` : item.name,
-        quantity: measured ? grams : count,
-        unit: measured ? 'g' : 'piece',
-        estimate: {
-          grams,
-          calories,
-          protein: Math.round((previous?.protein ?? 0) * factor * 10) / 10,
-          carbs: Math.round((previous?.carbs ?? 0) * factor * 10) / 10,
-          fat: Math.round((previous?.fat ?? 0) * factor * 10) / 10,
-        },
-      };
-    }
-    return item;
-  });
+  const result = [...items];
+  const taken = new Set<number>();
+  for (const note of notes) {
+    const allWords = normalizeBrandText(note[1]!).trim().split(' ');
+    const measured = allWords.some((word) => /^(?:cups?|oz|ounces?|tbsp|tsp|slices?|bowls?|handfuls?|servings?)$/.test(word));
+    const words = allWords.filter((word) => word.length > 2 && !/^(?:pieces?|cups?|ounces?|tbsp|tsp|slices?|bowls?|handfuls?|servings?|the|and|with)$/.test(word));
+    const wordsOf = (item: MealAssistantItem) => new Set(normalizeBrandText(`${item.brand ?? ''} ${item.name}`).trim().split(' '));
+    const has = (set: Set<string>, word: string) => set.has(word) || set.has(word.replace(/s$/, ''));
+    // One note belongs to one item: "a mini snickers and a full-size Snickers bar" keeps the full bar.
+    const candidates = result
+      .map((item, index) => ({ item, index, itemWords: wordsOf(item) }))
+      .filter(({ item, index, itemWords }) => item.action === 'add' && !taken.has(index)
+        && words.some((word) => has(itemWords, word))
+        && !/\b(?:full[\s-]?size|king[\s-]?size|regular|large|share[\s-]?size)\b/i.test(item.name));
+    const target = candidates.find(({ itemWords }) => words.every((word) => has(itemWords, word))) ?? candidates[0];
+    if (!target) continue;
+    taken.add(target.index);
+    const { item, itemWords } = target;
+    const noteGrams = Number(note[2]);
+    const noteCalories = Number(note[3]);
+    const sizeWords = words.filter((word) => !has(itemWords, word));
+    // A weight from the parser ("9 g") is not a piece count: count the stated portions in it.
+    const unit = (item.unit ?? '').trim().toLowerCase();
+    const parserGrams = /^(?:g|grams?)$/.test(unit) ? Number(item.quantity) : /^(?:oz|ounces?)$/.test(unit) ? Number(item.quantity) * 28.35 : null;
+    const count = measured ? 1 : parserGrams !== null ? Math.max(1, Math.round(parserGrams / noteGrams)) : Math.max(1, Number(item.quantity) || 1);
+    const grams = noteGrams * count;
+    const calories = noteCalories * count;
+    const previous = item.estimate;
+    const factor = previous?.calories ? calories / previous.calories : 1;
+    if (previous && Math.abs(factor - 1) < 0.25) continue;
+    result[target.index] = {
+      ...item,
+      name: sizeWords.length ? `${item.name} ${sizeWords.join(' ')}` : item.name,
+      quantity: measured ? grams : count,
+      unit: measured ? 'g' : 'piece',
+      estimate: {
+        grams,
+        calories,
+        protein: Math.round((previous?.protein ?? 0) * factor * 10) / 10,
+        carbs: Math.round((previous?.carbs ?? 0) * factor * 10) / 10,
+        fat: Math.round((previous?.fat ?? 0) * factor * 10) / 10,
+      },
+    };
+  }
+  return result;
 }
 
 function addMissingNamedToppings(decision: MealAssistantModelOutput, message: string): MealAssistantModelOutput {
