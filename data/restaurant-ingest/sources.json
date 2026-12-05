@@ -4,8 +4,8 @@
   "delayMs": 5000,
   "sources": [
     {
-      "id": "innout_official",
-      "chain": "In-N-Out Burger",
+      "id": "in_n_out_official",
+      "chain": "In-N-Out",
       "aliases": [
         "in n out",
         "in-n-out",

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-import { buildCandidates, checkRow, diffRows, parseNutritionTable, robotsAllows, sourceMayBeFetched } from '@/scripts/restaurant-ingest/core.mjs';
+import { applyCandidates, buildCandidates, checkRow, diffRows, genericNameRisk, parseNutritionTable, robotsAllows, sourceMayBeFetched } from '@/scripts/restaurant-ingest/core.mjs';
 
 const UA = 'MacroMeshNutritionBot/1.0 (+https://calorie-compass-chi.vercel.app/support)';
 
@@ -118,11 +118,32 @@ describe('candidates and diff', () => {
     expect(accepted[0].aliases).toEqual(['test chain hamburger']);
   });
 
-  it('reports added, changed and removed rows for review', () => {
-    const diff = diffRows([{ ...accepted[0], calories: 350 }, { id: 'testchain_gone', canonicalName: 'Gone' }], accepted);
-    expect(diff.added).toHaveLength(0);
-    expect(diff.changed).toEqual([{ id: 'testchain_hamburger', name: 'Test Chain Hamburger', fields: [{ field: 'calories', from: 350, to: 360 }] }]);
-    expect(diff.removed.map((row: { id: string }) => row.id)).toEqual(['testchain_gone']);
+  it('confirms a hand-entered row with the same numbers, and flags one that differs', () => {
+    const handEntered = { id: 'testchain_burger_hand', canonicalName: 'Test Chain Hamburger', calories: 360, protein: 16, carbs: 37, fat: 16, sodium: 500 };
+    expect(diffRows([handEntered], accepted).confirmed).toHaveLength(0); // sodium differs (doc says 0)
+    const same = { ...handEntered, sodium: 0 };
+    expect(diffRows([same], accepted).confirmed.map((row: { id: string }) => row.id)).toEqual(['testchain_burger_hand']);
+    const wrong = { ...same, id: 'testchain_hamburger', calories: 350 };
+    expect(diffRows([wrong], accepted).changed).toEqual([{ id: 'testchain_hamburger', name: 'Test Chain Hamburger', fields: [{ field: 'calories', from: 350, to: 360 }] }]);
+    expect(diffRows([{ id: 'testchain_gone', canonicalName: 'Gone', calories: 1, protein: 0, carbs: 0, fat: 0 }], accepted).notInDocument).toHaveLength(1);
+  });
+
+  it('holds back rows whose item name is a plain food people type without a chain', () => {
+    const chain = { chain: 'In-N-Out', aliases: ['in n out', 'in-n-out'] };
+    expect(genericNameRisk({ canonicalName: 'In-N-Out French Fries' }, chain)).toBe(true);
+    expect(genericNameRisk({ canonicalName: 'In-N-Out Hamburger w/Onion' }, chain)).toBe(true);
+    expect(genericNameRisk({ canonicalName: 'In-N-Out Double-Double w/Onion' }, chain)).toBe(false);
+  });
+
+  it('adds only new, non-generic rows and never rewrites rows already in the catalog', () => {
+    const catalog = { sources: [], foods: [{ id: 'testchain_hamburger', sourceId: 'testchain_official', canonicalName: 'Test Chain Hamburger', calories: 350, protein: 16, carbs: 37, fat: 16 }] };
+    const fries = buildCandidates(source, parseNutritionTable('French Fries  125  360  6  49  15\nDouble Stack  287  610  34  42  34', ['servingGrams', 'calories', 'protein', 'carbs', 'fat']), { retrievedAt: '2026-12-05', sha256: 'abc' }).accepted;
+    const next = applyCandidates({ catalog, provenance: {} }, source, [...accepted, ...fries], { retrievedAt: '2026-12-05', sha256: 'a'.repeat(64) });
+    expect(next.catalog.foods.find((row: { id: string }) => row.id === 'testchain_hamburger').calories).toBe(350);
+    expect(next.added).toEqual(['Test Chain Double Stack']);
+    expect(next.heldBack).toEqual(['Test Chain French Fries']);
+    expect(next.provenance.testchain_double_stack).toMatchObject({ sourceUrl: source.url, documentSha256: 'abc', servingGrams: 287 });
+    expect(next.catalog.sources[0]).toMatchObject({ id: 'testchain_official', citation: source.url, sourceType: 'OFFICIAL_RESTAURANT' });
   });
 });
 

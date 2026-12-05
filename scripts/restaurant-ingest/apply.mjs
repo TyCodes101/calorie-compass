@@ -21,4 +21,4 @@ try { provenance = JSON.parse(readFileSync(provenancePath, 'utf8')); } catch { /
 const next = applyCandidates({ catalog: JSON.parse(readFileSync(catalogPath, 'utf8')), provenance }, source, accepted, { retrievedAt, sha256 });
 writeFileSync(catalogPath, JSON.stringify(next.catalog, null, 2) + '\n');
 writeFileSync(provenancePath, JSON.stringify(next.provenance, null, 2) + '\n');
-console.log(`Applied ${accepted.length} ${source.chain} rows.`);
+console.log(`Added ${next.added.length} ${source.chain} rows. Held back (generic name or id taken): ${next.heldBack.join(', ') || 'none'}.`);

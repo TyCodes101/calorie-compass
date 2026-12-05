@@ -192,72 +192,115 @@ export function buildCandidates(source, parsed, meta) {
   return { accepted, rejected };
 }
 
-const COMPARED = ['calories', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'servingGrams'];
+const COMPARED = ['calories', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium'];
+const CORE = ['calories', 'protein', 'carbs', 'fat'];
 
-/** Diff of fresh candidates against the reviewed rows for the same source. */
+/**
+ * Diff of fresh candidates against the catalog rows already credited to the same source.
+ * A catalog row entered by hand under another id counts as `confirmed` when its calories and
+ * macros equal the document's, which is how the tool double-checks hand-entered rows.
+ */
 export function diffRows(reviewed, candidates) {
-  const before = new Map(reviewed.map((row) => [row.id, row]));
-  const after = new Map(candidates.map((row) => [row.id, row]));
-  const added = candidates.filter((row) => !before.has(row.id));
-  const removed = reviewed.filter((row) => !after.has(row.id));
+  const byId = new Map(reviewed.map((row) => [row.id, row]));
+  const matched = new Set();
+  const added = [];
   const changed = [];
+  const confirmed = [];
   for (const row of candidates) {
-    const old = before.get(row.id);
-    if (!old) continue;
-    const fields = COMPARED.filter((field) => (old[field] ?? null) !== (row[field] ?? null))
-      .map((field) => ({ field, from: old[field] ?? null, to: row[field] ?? null }));
-    if (fields.length) changed.push({ id: row.id, name: row.canonicalName, fields });
+    const old = byId.get(row.id)
+      ?? reviewed.find((entry) => !matched.has(entry.id) && CORE.every((field) => entry[field] === row[field]));
+    if (!old) {
+      added.push(row);
+      continue;
+    }
+    matched.add(old.id);
+    const fields = COMPARED.filter((field) => old[field] !== undefined && old[field] !== row[field])
+      .map((field) => ({ field, from: old[field], to: row[field] }));
+    if (fields.length) changed.push({ id: old.id, name: old.canonicalName ?? row.canonicalName, fields });
+    else confirmed.push({ id: old.id, name: old.canonicalName ?? row.canonicalName, documentName: row.canonicalName });
   }
-  return { added, removed, changed, unchanged: candidates.length - added.length - changed.length };
+  const notInDocument = reviewed.filter((row) => !matched.has(row.id));
+  return { added, changed, confirmed, notInDocument };
 }
+
+/**
+ * The catalog matcher accepts a row when the query is contained in one of its aliases, so a chain
+ * row whose item name is a plain food ("French Fries") would answer a generic "french fries".
+ * Such rows are flagged and apply.mjs leaves them out until matching requires the chain name.
+ */
+export function genericNameRisk(row, source) {
+  const normalize = (text) => String(text).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const chainWords = new Set((source.aliases ?? [source.chain]).flatMap((alias) => normalize(alias).split(' ')));
+  const bare = normalize(row.canonicalName.slice(source.chain.length))
+    .split(' ')
+    .filter((word) => !chainWords.has(word))
+    .join(' ');
+  // Any plain food word in the item name is enough: "hamburger" is contained in "hamburger w onion".
+  const words = new Set(bare.split(' ').filter(Boolean));
+  return GENERIC_FOOD_WORDS.some((word) => words.has(word));
+}
+
+const GENERIC_FOOD_WORDS = ['burger', 'hamburger', 'cheeseburger', 'fries', 'fry', 'shake', 'milk', 'coffee', 'cocoa', 'soda', 'lemonade', 'nuggets', 'sandwich', 'salad', 'taco', 'burrito', 'pizza', 'wings', 'chicken', 'rice', 'cookie', 'tea', 'water', 'juice'];
 
 export function diffMarkdown(source, diff, rejected, skippedCount) {
   const lines = [`### ${source.chain}`, '', `Source: ${source.url}`, ''];
-  lines.push(`${diff.added.length} added, ${diff.changed.length} changed, ${diff.removed.length} removed, ${diff.unchanged} unchanged. ${rejected.length} rows failed the label check and ${skippedCount} lines didn't parse; none of those are used.`, '');
-  if (diff.added.length) {
-    lines.push('| Added | kcal | protein | carbs | fat | printed line |', '|---|---|---|---|---|---|');
-    for (const row of diff.added) lines.push(`| ${row.canonicalName} | ${row.calories} | ${row.protein} | ${row.carbs} | ${row.fat} | \`${row.sourceLine}\` |`);
-    lines.push('');
-  }
+  lines.push(`${diff.confirmed.length} catalog rows confirmed by the document, ${diff.changed.length} differ, ${diff.added.length} new, ${diff.notInDocument.length} catalog rows not found in it. ${rejected.length} rows failed the label check and ${skippedCount} lines didn't parse; none of those are used.`, '');
   if (diff.changed.length) {
-    lines.push('| Changed | field | was | now |', '|---|---|---|---|');
+    lines.push('**Catalog differs from the official document:**', '', '| Row | field | catalog | document |', '|---|---|---|---|');
     for (const row of diff.changed) for (const field of row.fields) lines.push(`| ${row.name} | ${field.field} | ${field.from} | ${field.to} |`);
     lines.push('');
   }
-  if (diff.removed.length) {
-    lines.push('Removed (no longer in the document):', ...diff.removed.map((row) => `- ${row.canonicalName}`), '');
+  if (diff.confirmed.length) {
+    lines.push('Confirmed:', ...diff.confirmed.map((row) => `- ${row.name} (document: ${row.documentName})`), '');
+  }
+  if (diff.added.length) {
+    lines.push('| New | kcal | protein | carbs | fat | generic-name risk | printed line |', '|---|---|---|---|---|---|---|');
+    for (const row of diff.added) lines.push(`| ${row.canonicalName} | ${row.calories} | ${row.protein} | ${row.carbs} | ${row.fat} | ${genericNameRisk(row, source) ? 'yes, held back' : 'no'} | \`${row.sourceLine.replace(/\s{2,}/g, ' ')}\` |`);
+    lines.push('');
+  }
+  if (diff.notInDocument.length) {
+    lines.push('Catalog rows for this source that the document does not list:', ...diff.notInDocument.map((row) => `- ${row.canonicalName}`), '');
   }
   if (rejected.length) {
-    lines.push('<details><summary>Failed the label check</summary>', '', ...rejected.map((row) => `- ${row.name}: ${row.reason} (\`${row.line}\`)`), '', '</details>', '');
+    lines.push('<details><summary>Failed the label check</summary>', '', ...rejected.map((row) => `- ${row.name}: ${row.reason}`), '', '</details>', '');
   }
   return lines.join('\n');
 }
 
 /**
- * Puts reviewed rows into the verified catalog and their provenance into the sidecar file.
- * Replaces every earlier row from the same source. Pure: returns new objects.
+ * Adds reviewed new rows to the verified catalog and their provenance to the sidecar file.
+ * Rows already in the catalog are never rewritten here: a difference is shown in the diff and a
+ * person fixes it. Rows with a generic-name risk are held back. Pure: returns new objects.
  */
 export function applyCandidates({ catalog, provenance }, source, accepted, meta) {
+  const existing = catalog.foods.filter((row) => row.sourceId === source.id);
+  const diff = diffRows(existing, accepted);
   const nextProvenance = { ...provenance };
-  for (const row of catalog.foods) if (row.sourceId === source.id) delete nextProvenance[row.id];
-  const rows = accepted.map(({ sourceUrl, retrievedAt, documentSha256, sourceLine, servingGrams, ...food }) => {
+  const rows = [];
+  const heldBack = [];
+  for (const candidate of diff.added) {
+    if (genericNameRisk(candidate, source) || catalog.foods.some((row) => row.id === candidate.id)) {
+      heldBack.push(candidate.canonicalName);
+      continue;
+    }
+    const { sourceUrl, retrievedAt, documentSha256, sourceLine, servingGrams, ...food } = candidate;
     nextProvenance[food.id] = { sourceUrl, retrievedAt, documentSha256, sourceLine, servingGrams };
-    return { ...food, active: true };
-  });
-  const sourceRecord = {
-    id: source.id,
-    name: `${source.chain} official nutrition`,
-    sourceType: 'OFFICIAL_RESTAURANT',
-    brand: source.chain,
-    citation: source.url,
-    notes: `Ingested ${meta.retrievedAt} from the official document (sha256 ${meta.sha256.slice(0, 16)}); reviewed before merge.`,
-  };
+    rows.push({ ...food, active: true });
+  }
+  const sources = catalog.sources.some((entry) => entry.id === source.id)
+    ? catalog.sources
+    : [...catalog.sources, {
+        id: source.id,
+        name: `${source.chain} official nutrition`,
+        sourceType: 'OFFICIAL_RESTAURANT',
+        brand: source.chain,
+        citation: source.url,
+        notes: `Ingested ${meta.retrievedAt} from the official document (sha256 ${meta.sha256.slice(0, 16)}); reviewed before merge.`,
+      }];
   return {
-    catalog: {
-      ...catalog,
-      sources: [...catalog.sources.filter((entry) => entry.id !== source.id), sourceRecord],
-      foods: [...catalog.foods.filter((row) => row.sourceId !== source.id), ...rows],
-    },
+    catalog: { ...catalog, sources, foods: [...catalog.foods, ...rows] },
     provenance: Object.fromEntries(Object.entries(nextProvenance).sort(([a], [b]) => a.localeCompare(b))),
+    added: rows.map((row) => row.canonicalName),
+    heldBack,
   };
 }
