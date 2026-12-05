@@ -284,7 +284,7 @@ async function searchFoods(query: NormalizedFoodQuery) {
   if (!token) return [];
 
   const key = buildProviderCacheKey('fatsecret:v1:search', {
-    query: normalizeProviderText(query.searchText),
+    query: normalizeProviderText(query.providerQuery || query.searchText),
     brand: normalizeProviderText(query.brandHint),
     region: config.region,
   });
@@ -294,7 +294,7 @@ async function searchFoods(query: NormalizedFoodQuery) {
     load: async () => {
       const premier = token.scope.split(/\s+/).includes('premier');
       const url = new URL(`${FATSECRET_API_BASE_URL}/foods/search/${premier ? 'v5' : 'v1'}`);
-      url.searchParams.set('search_expression', query.searchText.slice(0, 180));
+      url.searchParams.set('search_expression', (query.providerQuery || query.searchText).slice(0, 180));
       url.searchParams.set('max_results', '20');
       url.searchParams.set('format', 'json');
       if (premier) {

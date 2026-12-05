@@ -1,6 +1,6 @@
 import { normalizeQuantityNotation } from '@/lib/nutrition/quantityText';
 import type { NormalizedFoodQuery } from '@/lib/nutrition/types';
-import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
+import { brandLexicon, detectBrands, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
 
 const quantityWords: Record<string, number> = {
   half: 0.5,
@@ -70,7 +70,7 @@ const brandHints: Array<{ pattern: RegExp; brand: string; naturalUnit?: string }
 // otherwise we can accidentally drop meaningful add-ons like "baked potato with butter".
 // Preparation words are identity constraints, not conversational filler. Losing
 // "cooked" here allowed raw rice to outrank cooked rice downstream.
-const fillerRegex = /\b(?:which|that|are|is|were|was|they|them|the|a|an|my|had|ate|drank|log|add|track|please|snack|breakfast|lunch|dinner|with|and|for|about|around|roughly|like|or|did|have|i|it|no|not|actually|sorry|correction|meant|just|each|cal|cals|calorie|calories)\b/g;
+const fillerRegex = /\b(?:which|that|are|is|were|was|they|them|the|a|an|my|had|ate|drank|log|add|track|please|snack|breakfast(?!\s+(?:burrito|burritos|sandwich|sandwiches|taco|tacos|bowl|potatoes|sausage|pizza|casserole|biscuit|wrap|quesadilla|platter|bar|bars))|lunch|dinner|with|and|for|about|around|roughly|like|or|did|have|i|it|no|not|actually|sorry|correction|meant|just|each|cal|cals|calorie|calories)\b/g;
 
 const compoundFoodDefinitions = [
   { pattern: /\bcottage cheese\b/, baseSearch: 'cottage cheese', matched: 'Cottage Cheese', unitHint: null },
@@ -88,6 +88,47 @@ const compoundFoodDefinitions = [
   { pattern: /\bcrackers?\b/, baseSearch: 'cracker', matched: 'Crackers', unitHint: null },
   { pattern: /\bchips\b/, baseSearch: 'chips', matched: 'Chips', unitHint: null },
 ];
+
+/**
+ * Shorthand, chain abbreviations and common misspellings, as whole words, fixed before any provider
+ * sees the query. Correcting them only as a second phrasing left "choc milk" and "spagetti" searched
+ * as typed, which found nothing or a record with the same typo.
+ */
+const shorthand: Record<string, string> = {
+  'choc milk': 'chocolate milk',
+  oj: 'orange juice',
+  pbj: 'peanut butter and jelly sandwich',
+  pbnj: 'peanut butter and jelly sandwich',
+  'pb and j': 'peanut butter and jelly sandwich',
+  'pb j': 'peanut butter and jelly sandwich',
+  spagetti: 'spaghetti',
+  spaghettti: 'spaghetti',
+  brekfast: 'breakfast',
+  breakfest: 'breakfast',
+  burito: 'burrito',
+  buritto: 'burrito',
+  nugs: 'nuggets',
+  nuggies: 'nuggets',
+  'big mak': 'big mac',
+  'big mack': 'big mac',
+  'pay day': 'payday',
+  sbux: 'starbucks',
+  starbux: 'starbucks',
+  chikfila: 'chickfila',
+  chikfilla: 'chickfila',
+  chickfilla: 'chickfila',
+  bk: 'burger king',
+  dq: 'dairy queen',
+  'cracker jacks': 'cracker jack',
+  crackerjacks: 'cracker jack',
+  crackerjack: 'cracker jack',
+  frapp: 'frappuccino',
+  frap: 'frappuccino',
+};
+const shorthandPattern = new RegExp(`(^|\\s)(${Object.keys(shorthand)
+  .sort((left, right) => right.length - left.length)
+  .map((key) => key.replace(/\s+/g, '\\s+'))
+  .join('|')})(?=\\s|$)`, 'g');
 
 function cleanupFreeText(text: string) {
   return normalizeQuantityNotation(text)
@@ -122,6 +163,7 @@ function cleanupFreeText(text: string) {
     .replace(/\bmc\s*double\b/g, 'mcdouble')
     .replace(/\bmcdonalds?\b/g, 'mcdonalds')
     .replace(/[^a-z0-9~\n]+/g, ' ')
+    .replace(shorthandPattern, (_match, lead: string, word: string) => `${lead}${shorthand[word] ?? word}`)
     .replace(/~/g, '.')
     .replace(/\s*\n\s*/g, '\n')
     .replace(/\s+/g, ' ')
@@ -461,6 +503,35 @@ function stripLeadingMeasure(remainder: string, hasQuantity: boolean) {
   return remainder.slice(match[0].length).trim();
 }
 
+/**
+ * The query providers search for. Providers match words, so "reeses", "raos" and "mms" miss labels
+ * written "REESE'S", "RAO'S" and "M&M'S", and "bk" or a brand typed last ("hashbrown mcdonalds")
+ * misses the chain's own items.
+ */
+function buildProviderQuery(searchText: string, brandHint: string | null, brandOnlyInFullText = false) {
+  if (!brandHint) return searchText;
+  // "one bar birthday cake": the count parser took "one", which is the brand. Put it back.
+  if (brandOnlyInFullText) return `${brandHint} ${searchText}`;
+  const entry = brandLexicon.find((candidate) => candidate.canonical === brandHint)
+    ?? detectBrands(searchText).find((candidate) => candidate.canonical.toLowerCase().replace(/[^a-z0-9]/g, '') === brandHint.toLowerCase().replace(/[^a-z0-9]/g, ''));
+  if (!entry) return searchText;
+  const haystack = normalizeBrandText(searchText);
+  const phrases = [entry.canonical, ...entry.aliases]
+    .map((alias) => normalizeBrandText(alias).trim())
+    .filter(Boolean)
+    .sort((left, right) => right.length - left.length);
+  const phrase = phrases.find((candidate) => haystack.includes(` ${candidate} `));
+  if (!phrase) return searchText;
+  const compact = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+  // Only a spelling of the brand's own name ("reeses", "raos", "mms", "tacobell") is respelled;
+  // a nickname ("coke") stays as typed, since labels use it too.
+  const respell = compact(phrase) === compact(entry.canonical);
+  const rest = haystack.replace(` ${phrase} `, ' ').replace(/\s+/g, ' ').trim();
+  const brandLast = Boolean(rest) && haystack.trim().endsWith(phrase) && entry.kind === 'restaurant';
+  if (!respell && !brandLast) return searchText;
+  return [respell ? entry.canonical : phrase, rest].filter(Boolean).join(' ');
+}
+
 export function normalizeFoodQuery(text: string): NormalizedFoodQuery {
   const { base, details } = extractConversationParts(text);
   const normalizedText = [base, ...details].filter(Boolean).join(' ').trim();
@@ -468,6 +539,8 @@ export function normalizeFoodQuery(text: string): NormalizedFoodQuery {
   const { quantity, remainder, consumedMeasure } = extractQuantity(searchText);
   const food = consumedMeasure ? remainder : stripLeadingMeasure(remainder, remainder !== searchText);
   const canonical = canonicalize(food.replace(/\bof\b/g, ' ').replace(/\s+/g, ' ').trim());
+  const searchBrand = detectBrandHint(canonical.searchText);
+  const brandHint = searchBrand ?? detectBrandHint(normalizedText);
 
   return {
     rawText: text,
@@ -477,7 +550,8 @@ export function normalizeFoodQuery(text: string): NormalizedFoodQuery {
     quantity,
     quantityUnit: extractQuantityUnit(normalizedText),
     unitHint: canonical.unitHint,
-    brandHint: detectBrandHint(canonical.searchText) ?? detectBrandHint(normalizedText),
+    brandHint,
     requestedModifiers: extractRequestedModifiers(normalizedText),
+    providerQuery: buildProviderQuery(canonical.searchText, brandHint, !searchBrand && Boolean(brandHint)),
   };
 }

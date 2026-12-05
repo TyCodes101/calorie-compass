@@ -332,7 +332,7 @@ async function fetchProduct(barcode: string) {
 async function searchProducts(query: NormalizedFoodQuery) {
   const config = getOpenFoodFactsConfiguration();
   if (!config.configured || !isSearchableTextQuery(query)) return [];
-  const searchText = query.searchText.slice(0, 120);
+  const searchText = (query.providerQuery || query.searchText).slice(0, 120);
   const key = buildProviderCacheKey('open-food-facts:v1:packaged-search', {
     query: normalizeProviderText(searchText),
     brand: normalizeProviderText(query.brandHint),

@@ -28,6 +28,12 @@ export type NormalizedFoodQuery = {
   unitHint: string | null;
   brandHint: string | null;
   requestedModifiers: string[];
+  /**
+   * What providers are asked for: the search text with a typed brand spelled the way the brand
+   * writes it, first ("reeses cups" -> "Reese's cups", "hashbrown mcdonalds" -> "McDonald's
+   * hashbrown"). Matching and scoring still use searchText.
+   */
+  providerQuery?: string;
 };
 
 export type NutritionLookupInput = {

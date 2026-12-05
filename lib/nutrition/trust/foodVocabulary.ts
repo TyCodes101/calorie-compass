@@ -29,6 +29,9 @@ scrambled shrimp smoothie soda sorbet soup sourdough spaghetti spinach squash st
 strawberry sushi syrup taco tacos tamale tangerine tea teriyaki tilapia toast tofu tomato tomatoes
 tortilla tortillas tuna turkey vanilla vegetables waffle waffles walnuts watermelon wings wrap yogurt
 zucchini sandwich sandwiches burrito bowl breakfast
+elote poke queso creme tender mashed whey casein cafe ribs roll rolls shot whisky whiskey vodka rum
+tequila gin pot glazed horchata churro churros empanada empanadas pho kimchi birria carnitas pozole
+ceviche tamales bibimbap shawarma kebab samosa naan biryani tikka masala pierogi pierogies gyoza
 `;
 
 /** Slang and shorthand that no edit distance finds. */
@@ -118,6 +121,9 @@ export function correctFoodQuery(query: string, realWords?: ReadonlySet<string>)
       }
     }
     if (!best || bestDistance > limit || tie) return word;
+    // A short word is only corrected to an ordinary food word, never to a brand or product line:
+    // "elote" is not Core Power "Elite", "poke" is not "coke", "queso" is not Quest.
+    if (word.length <= 5 && !isFoodWord(best)) return word;
     changed = true;
     return best;
   });
