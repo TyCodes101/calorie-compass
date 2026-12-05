@@ -196,3 +196,51 @@ export function applyContainerCup<T extends ParsedFoodItem>(item: T, message: st
     notes: [item.notes, `Logged a single-serve cup (${target} g). Say the size if it was different.`].filter(Boolean).join(' '),
   };
 }
+
+const countWords: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, a: 1, an: 1 };
+/** Units where a bare count means servings, not this many units (28 g of bread, "make that 2" is 2 slices). Cups and spoons are counted as given. */
+const weightOrVolumeUnits = /^(?:g|grams?|gm|kg|oz|ounces?|lbs?|pounds?|ml|milliliters?|l|liters?)$/i;
+
+export type CountCorrection = { count: number } | { factor: number };
+
+/**
+ * "make that 2", "i had 2 of those actually", "actually 3", "double it": a correction that only
+ * changes how many of the item already logged. Null when the message names a food.
+ */
+export function parseCountOnlyCorrection(message: string): CountCorrection | null {
+  const text = message.toLowerCase().replace(/[^a-z0-9.\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (/^(?:(?:no|oh|wait|actually|oops|sorry)\s+)*(?:make it|make that|it was|i had|i ate)?\s*(?:a\s+)?double(?:\s+(?:it|that|those))?(?:\s+actually)?$/.test(text)
+    || /^(?:(?:no|oh|wait|actually|oops|sorry)\s+)*(?:double|twice)\s+(?:it|that|those|that amount)(?:\s+actually)?$/.test(text)) return { factor: 2 };
+  if (/^(?:(?:no|oh|wait|actually)\s+)*triple\s+(?:it|that|those)(?:\s+actually)?$/.test(text)) return { factor: 3 };
+  const match = text.match(/^(?:(?:no|nah|oh|wait|actually|oops|sorry|i meant)\s+)*(?:make (?:it|that)|change (?:it|that) to|update (?:it|that) to|it was|that was|there were|i had|i ate|i drank)?\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s+(?:of\s+(?:those|them|these|it)|total|in total))?(?:\s+actually)?$/);
+  if (!match) return null;
+  const value = /^\d/.test(match[1]!) ? Number(match[1]) : countWords[match[1]!] ?? null;
+  return value && value >= 1 && value <= 24 ? { count: value } : null;
+}
+
+/** The logged item at the corrected count, from its own numbers (no new lookup). */
+export function applyCountCorrection<T extends ParsedFoodItem>(item: T, correction: CountCorrection): T | null {
+  const unit = (item.unit ?? '').trim();
+  const measured = weightOrVolumeUnits.test(unit);
+  const userCountable = item.userUnit && !weightOrVolumeUnits.test(item.userUnit.trim()) && item.userQuantity && item.userQuantity > 0;
+  const currentCount = measured ? (userCountable ? item.userQuantity! : 1) : (item.quantity > 0 ? item.quantity : 1);
+  const factor = 'factor' in correction ? correction.factor : correction.count / currentCount;
+  if (!Number.isFinite(factor) || factor <= 0 || factor === 1) return null;
+  const nextCount = 'count' in correction ? correction.count : Math.round(currentCount * factor * 100) / 100;
+  const r1 = (value: number | null | undefined) => Math.round((value ?? 0) * factor * 10) / 10;
+  return {
+    ...item,
+    quantity: measured ? Math.round(item.quantity * factor * 100) / 100 : nextCount,
+    calories: Math.round(item.calories * factor),
+    protein: r1(item.protein),
+    carbs: r1(item.carbs),
+    fat: r1(item.fat),
+    fiber: r1(item.fiber),
+    sugar: r1(item.sugar),
+    sodium: Math.round((item.sodium ?? 0) * factor),
+    normalizedGrams: typeof item.normalizedGrams === 'number' ? Math.round(item.normalizedGrams * factor) : item.normalizedGrams,
+    normalizedOunces: typeof item.normalizedOunces === 'number' ? Math.round(item.normalizedOunces * factor * 100) / 100 : item.normalizedOunces,
+    nutrition_basis: item.nutrition_basis ? { ...item.nutrition_basis, scale_factor: item.nutrition_basis.scale_factor * factor } : item.nutrition_basis,
+    userQuantity: measured ? (userCountable ? nextCount : item.userQuantity) : nextCount,
+  };
+}
