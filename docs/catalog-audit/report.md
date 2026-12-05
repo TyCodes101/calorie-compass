@@ -25,3 +25,17 @@ Audit coverage must include all four paths. The Food Search scorer and direct ch
 - Lint and typecheck passed.
 - Full Vitest suite passed with 4,040 tests in 140 files.
 - Accuracy gate passed with 466 tests in 11 files.
+
+<!-- generated quality findings -->
+
+## Data-quality findings
+
+Audited 119 catalog rows. 0 blocking findings.
+
+| Check | Rows |
+|---|---:|
+| `ALIAS_GENERIC` | 66 |
+| `ALIAS_SHARED` | 18 |
+| `LABEL_MATH_POLYOL_SUSPECT` | 1 |
+| `NO_RECEIPT` | 119 |
+| `UNVERIFIED_BADGE` | 101 |

@@ -206,3 +206,11 @@ Example:
 ## Product Principle
 
 The pipeline should feel fast first and trustworthy always. Ask when it matters. Estimate when it helps. Make corrections effortless.
+
+## Catalog receipts and data quality
+
+Run `npm run catalog:audit` to check active rows. Add `-- --write` to write findings to the catalog audit report and its JSON companion. The pull request job compares changed rows and legacy exceptions against the base commit.
+
+Official restaurant documents supply the printed nutrition and serving size. Keep a source URL and retrieval date on each evidenced row and store the parser, columns, document SHA-256 and printed line in the provenance sidecar. [FDA menu labeling requirements](https://www.fda.gov/food/nutrition-food-labeling-and-critical-foods/menu-labeling-requirements)
+
+The label check accounts for fiber, polyols and reporting precision. The GTIN check validates the GS1 length and check digit. [21 CFR 101.9(c)](https://www.ecfr.gov/current/title-21/chapter-I/subchapter-B/part-101/subpart-A/section-101.9) · [GS1 check-digit calculation](https://www.gs1.org/services/how-calculate-check-digit-manually)
