@@ -91,5 +91,6 @@ jobs:
             echo "Commit did not opt in with [adversarial-sweep]; skipping."
           fi
       - name: Run adversarial sweep
-        if: steps.optin.outputs.run == 'true'
+        # With suite=adversarial, `only` may name one sweep (search or chat) to skip the other.
+        if: steps.optin.outputs.run == 'true' && (github.event.inputs.only == '' || github.event.inputs.only == null || github.event.inputs.only == matrix.sweep)
         run: node scripts/sweep-adversarial.mjs

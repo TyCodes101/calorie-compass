@@ -12,6 +12,9 @@ if (!baseUrl) {
 const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim();
 const sweep = (process.env.SWEEP ?? 'all').trim();
 const concurrency = Number(process.env.SIM_CONCURRENCY ?? 4);
+// Food Search spends AI budget per request (20 per user per minute). Pace searches like a person
+// so results reflect the normal AI-assisted path, not the rate-limited fallback.
+const searchIntervalMs = Number(process.env.SWEEP_SEARCH_INTERVAL_MS ?? 3500);
 // Each guest has a daily AI budget. Rotate guests so the sweep measures real behavior, not
 // "AI disabled because one guest made 400 requests".
 const requestsPerGuest = Number(process.env.SWEEP_REQUESTS_PER_GUEST ?? 90);
@@ -83,7 +86,16 @@ function tally(results) {
 const summaryLines = [];
 
 if (sweep === 'all' || sweep === 'search') {
-  const results = await pool(searchCases, async (testCase) => {
+  const searchPool = (jobs, run) => (searchIntervalMs > 0
+    ? jobs.reduce(async (acc, job) => {
+      const out = await acc;
+      const started = Date.now();
+      out.push(await run(job));
+      await new Promise((resolve) => setTimeout(resolve, Math.max(0, searchIntervalMs - (Date.now() - started))));
+      return out;
+    }, Promise.resolve([]))
+    : pool(jobs, run));
+  const results = await searchPool(searchCases, async (testCase) => {
     const { body, error, status } = await call(`/api/food-search?q=${encodeURIComponent(testCase.q)}`);
     const grade = body ? gradeSearch(testCase, body) : { outcome: 'error', issues: [{ code: 'HTTP', detail: error ?? `status ${status}` }], results: [] };
     const record = {
