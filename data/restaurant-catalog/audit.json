@@ -32,18 +32,6 @@
       "detail": "barebell protein bar"
     },
     {
-      "rowId": "burgerking_whopper",
-      "code": "ALIAS_GENERIC",
-      "severity": "fail",
-      "detail": "burgerking whopper"
-    },
-    {
-      "rowId": "burgerking_whopper",
-      "code": "ALIAS_GENERIC",
-      "severity": "fail",
-      "detail": "whopper"
-    },
-    {
       "rowId": "cava_grilled_chicken",
       "code": "ALIAS_GENERIC",
       "severity": "fail",
@@ -305,12 +293,6 @@
       "rowId": "mcdonalds_big_mac",
       "code": "ALIAS_GENERIC",
       "severity": "fail",
-      "detail": "big mac"
-    },
-    {
-      "rowId": "mcdonalds_big_mac",
-      "code": "ALIAS_GENERIC",
-      "severity": "fail",
       "detail": "bigmac"
     },
     {
@@ -338,22 +320,10 @@
       "detail": "mc chicken"
     },
     {
-      "rowId": "mcdonalds_mcchicken",
-      "code": "ALIAS_GENERIC",
-      "severity": "fail",
-      "detail": "mcchicken"
-    },
-    {
       "rowId": "mcdonalds_mcdouble",
       "code": "ALIAS_GENERIC",
       "severity": "fail",
       "detail": "mc double"
-    },
-    {
-      "rowId": "mcdonalds_mcdouble",
-      "code": "ALIAS_GENERIC",
-      "severity": "fail",
-      "detail": "mcdouble"
     },
     {
       "rowId": "mcdonalds_mcdouble",
@@ -378,12 +348,6 @@
       "code": "ALIAS_GENERIC",
       "severity": "fail",
       "detail": "mc nuggets"
-    },
-    {
-      "rowId": "mcdonalds_nuggets_10",
-      "code": "ALIAS_GENERIC",
-      "severity": "fail",
-      "detail": "mcnuggets"
     },
     {
       "rowId": "mcdonalds_soft_drink",
@@ -426,12 +390,6 @@
       "code": "ALIAS_GENERIC",
       "severity": "fail",
       "detail": "chow mein"
-    },
-    {
-      "rowId": "pandaexpress_fried_rice",
-      "code": "ALIAS_GENERIC",
-      "severity": "fail",
-      "detail": "panda fried rice"
     },
     {
       "rowId": "pandaexpress_orange_chicken",
@@ -696,12 +654,6 @@
       "code": "ALIAS_GENERIC",
       "severity": "fail",
       "detail": "zero sugar sour gummy worms"
-    },
-    {
-      "rowId": "wendys_baconator",
-      "code": "ALIAS_GENERIC",
-      "severity": "fail",
-      "detail": "baconator"
     },
     {
       "rowId": "wendys_baconator",
@@ -2194,7 +2146,7 @@
   ],
   "blockers": [],
   "counts": {
-    "ALIAS_GENERIC": 66,
+    "ALIAS_GENERIC": 64,
     "ALIAS_SHARED": 18,
     "LABEL_MATH_POLYOL_SUSPECT": 1,
     "NO_RECEIPT": 119,

@@ -1,3 +1,946 @@
 {
-  "sources": []
+  "sources": [
+    {
+      "id": "mcdonalds_official",
+      "chain": "McDonald's",
+      "aliases": [
+        "mcdonalds",
+        "mcd"
+      ],
+      "domain": "www.mcdonalds.com",
+      "url": "https://www.mcdonalds.com/us/en-us/mcdonalds-app/nutrition.html",
+      "termsUrl": "https://www.mcdonalds.com/us/en-us/terms-and-conditions.html",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. Online Services §9(8) disallows unauthorized automated access or extraction.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "starbucks_official",
+      "chain": "Starbucks",
+      "aliases": [
+        "starbucks"
+      ],
+      "domain": "www.starbucks.com",
+      "url": "https://www.starbucks.com/menu",
+      "termsUrl": "https://www.starbucks.com/terms/starbucks-terms-of-use",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. Acceptable use restricts technology that accesses site content outside provided means. Menu nutrition is item-level.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "chickfila_official",
+      "chain": "Chick-fil-A",
+      "aliases": [
+        "chick fil a",
+        "chickfila",
+        "cfa"
+      ],
+      "domain": "www.chick-fil-a.com",
+      "url": "https://www.chick-fil-a.com/nutrition-allergens",
+      "termsUrl": "https://www.chick-fil-a.com/legal/terms-conditions/chick-fil-a-inc-terms-conditions-of-use",
+      "termsReviewed": false,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The US terms page did not expose the operative access text in the review. Authorization is unconfirmed.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "tacobell_official",
+      "chain": "Taco Bell",
+      "aliases": [
+        "taco bell"
+      ],
+      "domain": "www.tacobell.com",
+      "url": "https://www.tacobell.com/nutrition/info",
+      "termsUrl": "https://www.tacobell.com/legal/terms-of-use",
+      "termsReviewed": false,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The operative terms were not available in the logged-out text. The nutrition interface is embedded.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "wendys_official",
+      "chain": "Wendy's",
+      "aliases": [
+        "wendy's"
+      ],
+      "domain": "www.wendys.com",
+      "url": "https://www.wendys.com/nutrition-allergens",
+      "termsUrl": "https://www.wendys.com/terms-and-conditions",
+      "termsReviewed": false,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The US terms page returned a shell. Public US nutrition is linked through the ordering menu.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "dunkin_official",
+      "chain": "Dunkin'",
+      "aliases": [
+        "dunkin",
+        "dunkin donuts"
+      ],
+      "domain": "www.dunkindonuts.com",
+      "url": "https://www.dunkindonuts.com/nutrition/",
+      "termsUrl": "https://www.dunkindonuts.com/terms-of-use/",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The DD/BR Online Services license limits use to personal, noncommercial purposes and restricts saving site material.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "burgerking_official",
+      "chain": "Burger King",
+      "aliases": [
+        "burger king"
+      ],
+      "domain": "help.bk.com",
+      "url": "https://help.bk.com/hc/en-us/articles/36913083446935-Where-can-I-view-the-nutrition-and-allergen-information-for-Burger-King-menu-items",
+      "termsUrl": "https://www.bk.com/terms",
+      "termsReviewed": false,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The terms route did not expose the access clauses in logged-out text. The help page points to Nutrition Explorer.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "subway_official",
+      "chain": "Subway",
+      "aliases": [
+        "subway"
+      ],
+      "domain": "media.subway.com",
+      "url": "https://media.subway.com/dam/urn:aaid:aem:2278372c-147b-42f2-8edc-7d8d94d1f07e/original/as/us-nutrition-en.pdf",
+      "termsUrl": "https://www.subway.com/en-us/legal/terms-of-use",
+      "termsReviewed": false,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The public nutrition index links to the PDF. The operative US terms could not be opened beyond the indexed excerpt.",
+      "format": "pdf",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "dominos_official",
+      "chain": "Domino's",
+      "aliases": [
+        "domino's"
+      ],
+      "domain": "www.dominos.com",
+      "url": "https://www.dominos.com/en/pages/content/nutritional/nutrition",
+      "termsUrl": "https://www.dominos.com/en/pages/content/customer-service/terms-of-use",
+      "termsReviewed": false,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The candidate corporate terms route could not be verified. No automated access approved.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "chipotle_official",
+      "chain": "Chipotle",
+      "aliases": [
+        "chipotle"
+      ],
+      "domain": "www.chipotle.com",
+      "url": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf",
+      "termsUrl": "https://www.chipotle.com/terms-of-use",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The permission-to-use section limits the services to personal, noncommercial use and restricts copying or distribution.",
+      "format": "pdf",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "sonic_official",
+      "chain": "Sonic",
+      "aliases": [
+        "sonic"
+      ],
+      "domain": "www.sonicdrivein.com",
+      "url": "https://www.sonicdrivein.com/nutrition-allergen/",
+      "termsUrl": "https://www.sonicdrivein.com/legal/",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The legal statement explicitly requires written permission for automated tools accessing site data.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "panera_official",
+      "chain": "Panera Bread",
+      "aliases": [
+        "panera",
+        "panera bread"
+      ],
+      "domain": "www.panerabread.com",
+      "url": "https://www.panerabread.com/content/dam/panerabread/documents/c10-26-nutrition-guide.pdf",
+      "termsUrl": "https://www.panerabread.com/en-us/legal/terms-of-use.html",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The acceptable-use and license clauses prohibit scraping, crawling and similar extraction.",
+      "format": "pdf",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "pizzahut_official",
+      "chain": "Pizza Hut",
+      "aliases": [
+        "pizza hut"
+      ],
+      "domain": "www.pizzahut.com",
+      "url": "https://www.pizzahut.com/c/content/nutrition",
+      "termsUrl": "https://privacy.pizzahut.com/policies?name=terms-of-use",
+      "termsReviewed": false,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The privacy center did not expose the operative terms in the retrieved text.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "popeyes_official",
+      "chain": "Popeyes",
+      "aliases": [
+        "popeyes"
+      ],
+      "domain": "www.popeyes.com",
+      "url": "https://www.popeyes.com/content/dam/popeyes/non-product/other/nutrition_facts.pdf",
+      "termsUrl": "https://www.popeyes.com/terms-of-service",
+      "termsReviewed": false,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The terms route did not expose its clauses in the logged-out review. The PDF's currency is also unconfirmed.",
+      "format": "pdf",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "kfc_official",
+      "chain": "KFC",
+      "aliases": [
+        "kfc"
+      ],
+      "domain": "www.kfc.com",
+      "url": "https://www.kfc.com/",
+      "termsUrl": "https://www.kfc.com/terms-of-use",
+      "termsReviewed": false,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. No eligible official-domain US nutrition document was found. The interactive guide is externally hosted.",
+      "format": null,
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "URL_NOT_FOUND"
+    },
+    {
+      "id": "raisingcanes_official",
+      "chain": "Raising Cane's",
+      "aliases": [
+        "raising canes",
+        "canes"
+      ],
+      "domain": "www.raisingcanes.com",
+      "url": "https://www.raisingcanes.com/full-menu",
+      "termsUrl": "https://www.raisingcanes.com/terms-of-use/",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. Acceptable use subsection (h) prohibits scraping and copying service data.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "dairyqueen_official",
+      "chain": "Dairy Queen",
+      "aliases": [
+        "dairy queen"
+      ],
+      "domain": "www.dairyqueen.com",
+      "url": "https://www.dairyqueen.com/en-us/nutrition/food-treats/",
+      "termsUrl": "https://www.dairyqueen.com/en-us/terms-conditions/",
+      "termsReviewed": false,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. Indexed US terms limit the license to personal use. The public terms shell prevents confirming any separate permission.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "jackinthebox_official",
+      "chain": "Jack in the Box",
+      "aliases": [
+        "jack in the box"
+      ],
+      "domain": "assets.jackinthebox.com",
+      "url": "https://assets.jackinthebox.com/pdf_attachment_settings/106/value/Nutritional_Facts.pdf",
+      "termsUrl": "https://www.jackinthebox.com/terms-of-use",
+      "termsReviewed": false,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. An official-hosted PDF was located. The current first-party website terms were not available for review.",
+      "format": "pdf",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "arbys_official",
+      "chain": "Arby's",
+      "aliases": [
+        "arby's"
+      ],
+      "domain": "www.arbys.com",
+      "url": "https://www.arbys.com/nutrition/",
+      "termsUrl": "https://www.arbys.com/terms-of-use/",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The terms require express written permission for robots, scrapers, crawlers and other automated tools.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "pandaexpress_official",
+      "chain": "Panda Express",
+      "aliases": [
+        "panda express",
+        "panda"
+      ],
+      "domain": "www.pandaexpress.com",
+      "url": "https://www.pandaexpress.com/nutritioninformation",
+      "termsUrl": "https://www.pandaexpress.com/legal",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The acceptable-use section prohibits data mining, robots and similar services extraction.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "whataburger_official",
+      "chain": "Whataburger",
+      "aliases": [
+        "whataburger"
+      ],
+      "domain": "wbimageserver.whataburger.com",
+      "url": "https://wbimageserver.whataburger.com/Nutrition.pdf",
+      "termsUrl": "https://whataburger.com/terms-and-conditions",
+      "termsReviewed": false,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The online ordering terms route did not expose any operative access clauses. The retail shop terms apply elsewhere.",
+      "format": "pdf",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "littlecaesars_official",
+      "chain": "Little Caesars",
+      "aliases": [
+        "little caesars"
+      ],
+      "domain": "littlecaesars.com",
+      "url": "https://littlecaesars.com/static/usnutritionguide.pdf",
+      "termsUrl": "https://privacy.littlecaesars.com/terms-of-service/en-us",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The content restrictions prohibit automated gathering and copying.",
+      "format": "pdf",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "papajohns_official",
+      "chain": "Papa John's",
+      "aliases": [
+        "papa john's"
+      ],
+      "domain": "www.papajohns.com",
+      "url": "https://www.papajohns.com/company/nutritional-details/",
+      "termsUrl": "https://www.papajohns.com/terms-of-use.html",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The permission-to-use clause limits the platform to personal, noncommercial use.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "wingstop_official",
+      "chain": "Wingstop",
+      "aliases": [
+        "wingstop"
+      ],
+      "domain": "www.wingstop.com",
+      "url": "https://www.wingstop.com/nutrition",
+      "termsUrl": "https://www.wingstop.com/terms-of-use",
+      "termsReviewed": false,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The public terms route did not expose operative clauses. The available loyalty terms do not settle site access.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "culvers_official",
+      "chain": "Culver's",
+      "aliases": [
+        "culver's"
+      ],
+      "domain": "culvers.com",
+      "url": "https://culvers.com/nutrition-and-allergen-guide",
+      "termsUrl": "https://culvers.com/legal/terms-of-use",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The use restrictions exclude public or commercial purposes outside a site transaction.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "jimmyjohns_official",
+      "chain": "Jimmy John's",
+      "aliases": [
+        "jimmy john's"
+      ],
+      "domain": "resources.jimmyjohns.com",
+      "url": "https://resources.jimmyjohns.com/downloadable-files/NutritionGuide.pdf",
+      "termsUrl": "https://www.jimmyjohns.com/terms-of-use",
+      "termsReviewed": false,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. Official PDF located. The candidate public site terms route could not be verified.",
+      "format": "pdf",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "zaxbys_official",
+      "chain": "Zaxby's",
+      "aliases": [
+        "zaxby's"
+      ],
+      "domain": "www.zaxbys.com",
+      "url": "https://www.zaxbys.com/uploads/ZAX_NAI_Guide_Digital_W2_2025_a8c818175e.pdf",
+      "termsUrl": "https://www.zaxbys.com/legal/terms-of-use",
+      "termsReviewed": false,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. An official guide was located. Public site access clauses could not be verified from the legal route or mobile text terms.",
+      "format": "pdf",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "fiveguys_official",
+      "chain": "Five Guys",
+      "aliases": [
+        "five guys"
+      ],
+      "domain": "www.fiveguys.com",
+      "url": "https://www.fiveguys.com/wp-content/uploads/2025/07/five-guys-us-nutrition-allergen-guide-english-1-final.pdf",
+      "termsUrl": "https://www.fiveguys.com/terms-of-use-website/",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The digital services restrictions expressly forbid page scraping, robots and spiders.",
+      "format": "pdf",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "jerseymikes_official",
+      "chain": "Jersey Mike's",
+      "aliases": [
+        "jersey mike's"
+      ],
+      "domain": "www.jerseymikes.com",
+      "url": "https://www.jerseymikes.com/menu/nutrition",
+      "termsUrl": "https://www.jerseymikes.com/terms-of-use",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The restrictions forbid robots and systematic monitoring or copying without prior written consent.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "bojangles_official",
+      "chain": "Bojangles",
+      "aliases": [
+        "bojangles"
+      ],
+      "domain": "bojangles.com",
+      "url": "https://bojangles.com/menu/nutrition/",
+      "termsUrl": "https://bojangles.com/terms-of-use/",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The license excludes robots, scraping and similar ways of gathering or extracting data.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "firehousesubs_official",
+      "chain": "Firehouse Subs",
+      "aliases": [
+        "firehouse subs"
+      ],
+      "domain": "www.firehousesubs.com",
+      "url": "https://www.firehousesubs.com/menu",
+      "termsUrl": "https://news.firehousesubs.com/legal/terms",
+      "termsReviewed": false,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. No eligible official-domain US nutrition document found. The published RBI news terms also prohibit unauthorized scraping.",
+      "format": null,
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "URL_NOT_FOUND"
+    },
+    {
+      "id": "tropicalsmoothiecafe_official",
+      "chain": "Tropical Smoothie Cafe",
+      "aliases": [
+        "tropical smoothie cafe"
+      ],
+      "domain": "prod1.tropicalsmoothiecafe.com",
+      "url": "https://prod1.tropicalsmoothiecafe.com/nutrition/nutrition-guide.pdf",
+      "termsUrl": "https://prod.tropicalsmoothiecafe.com/terms-of-use",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The site content license is for personal, noncommercial use.",
+      "format": "pdf",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "shake_shack_official",
+      "chain": "Shake Shack",
+      "aliases": [
+        "shake shack"
+      ],
+      "domain": "shakeshack.com",
+      "url": "https://shakeshack.com/sites/default/files/2026-01/_Master%20Nut%20%26%20Allergen%201.6.26.pdf",
+      "termsUrl": "https://shakeshack.com/terms-conditions",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The permitted-use clause expressly prohibits page scraping, robots and spiders.",
+      "format": "pdf",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "in_n_out_official",
+      "chain": "In-N-Out",
+      "aliases": [
+        "in n out",
+        "in-n-out",
+        "innout"
+      ],
+      "domain": "www.in-n-out.com",
+      "url": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "termsUrl": "https://www.in-n-out.com/terms-and-conditions",
+      "termsReviewed": true,
+      "automatedAccessAllowed": true,
+      "termsNote": "2026-12-05. Reviewed with #101. No robot-specific clause identified. The Content clause restricts reproducing the document. Replayed the existing artifact for factual nutrition lines.",
+      "format": "pdf",
+      "columns": [
+        "servingGrams",
+        "calories",
+        null,
+        "fat",
+        null,
+        null,
+        null,
+        "sodium",
+        "carbs",
+        "fiber",
+        "sugar",
+        "protein"
+      ],
+      "variantRows": "^(?:with |Protein Style)",
+      "ingest": false,
+      "inTop50": true,
+      "status": "INGESTED"
+    },
+    {
+      "id": "dutchbros_official",
+      "chain": "Dutch Bros",
+      "aliases": [
+        "dutch bros"
+      ],
+      "domain": "www.dutchbros.com",
+      "url": "https://www.dutchbros.com/website/menu/nutritional-guide.pdf",
+      "termsUrl": "https://www.dutchbros.com/terms-of-service/",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. Terms expressly prohibit robot, spider, scraper or other automated access without permission.",
+      "format": "pdf",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "crumbl_official",
+      "chain": "Crumbl",
+      "aliases": [
+        "crumbl"
+      ],
+      "domain": "crumblcookies.com",
+      "url": "https://crumblcookies.com/allergens",
+      "termsUrl": "https://crumblcookies.com/termsandconditions",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. Prohibited Uses bars automated access, monitoring and copying.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "hardees_official",
+      "chain": "Hardee's",
+      "aliases": [
+        "hardee's"
+      ],
+      "domain": "www.hardees.com",
+      "url": "https://www.hardees.com/nutritional-info",
+      "termsUrl": "https://www.hardees.com/terms-and-conditions",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The permitted conduct section bars data mining, bots and other automated extraction tools.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "carlsjr_official",
+      "chain": "Carl's Jr.",
+      "aliases": [
+        "carls jr",
+        "carl's jr"
+      ],
+      "domain": "www.carlsjr.com",
+      "url": "https://www.carlsjr.com/nutritional_info",
+      "termsUrl": "https://www.carlsjr.com/terms-and-conditions",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The permitted conduct section bars data mining, bots and other automated extraction tools.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "deltaco_official",
+      "chain": "Del Taco",
+      "aliases": [
+        "del taco"
+      ],
+      "domain": "deltaco.com",
+      "url": "https://deltaco.com/files/pdf/2026/nutritional-06-2026.pdf?v=1.1",
+      "termsUrl": "https://deltaco.com/termsandconditions.html",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The materials license is expressly limited to personal, noncommercial use.",
+      "format": "pdf",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "elpolloloco_official",
+      "chain": "El Pollo Loco",
+      "aliases": [
+        "el pollo loco"
+      ],
+      "domain": "www.elpolloloco.com",
+      "url": "https://www.elpolloloco.com/content/pdfs/epl_web_nutrition_guide_mod_3_2026_hr-1.pdf",
+      "termsUrl": "https://www.elpolloloco.com/legal/",
+      "termsReviewed": false,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The terms page could not be retrieved in the review. Permission to ingest the PDF is unconfirmed.",
+      "format": "pdf",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "qdoba_official",
+      "chain": "Qdoba",
+      "aliases": [
+        "qdoba"
+      ],
+      "domain": "www.qdoba.com",
+      "url": "https://www.qdoba.com/public/assets/documents/qdoba-nutrition-information.pdf",
+      "termsUrl": "https://www.qdoba.com/terms-of-use",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The Website Prohibited Uses clause bars robots and other automatic access.",
+      "format": "pdf",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "cava_official",
+      "chain": "CAVA",
+      "aliases": [
+        "cava"
+      ],
+      "domain": "cava.com",
+      "url": "https://cava.com/nutrition",
+      "termsUrl": "https://cava.com/terms-of-use",
+      "termsReviewed": false,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The candidate terms route could not be verified. The official page provides a customizable nutrition interface.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "sweetgreen_official",
+      "chain": "Sweetgreen",
+      "aliases": [
+        "sweetgreen"
+      ],
+      "domain": "www.sweetgreen.com",
+      "url": "https://www.sweetgreen.com/nutrition/",
+      "termsUrl": "https://www.sweetgreen.com/terms",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. §7.1 grants a limited license for personal, noncommercial use.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "krispykreme_official",
+      "chain": "Krispy Kreme",
+      "aliases": [
+        "krispy kreme"
+      ],
+      "domain": "www.krispykreme.com",
+      "url": "https://www.krispykreme.com/About/Nutritional-Info",
+      "termsUrl": "https://www.krispykreme.com/legal/terms-of-use",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. Permitted-use terms prohibit page scraping, robots and similar devices.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "cinnabon_official",
+      "chain": "Cinnabon",
+      "aliases": [
+        "cinnabon"
+      ],
+      "domain": "www.cinnabon.com",
+      "url": "https://www.cinnabon.com/-/media/cinnabon/nutrition/nutritional-guide-domestic-042025.pdf?d=20250630T084309Z&v=1",
+      "termsUrl": "https://www.cinnabon.com/legal",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The access license is for personal use. The restrictions section also requires written permission to capture or exploit materials.",
+      "format": "pdf",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "smoothieking_official",
+      "chain": "Smoothie King",
+      "aliases": [
+        "smoothie king"
+      ],
+      "domain": "www.smoothieking.com",
+      "url": "https://www.smoothieking.com/menu/smoothies/nutrition/manage-weight-blends",
+      "termsUrl": "https://www.smoothieking.com/terms-of-use/",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The Use Restrictions section expressly excludes scrapers, bots and other automated mechanisms.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "buffalowildwings_official",
+      "chain": "Buffalo Wild Wings",
+      "aliases": [
+        "buffalo wild wings"
+      ],
+      "domain": "www.buffalowildwings.com",
+      "url": "https://www.buffalowildwings.com/nutrition/",
+      "termsUrl": "https://www.buffalowildwings.com/terms-of-use/",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. Terms explicitly disallow automated tools without written permission.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "applebees_official",
+      "chain": "Applebee's",
+      "aliases": [
+        "applebee's"
+      ],
+      "domain": "www.applebees.com",
+      "url": "https://www.applebees.com/en/nutrition",
+      "termsUrl": "https://www.applebees.com/en/terms-of-use",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. §2.4 prohibits using bots, crawlers and similar devices against the site and its content.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "chilis_official",
+      "chain": "Chili's",
+      "aliases": [
+        "chili's"
+      ],
+      "domain": "www.chilis.com",
+      "url": "https://www.chilis.com/nutrition",
+      "termsUrl": "https://www.brinker.com/terms-and-conditions",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. Brinker's online-service license is limited to personal, noncommercial use.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "olivegarden_official",
+      "chain": "Olive Garden",
+      "aliases": [
+        "olive garden"
+      ],
+      "domain": "media.olivegarden.com",
+      "url": "https://media.olivegarden.com/en_us/pdf/olive_garden_nutrition.pdf?sf28669559=1",
+      "termsUrl": "https://www.olivegarden.com/legal-notices",
+      "termsReviewed": true,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. Darden restricts reuse and redistribution of information obtained from the site without prior written permission.",
+      "format": "pdf",
+      "columns": null,
+      "ingest": false,
+      "inTop50": true,
+      "status": "NO_ACCESS"
+    },
+    {
+      "id": "whitecastle_official",
+      "chain": "White Castle",
+      "aliases": [
+        "white castle"
+      ],
+      "domain": "whitecastle.com",
+      "url": "https://whitecastle.com/about-us/restaurant-menu-nutrition-information",
+      "termsUrl": null,
+      "termsReviewed": false,
+      "automatedAccessAllowed": false,
+      "termsNote": "2026-12-05. The interactive restaurant nutrition page was located. No operative website access clause was confirmed.",
+      "format": "html",
+      "columns": null,
+      "ingest": false,
+      "inTop50": false,
+      "status": "NO_ACCESS"
+    }
+  ]
 }

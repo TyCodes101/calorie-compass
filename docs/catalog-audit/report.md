@@ -78,7 +78,7 @@ Audited 119 catalog rows. 0 blocking findings.
 
 | Check | Rows |
 |---|---:|
-| `ALIAS_GENERIC` | 66 |
+| `ALIAS_GENERIC` | 64 |
 | `ALIAS_SHARED` | 18 |
 | `LABEL_MATH_POLYOL_SUSPECT` | 1 |
 | `NO_RECEIPT` | 119 |
