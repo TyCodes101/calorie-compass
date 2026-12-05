@@ -1,0 +1,26 @@
+name: Stored food data audit
+
+# On demand: checks learned foods, custom foods, legacy cached foods and the last 30 days of logged
+# foods for numbers that can't be right. Read-only (the script runs in a READ ONLY transaction) and
+# reports row ids and counts only. Uses the same read-only DIGEST_DATABASE_URL secret as the digest.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DIGEST_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npx prisma generate
+      - name: Audit stored food rows
+        run: npx tsx scripts/audit/stored-food-audit.ts
