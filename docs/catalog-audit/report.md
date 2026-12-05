@@ -66,6 +66,10 @@ The shared scope module covers brand and signature cues. Landing must also verif
 | chips | — | Quest BBQ Protein Chips | — |
 | cookies | — | Quest Cookies & Cream Protein Bar | — |
 
+## Batch parser replay
+
+Replayed the In-N-Out extracted text from workflow run 47555133247. With that run's source configuration, the batch parser matched the upstream 30,960-byte candidates file byte for byte. Under the merged source configuration, the batch compiler produced 10 candidate rows and marked 7 as requiring scoping. No second live request was needed.
+
 <!-- generated quality findings -->
 
 ## Data-quality findings
