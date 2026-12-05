@@ -167,7 +167,8 @@ export const searchCases = [
   s('auntie annes pretzel', "auntie anne|pretzel"),
   s('cinnabon classic roll', 'cinnabon'),
   s('prime hydration drink', 'prime', { not: 'prime rib' }),
-  s('prime rib', 'prime rib', { not: 'hydration|prime drink' }),
+  // USDA lists the small end (ribs 10–12) as prime rib and reports separate cooked preparations.
+  s('prime rib', 'prime rib|^beef, rib, small end.*cooked, (?:broiled|roasted)', { not: 'hydration|prime drink' }),
   s('general tsos chicken', "general tso|tso'?s"),
   s('cobb salad', 'cobb'),
   s('reuben sandwich', 'reuben'),

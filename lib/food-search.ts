@@ -1527,12 +1527,14 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
     const organicMismatch = isPackaged && /\borganic\b/.test(typedName) !== /\borganic\b/.test(recordName);
     const proteinCerealMismatch = /\b(?:cheerios|cereal)\b/.test(typedName)
       && /\bprotein\b/.test(typedName) !== /\bprotein\b/.test(recordName);
+    const dressingInsteadOfSalad = /\bsalad\b/.test(typedName) && !/\bdressing\b/.test(typedName)
+      && /^(?:(?:salad|caesar|caesar salad) )?dressing\b/.test(recordName);
     const caesarSaladMismatch = /\bcaesar salad\b/.test(typedName) && !/\b(?:chicken|turkey)\b/.test(typedName)
       && /\b(?:chicken|turkey)\b/.test(recordName);
     const ambiguousBrand = maybeBrandFragment && isPackaged && typedName !== recordName
       && typedName !== normalizeSearchText(result.brand ?? '');
     const identityClean = coverage === 'full' && !versionViolations.length && !organicMismatch
-      && !proteinCerealMismatch && !caesarSaladMismatch && !ambiguousBrand;
+      && !proteinCerealMismatch && !dressingInsteadOfSalad && !caesarSaladMismatch && !ambiguousBrand;
     const impossible = hasImpossibleMacros(result);
     const genericBrand = genericForNamedBrand.get(result);
     // "Galil rice cakes" is a brand the lexicon doesn't know: a Quaker record covers "rice cakes" but
