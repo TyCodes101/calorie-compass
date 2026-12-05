@@ -26,6 +26,46 @@ Audit coverage must include all four paths. The Food Search scorer and direct ch
 - Full Vitest suite passed with 4,040 tests in 140 files.
 - Accuracy gate passed with 466 tests in 11 files.
 
+## Offline scope measurement
+
+The table exercises Food Search and the local chat fallback/provider against PR #96 at `25e24f8`, with remote lookup and model responses stubbed out. Six generic queries reached a chain in the top Food Search result. On the main baseline, 22 reached a branded top result, including an Estimated latte. Menu scan returned zero items without chain context across all 29 queries. With an identified Chipotle menu, "white rice" resolved to the Chipotle row.
+
+Fluid-ounce servings are held back. Catalog scaling can preserve a same-unit fluid-ounce serving, but a chat path calls scaling with quantity 1 and the row's serving unit. A 16 fl oz row would be reduced to 1 fl oz. An offline slice cannot certify volume-only rows across all consumers.
+
+The shared scope module covers brand and signature cues. Landing must also verify the independent Food Search scorer against generic variations such as "grande latte" and "slider." Removing aliases alone may still permit canonical-name and token matches.
+
+| Query | Food Search top branded result | Shared matcher top branded row | Chat catalog/provider branded items |
+|---|---|---|---|
+| fries | — | Chick-fil-A Waffle Fries | — |
+| french fries | — | Chick-fil-A Waffle Fries | — |
+| chicken | — | Chipotle chicken | Chipotle chicken |
+| cheese | — | Chipotle cheese | Chipotle cheese |
+| lettuce | — | Chipotle lettuce | Chipotle lettuce |
+| white rice | — | Chipotle white rice | Chipotle white rice |
+| drink | — | McDonald's Soft Drink | McDonald's Soft Drink |
+| coke | — | McDonald's Soft Drink | — |
+| sprite | — | McDonald's Soft Drink | McDonald's Soft Drink |
+| latte | — | Starbucks Caffe Latte Tall | Starbucks Caffe Latte Tall |
+| grande latte | Starbucks Caffe Latte Grande (Restaurant verified) | Starbucks Caffe Latte Grande | Starbucks Caffe Latte Grande |
+| chicken sandwich | — | Chick-fil-A Chicken Sandwich | Chick-fil-A Chicken Sandwich |
+| spicy chicken sandwich | — | Wendy's Spicy Chicken Sandwich | Wendy's Spicy Chicken Sandwich |
+| cheeseburger | — | McDonald's Cheeseburger | McDonald's Cheeseburger |
+| hamburger | — | — | — |
+| bacon cheeseburger | — | Wendy's Jr. Bacon Cheeseburger | Wendy's Jr. Bacon Cheeseburger |
+| pepperoni pizza | — | Domino's Pepperoni Pizza Slice | Domino's Pepperoni Pizza Slice |
+| slider | White Castle Original Slider (Restaurant verified) | White Castle Original Slider | White Castle Original Slider |
+| nuggets | — | Chick-fil-A Nuggets 8 Count | Chick-fil-A Nuggets 8 Count |
+| 8 count nuggets | — | Chick-fil-A Nuggets 8 Count | — |
+| orange chicken | — | Panda Express Orange Chicken | Panda Express Orange Chicken |
+| turkey sub | Jersey Mike's Turkey Sub Regular (Restaurant verified) | Jersey Mike's Turkey Sub Regular | Jersey Mike's Turkey Sub Regular |
+| meatball sub | Subway Meatball Marinara 6-Inch (Restaurant verified) | Subway Meatball Marinara 6-Inch | Subway Meatball Marinara 6-Inch |
+| mac and cheese | Panera Mac and Cheese (Restaurant verified) | Panera Mac and Cheese | Panera Mac and Cheese |
+| grilled chicken | — | — | — |
+| famous bowl | KFC Famous Bowl (Restaurant verified) | KFC Famous Bowl | KFC Famous Bowl |
+| medium latte | — | Dunkin' Medium Latte | Dunkin' Medium Latte |
+| chips | — | Quest BBQ Protein Chips | — |
+| cookies | — | Quest Cookies & Cream Protein Bar | — |
+
 <!-- generated quality findings -->
 
 ## Data-quality findings
