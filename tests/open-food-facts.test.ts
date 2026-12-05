@@ -132,6 +132,80 @@ describe('Open Food Facts provider', () => {
     expect(await openFoodFactsProvider.lookupBarcode?.({ barcode, mealType: 'snack' })).toBeNull();
   });
 
+  describe('data-quality gate (empty beats wrong)', () => {
+    async function lookup(overrides: Record<string, unknown>) {
+      vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ status: 'success', product: product(overrides) })) as unknown as typeof fetch);
+      return openFoodFactsProvider.lookupBarcode?.({ barcode, mealType: 'snack' });
+    }
+
+    it('drops a product whose per-serving numbers are really per-100g numbers', async () => {
+      // 55 g serving of a 360 kcal/100g bar is about 198 kcal, but the serving fields say 360.
+      const result = await lookup({
+        nutriments: {
+          'energy-kcal_serving': 360, proteins_serving: 36, carbohydrates_serving: 33, fat_serving: 13,
+          'energy-kcal_100g': 360, proteins_100g: 36, carbohydrates_100g: 33, fat_100g: 13,
+        },
+      });
+      expect(result).toBeNull();
+    });
+
+    it('keeps a product whose per-serving and per-100g numbers agree', async () => {
+      const result = await lookup({
+        nutriments: {
+          'energy-kcal_serving': 200, proteins_serving: 20, carbohydrates_serving: 18, fat_serving: 7,
+          'energy-kcal_100g': 364, proteins_100g: 36.4, carbohydrates_100g: 32.7, fat_100g: 12.7,
+        },
+      });
+      expect(result?.items[0]).toMatchObject({ calories: 200, protein: 20 });
+    });
+
+    it.each([
+      ['en:energy-value-in-kcal-does-not-match-value-computed-from-other-nutrients', 'data_quality_warnings_tags'],
+      ['en:nutrition-value-total-over-105', 'data_quality_tags'],
+      ['en:serving-quantity-over-product-quantity', 'data_quality_tags'],
+      ['en:nutrition-sugars-plus-starch-greater-than-carbohydrates', 'data_quality_errors_tags'],
+      ['en:some-new-energy-check-we-have-not-seen', 'data_quality_errors_tags'],
+      // Exact tags seen on cached products in production, 2026-12-05.
+      ['en:nutrition-energy-value-in-kcal-does-not-match-value-computed-from-other-nutrients', 'data_quality_tags'],
+      ['en:nutrition-value-over-105-water', 'data_quality_tags'],
+      ['en:nutrition-value-over-1000-carbohydrates', 'data_quality_tags'],
+      ['en:nutrition-packaging-as-sold-100g-energy-value-in-kcal-does-not-match-value-in-kj', 'data_quality_tags'],
+    ])('drops a product Open Food Facts itself flagged with %s', async (tag, field) => {
+      expect(await lookup({ [field]: [tag] })).toBeNull();
+    });
+
+    it('ignores unrelated quality tags', async () => {
+      const result = await lookup({ data_quality_warnings_tags: ['en:ingredients-language-mismatch'], data_quality_errors_tags: ['en:brands-missing-in-name'] });
+      expect(result?.items[0]?.calories).toBe(200);
+    });
+
+    it('drops a product whose serving is bigger than the whole package', async () => {
+      expect(await lookup({ product_quantity: 40 })).toBeNull();
+    });
+
+    it('runs the same checks on packaged text search results', async () => {
+      vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({
+        products: [product({ data_quality_tags: ['en:energy-value-in-kj-does-not-match-value-in-kcal'] })],
+      })) as unknown as typeof fetch);
+      const result = await openFoodFactsProvider.lookup({
+        text: 'example foods creamy crisp protein bar',
+        mealType: 'snack',
+        normalizedQuery: {
+          rawText: 'example foods creamy crisp protein bar',
+          normalizedText: 'example foods creamy crisp protein bar',
+          searchText: 'example foods creamy crisp protein bar',
+          matchedQuery: 'example foods creamy crisp protein bar',
+          quantity: 1,
+          quantityUnit: null,
+          unitHint: null,
+          brandHint: 'Example Foods',
+          requestedModifiers: [],
+        },
+      });
+      expect(result).toBeNull();
+    });
+  });
+
   it('treats a confirmed 404 as a normal miss and short-lived negative cache entry', async () => {
     const fetchMock = vi.fn(async () => jsonResponse({ status: 'failure' }, 404));
     vi.stubGlobal('fetch', fetchMock as unknown as typeof fetch);
