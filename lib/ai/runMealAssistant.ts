@@ -10281,6 +10281,14 @@ function caloriesAgree(a: number, b: number, strict = false) {
   return Math.abs(a - b) <= Math.max(floor, ratio * Math.max(a, b));
 }
 
+// Database calories for the parser's own grams are trusted unless they are more than twice, or less
+// than half, the parser's guess (or within 40 kcal, for small foods).
+function withinGuardrail(databaseKcal: number, estimateKcal: number) {
+  if (Math.abs(databaseKcal - estimateKcal) <= 40) return true;
+  const low = Math.min(databaseKcal, estimateKcal);
+  return low > 0 && Math.max(databaseKcal, estimateKcal) / low <= 2;
+}
+
 function isGenericReferenceRecord(item: ParsedFoodItem) {
   if (item.source_type === 'OFFICIAL_RESTAURANT' || item.confidence_label === 'Verified') return false;
   return !['exact_barcode', 'exact_branded', 'exact_restaurant'].includes(item.match_type ?? '');
@@ -10376,8 +10384,14 @@ function reconcileWithModelEstimate(item: MealAssistantItem, resolvedItems: Pars
   if (brandedProteinMatches(item, resolved)) return resolvedItems;
 
   const rung = rungOf(resolved);
+  // The database supplies the numbers and the parser supplies the amount (the Cronometer and
+  // MacroFactor split): a record that is the same food is logged at the parser's grams times the
+  // record's per-gram values. The parser's calorie guess is only a guardrail against a wrong density
+  // or a wrong food (more than 2x apart), not a referee that replaces the record.
   const rescaled = estimate.grams && !labelRungs.has(rung) ? rescaleToEstimatedWeight(resolved, estimate.grams) : null;
-  if (rescaled && caloriesAgree(rescaled.calories, estimate.calories, strict)) return [rescaled];
+  if (rescaled && (caloriesAgree(rescaled.calories, estimate.calories, strict) || withinGuardrail(rescaled.calories, estimate.calories))) {
+    return [rescaled];
+  }
 
   // A barcode, exact branded, official restaurant or learned record keeps its label numbers. The AI
   // estimate is the bottom rung: when it disagrees, the record stays and the amount is flagged.
