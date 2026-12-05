@@ -12,6 +12,10 @@ import { log } from '@/lib/observability/log';
 
 /** USD per 1M tokens. Keep in step with https://openai.com/api/pricing when the models change. */
 export const OPENAI_PRICES_PER_MILLION: Record<string, { input: number; cachedInput: number; output: number }> = {
+  'gpt-6-luna': { input: 0.1, cachedInput: 0.01, output: 0.5 },
+  'gpt-6.1-terra': { input: 1, cachedInput: 0.05, output: 5 },
+  'gpt-5-mini': { input: 0.25, cachedInput: 0.025, output: 2 },
+  'gpt-5-nano': { input: 0.05, cachedInput: 0.005, output: 0.4 },
   'gpt-4.1-mini': { input: 0.4, cachedInput: 0.1, output: 1.6 },
   'gpt-4.1-nano': { input: 0.1, cachedInput: 0.025, output: 0.4 },
   'gpt-4.1': { input: 2, cachedInput: 0.5, output: 8 },

@@ -157,7 +157,8 @@ describe('OpenAI food intelligence wrapper', () => {
     }
     expect(createChatCompletion).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'gpt-4.1-mini',
+        model: 'gpt-6-luna',
+        reasoning_effort: 'low',
         response_format: expect.objectContaining({
           type: 'json_schema',
         }),
