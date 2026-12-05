@@ -122,3 +122,70 @@ export function correctFoodQuery(query: string): string | null {
   });
   return changed ? corrected.join(' ') : null;
 }
+
+/** Words that describe a food rather than name a brand or product line. */
+const descriptors = `
+organic natural unsweetened sweetened salted unsalted lightly sea salt low fat free reduced sodium sugar
+zero diet light lite whole grain grains wheat white brown dark creamy crunchy smooth chunky plain greek
+style frozen fresh raw roasted toasted grilled fried baked steamed boiled cooked uncooked dried pure
+unfiltered pasture raised cage grade large medium small jumbo extra virgin spicy mild hot sweet sour honey
+red green yellow black blue mini minis bites bite cups cup slices slice sliced shredded chopped mixed mix
+blend variety double triple deluxe supreme classic original traditional homestyle homemade instant quick
+cut steel rolled thin thick crust stuffed filled covered coated flavored flavor flavour cheddar mozzarella
+swiss american provolone pepper jack sauce dip spread bar bars drink shake snack snacks protein chewy
+crispy crisps cracker sticks stick nut nuts almond almonds cashew seeds seed flax chia oat sesame
+energy sparkling water iced cold brew decaf vanilla caramel mocha fudge cookie dough peanut butter jelly
+chip chips tortilla corn meal flour sugar cane turbinado maple apple cherry berry mint lemon lime
+grape fruit vegetable veggie beef pork turkey chicken bean beans rice pasta noodle noodles soup stock
+broth lean ground skinless boneless breast thigh wing wings fillet filet strips tenders patty patties
+sliced deli smoked cured uncured hickory mesquite barbecue bbq buffalo ranch honey mustard garlic herb
+italian mexican asian thai japanese chinese indian french vanilla bean family size party pack value
+`;
+const units = `oz fl ml liter litre g gram grams kg lb lbs pound cup cups tbsp tsp tablespoon teaspoon serving
+servings piece pieces can cans bottle bottles bag bags box boxes packet packets pack packs count ct each`;
+
+const unitWords = new Set(units.split(/\s+/).filter(Boolean));
+let foodWordSet: Set<string> | null = null;
+
+function getFoodWords() {
+  if (foodWordSet) return foodWordSet;
+  const all = new Set([...words(commonFoods), ...words(descriptors), ...words(units)]);
+  // Generic catalog foods only: a branded record's words are product names, not food words.
+  for (const food of getCatalogFoods()) {
+    if (food.brand) continue;
+    for (const word of words([food.canonicalName, ...food.aliases].join(' '))) all.add(word);
+  }
+  foodWordSet = all;
+  return all;
+}
+
+/** True when a word names a kind of food, a description or an amount, not a brand. */
+export function isFoodWord(word: string) {
+  const foods = getFoodWords();
+  const root = word.length > 3 ? word.replace(/(?:es|s)$/, '') : word;
+  return foods.has(word) || foods.has(root) || foods.has(word.replace(/s$/, ''));
+}
+
+/**
+ * The words in a query that look like a brand or product name: not food words, amounts or fillers,
+ * and not a typo of a food word ("chiken"). "365 peanut butter" -> ["365"], "Galil rice cakes" ->
+ * ["galil"], "Fit & Active rice cakes" -> ["fit", "active"].
+ */
+export function namedWordsInQuery(query: string): string[] {
+  const tokens = normalizeBrandText(query).trim().split(' ').filter(Boolean);
+  return tokens.filter((word, index) => {
+    if (/^\d+(?:\.\d+)?$/.test(word)) {
+      // "365" or "7" alone can be a product name; a count or weight is followed by a unit or is small.
+      const next = tokens[index + 1] ?? '';
+      return word.length >= 3 && !unitWords.has(next) && !/^(?:calorie|calories|kcal|cal|mg|percent)$/.test(next);
+    }
+    // "peanut butter cup" and "fruit cup" end in a food, not an amount: "1 cup" or "a cup of" is an amount.
+    if ((word === 'cup' || word === 'cups') && index === tokens.length - 1 && index > 0
+      && !/^(?:\d+(?:\.\d+)?|a|one|two|three|half|1\/2)$/.test(tokens[index - 1]!)) return true;
+    if (word.length < 2 || isFoodWord(word)) return false;
+    if (['and', 'with', 'the', 'of', 'in', 'for', 'one', 'my', 'some', 'by', 'to', 'on', 'or', 'no', 'not', 'without'].includes(word)) return false;
+    const corrected = correctFoodQuery(word);
+    if (corrected && corrected.split(' ').every((part) => isFoodWord(part))) return false;
+    return true;
+  });
+}

@@ -17,9 +17,9 @@ import { NutritionProviderError } from '@/lib/nutrition/providers/providerHttp';
 import { isCountableServingUnit, normalizeServingUnit } from '@/lib/nutrition/scaling';
 import type { NormalizedFoodQuery, NutritionLookupProvider } from '@/lib/nutrition/types';
 import { brandConflict, foodIdentityViolations, identityReviewReason, type IdentityViolation } from '@/lib/nutrition/trust/identityGate';
-import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
+import { brandLexicon, detectBrands, normalizeBrandText, recordHasBrand } from '@/lib/nutrition/trust/brandLexicon';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
-import { correctFoodQuery } from '@/lib/nutrition/trust/foodVocabulary';
+import { correctFoodQuery, namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
 
 export type FoodSearchSourceLabel =
   | 'Brand verified'
@@ -1352,6 +1352,46 @@ const looseCoverageFillers = new Set([
  * - A record whose label math is impossible is marked for review.
  * The last word may be half typed, so it counts as covered by any record word it starts.
  */
+/**
+ * Words in what the person typed that name a brand or product line and that the record doesn't
+ * carry. Matching is strict (plural, a joined spelling, or the half-typed last word); a typo only
+ * passes when it is a typo of a brand the lexicon knows and the record carries ("mcdonlads").
+ */
+/** Edit distance where swapping two neighboring letters ("cheeots", "coek") counts as one edit. */
+function swapEditDistance(left: string, right: string) {
+  const rows = Array.from({ length: left.length + 1 }, (_, i) => Array.from({ length: right.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
+  for (let i = 1; i <= left.length; i += 1) {
+    for (let j = 1; j <= right.length; j += 1) {
+      const cost = left[i - 1] === right[j - 1] ? 0 : 1;
+      rows[i]![j] = Math.min(rows[i - 1]![j]! + 1, rows[i]![j - 1]! + 1, rows[i - 1]![j - 1]! + cost);
+      if (i > 1 && j > 1 && left[i - 1] === right[j - 2] && left[i - 2] === right[j - 1]) rows[i]![j] = Math.min(rows[i]![j]!, rows[i - 2]![j - 2]! + 1);
+    }
+  }
+  return rows[left.length]![right.length]!;
+}
+
+function missingNamedWords(query: string, candidateText: string) {
+  const named = namedWordsInQuery(query);
+  if (!named.length) return [];
+  const candidateTokens = normalizeBrandText(candidateText).trim().split(' ');
+  const candidateCompact = candidateTokens.join('');
+  // A record may carry a brand by its bare name ("Chipotle Burrito"), which a query alone can't.
+  const recordBrandTokens = brandLexicon.filter((entry) => recordHasBrand(entry, candidateText)).flatMap((entry) =>
+    [entry.canonical, ...entry.aliases].flatMap((alias) => normalizeBrandText(alias).trim().split(' ')));
+  const queryTokens = normalizeBrandText(query).trim().split(' ');
+  const lastWord = queryTokens[queryTokens.length - 1];
+  const forms = (text: string) => new Set([text, text.replace(/s$/, ''), text.replace(/es$/, '')].filter((form) => form.length >= 2));
+  return named.filter((word) => {
+    const wordForms = forms(word);
+    if (candidateTokens.some((token) => [...forms(token)].some((form) => wordForms.has(form)))) return false;
+    if (word.length >= 3 && candidateCompact.includes(word)) return false;
+    if (word === lastWord && word.length >= 2 && candidateTokens.some((token) => token.startsWith(word))) return false;
+    // A typo of a brand the record carries: one edit, a swapped pair, or two edits in a long word.
+    if (word.length >= 4 && recordBrandTokens.some((token) => token.length >= 4 && swapEditDistance(word, token) <= (word.length >= 7 ? 2 : 1))) return false;
+    return true;
+  });
+}
+
 export function gateFoodSearchResults(phrasings: string[], results: FoodSearchResult[]) {
   const queries = [...new Set(phrasings.map((phrase) => phrase.trim()).filter((phrase) => phrase.length >= 2))];
   if (!queries.length || !results.length || /^\d{8,14}$/.test(queries[0] ?? '')) return results;
@@ -1436,6 +1476,12 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
     const identityClean = coverage === 'full' && !versionViolations.length;
     const impossible = hasImpossibleMacros(result);
     const genericBrand = genericForNamedBrand.get(result);
+    // "Galil rice cakes" is a brand the lexicon doesn't know: a Quaker record covers "rice cakes" but
+    // not the name the person typed, so it is never a confident match.
+    if (identityClean && !impossible && !genericBrand && missingNamedWords(queries[0]!, candidateText).length) {
+      kept.push(flagForReview(result, 'This may not be the brand or product you named. Check it before saving.'));
+      continue;
+    }
     if (identityClean && !impossible && genericBrand) {
       kept.push(flagForReview(result, `This is a general food, not the ${genericBrand} product. Check it before saving.`));
       continue;
