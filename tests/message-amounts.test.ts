@@ -107,4 +107,10 @@ describe('bare product names', () => {
     expect(expandFoodShorthand('celsius and a banana')).toBe('celsius and a banana');
     expect(expandFoodShorthand('chicken and rice')).toBe('chicken and rice');
   });
+
+  it('leaves a negative amount for the invalid-amount question', async () => {
+    const { expandFoodShorthand } = await import('@/lib/ai/messageAmounts');
+    expect(expandFoodShorthand('-1 celsius')).toBe('-1 celsius');
+    expect(expandFoodShorthand('- 1 ensure max protein')).toBe('- 1 ensure max protein');
+  });
 });

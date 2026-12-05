@@ -84,6 +84,8 @@ function tally(results) {
 }
 
 const summaryLines = [];
+const failures = [];
+const limit = (name, fallback) => (process.env[name] ? Number(process.env[name]) : fallback);
 
 if (sweep === 'all' || sweep === 'search') {
   const searchPool = (jobs, run) => (searchIntervalMs > 0
@@ -109,6 +111,13 @@ if (sweep === 'all' || sweep === 'search') {
   });
   const summary = tally(results);
   process.stdout.write(`SWEEPSEARCHSUMMARY ${JSON.stringify(summary)}\n`);
+  const confidentWrong = summary.issue_codes.WRONG_CONFIDENT ?? 0;
+  const searchErrors = summary.outcomes.error ?? 0;
+  const searchEmpty = summary.outcomes.empty ?? 0;
+  if (confidentWrong > limit('SWEEP_MAX_CONFIDENT_WRONG', 5)) failures.push(`search: ${confidentWrong} confidently wrong`);
+  if (searchErrors > limit('SWEEP_MAX_ERRORS', 10)) failures.push(`search: ${searchErrors} HTTP errors`);
+  // Open Food Facts rate-limits under sweep load, so empties get a generous ceiling.
+  if (searchEmpty > limit('SWEEP_MAX_EMPTY', 110)) failures.push(`search: ${searchEmpty} empty`);
   summaryLines.push('## Food Search sweep', '', '```json', JSON.stringify(summary, null, 2), '```', '', '| query | outcome | issues |', '| --- | --- | --- |');
   for (const r of results.filter((x) => x.outcome !== 'right')) summaryLines.push(`| ${r.q} | ${r.outcome} | ${r.issues.map((i) => `${i.code}: ${i.detail}`).join('; ').replace(/\|/g, '/')} |`);
 }
@@ -162,6 +171,10 @@ if (sweep === 'all' || sweep === 'chat') {
   });
   const summary = tally(results);
   process.stdout.write(`SWEEPCHATSUMMARY ${JSON.stringify(summary)}\n`);
+  const chatWrong = summary.outcomes.wrong ?? 0;
+  const chatErrors = summary.outcomes.error ?? 0;
+  if (chatWrong > limit('SWEEP_MAX_CHAT_WRONG', 6)) failures.push(`chat: ${chatWrong} wrong`);
+  if (chatErrors > limit('SWEEP_MAX_ERRORS', 10)) failures.push(`chat: ${chatErrors} HTTP errors`);
   summaryLines.push('## Chat logging sweep', '', '```json', JSON.stringify(summary, null, 2), '```', '', '| case | outcome | issues |', '| --- | --- | --- |');
   for (const r of results.filter((x) => !String(x.outcome).startsWith('right') && x.outcome !== 'clarified_ok')) summaryLines.push(`| ${r.text.replace(/\|/g, '/')} | ${r.outcome} | ${r.issues.map((i) => `${i.code}: ${i.detail}`).join('; ').replace(/\|/g, '/')} |`);
 }
@@ -169,4 +182,9 @@ if (sweep === 'all' || sweep === 'chat') {
 if (process.env.GITHUB_STEP_SUMMARY && summaryLines.length) {
   const { appendFileSync } = await import('node:fs');
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summaryLines.join('\n')}\n`);
+}
+
+if (failures.length) {
+  process.stdout.write(`SWEEPFAILED ${JSON.stringify(failures)}\n`);
+  process.exitCode = 1;
 }

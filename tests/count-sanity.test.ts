@@ -28,5 +28,8 @@ describe('counted foods keep their count', () => {
     expect(withPlausibleCount(item('Thin crust pizza', 3, 'slice', 300)).estimate?.calories).toBe(300);
     expect(withPlausibleCount(item('Pizza', 300, 'g', 285)).estimate?.calories).toBe(285);
     expect(withPlausibleCount(item('Pizza', 1, 'slice', 285)).estimate?.calories).toBe(285);
+    // Eight pieces of one roll are not eight rolls, and dinner rolls aren't sushi.
+    expect(withPlausibleCount(item('California Roll', 8, 'piece', 300)).estimate?.calories).toBe(300);
+    expect(withPlausibleCount(item('Dinner Roll', 2, 'roll', 160)).estimate?.calories).toBe(160);
   });
 });

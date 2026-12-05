@@ -116,6 +116,8 @@ const foodShorthand: Array<[RegExp, string]> = [
 // A message that is only a brand ("celsius", "ensure max protein") reads to the parser like a word, not
 // a food, and it asks what was meant. When the whole message is a known product's name, say what it is.
 function expandBareProductName(message: string) {
+  // "-1 celsius" must reach the invalid-amount question, not become one can.
+  if (/(?:^|\s)[-−]\s*\d/.test(message)) return message;
   const bare = message.toLowerCase().replace(/[^a-z0-9&' ]+/g, ' ').replace(/^\s*(?:a|an|one|1|had|drank|ate)\s+/, '').replace(/\s+/g, ' ').trim();
   if (!bare || bare.split(' ').length > 4) return message;
   // Only names that carry the brand itself; "fries" or "protein shake" stay generic.
