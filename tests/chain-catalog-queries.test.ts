@@ -24,6 +24,12 @@ describe.each(Object.entries(queries))('%s scoped candidate queries', (sourceId,
     expect(provenance[item]?.printedLine).toBeTruthy();
   });
 
+  it('withholds a specific preparation when the search names only the signature', async () => {
+    const standard = candidates.find(({ id }) => id === 'in_n_out_double_double_w_onion')!;
+    expect(isChainScopedMatch('double-double', standard)).toBe(true);
+    expect((await search('double-double')).results).toEqual([]);
+  });
+
   it.each(cases.misses)('keeps the generic query %s out of the chain catalog', async (query) => {
     expect((await search(query)).results).toEqual([]);
   });
