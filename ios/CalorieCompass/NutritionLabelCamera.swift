@@ -54,6 +54,7 @@ extension CGImagePropertyOrientation {
     }
 }
 
+@MainActor
 enum NutritionLabelCameraSupport {
     /// Live scanner with text highlighting (A12 or newer, camera allowed).
     static var supportsLiveScanner: Bool {
@@ -145,7 +146,7 @@ private struct LiveLabelScanner: UIViewControllerRepresentable {
             isGuidanceEnabled: false,
             isHighlightingEnabled: true
         )
-        DispatchQueue.main.async { try? scanner.startScanning() }
+        Task { @MainActor in try? scanner.startScanning() }
         return scanner
     }
 
