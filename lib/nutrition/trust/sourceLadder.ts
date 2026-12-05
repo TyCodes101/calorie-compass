@@ -38,6 +38,8 @@ export function rungOf(item: Pick<ParsedFoodItem, 'source_type' | 'match_type' |
   if (item.source_type === 'AI_ESTIMATE' || item.match_type === 'ai_estimate' || item.match_type === 'generic_estimate') return 'ai_estimate';
   if (/learned|custom|favorite/.test(provider)) return 'user_correction';
   if (item.match_type === 'exact_barcode') return 'barcode';
+  // A package Nutrition Facts panel the person scanned and confirmed: same authority as a barcode record.
+  if (/nutrition-label|nutrition label/.test(provider)) return 'barcode';
   if (item.match_type === 'exact_restaurant' || item.source_type === 'OFFICIAL_RESTAURANT') return 'restaurant_official';
   if (item.match_type === 'exact_branded') return 'branded_exact';
   if (/catalog|verified-local|local verified/.test(provider)) return 'catalog_verified';
