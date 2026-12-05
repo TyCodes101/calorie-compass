@@ -441,6 +441,12 @@ describe('adversarial chat sweep findings', () => {
     expect(logged.confidence_label).toBe('Estimated');
   });
 
+  it('"rice" is never dirty rice', async () => {
+    const rice = item('rice', 0.5, 'cup', { grams: 90, calories: 110, protein: 2, carbs: 24, fat: 1 });
+    const [logged] = await logWith('a taco rice and beans', [rice], { rice: createQaItem({ food_name: 'Dirty rice', quantity: 0.5, unit: 'cup', calories: 111 }) });
+    expect(logged.food_name).not.toMatch(/dirty/i);
+  });
+
   it('a plate is never a kids\' portion', async () => {
     const rice = item('panda express fried rice', 1, 'serving', { grams: 265, calories: 520, protein: 11, carbs: 85, fat: 16 }, 'Panda Express');
     const [logged] = await logWith('orange chicken plate with fried rice from panda', [rice], { 'panda express fried rice': createQaItem({ food_name: 'Panda Express Fried Rice - Cub Meal', quantity: 1, unit: 'serving', calories: 350 }) });

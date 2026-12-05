@@ -10323,7 +10323,7 @@ function recordHeadIsDifferentFood(query: string, recordName: string) {
 }
 
 // Preparation words that change the food when the user never said them.
-const unrequestedPrepWords = ['pickled', 'glutinous', 'margarine', 'canned', 'dried', 'dehydrated', 'candied', 'breaded', 'battered', 'condensed', 'powder', 'powdered'];
+const unrequestedPrepWords = ['dirty', 'pickled', 'glutinous', 'margarine', 'canned', 'dried', 'dehydrated', 'candied', 'breaded', 'battered', 'condensed', 'powder', 'powdered'];
 
 function recordAddsUnrequestedPrep(query: string, recordName: string) {
   const queryText = query.toLowerCase();
