@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-// @ts-expect-error plain .mjs script module without type declarations
 import { buildCandidates, checkRow, diffRows, parseNutritionTable, robotsAllows, sourceMayBeFetched } from '@/scripts/restaurant-ingest/core.mjs';
 
 const UA = 'MacroMeshNutritionBot/1.0 (+https://calorie-compass-chi.vercel.app/support)';
