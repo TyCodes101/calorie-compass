@@ -9,6 +9,7 @@ import zipfile
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -223,7 +224,15 @@ def main():
             try:
                 digest = archive_hash(download, url, archive)
                 count = scan_archive(archive, collection, kind, rows, matched, digest, retrieved_at)
-            except (OSError, ValueError, RuntimeError, zipfile.BadZipFile) as error:
+            except HTTPError as error:
+                errors[key] = f"USDA HTTP {error.code}"
+                if error.code in (403, 429):
+                    break
+                continue
+            except zipfile.BadZipFile:
+                errors[key] = "Endpoint did not return a usable ZIP. Stopped accessing the host."
+                break
+            except (OSError, ValueError, RuntimeError) as error:
                 errors[key] = str(error)
                 continue
             completed[key] = {"url": url, "sha256": digest, "recordsScanned": count}
