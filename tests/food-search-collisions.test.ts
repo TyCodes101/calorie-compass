@@ -27,6 +27,9 @@ it.each([
   ['Cinnabon classic roll', 'Roll, sweet, cinnamon bun, frosted', null],
   ['spagetti', 'TOFU SHIRATAKI SPAGETTI', 'House Foods America Corporation'],
   ['mike', "MIKE'S POPCORN, CHEESE POPCORN", "Mike's Popcorn, LLC"],
+  ['mike', "IRON MIKE'S HORSERADISH MUSTARD", 'Reed Legal Group, PLLC'],
+  ['caesar salad', 'Chicken or turkey caesar garden salad, no dressing', null],
+  ['one bar birthday cake', 'BIRTHDAY CAKE BAR, BIRTHDAY CAKE', 'Rexall Sundown, Inc.'],
 ])('withholds confidence from the unrelated result for %s', (query, name, brand) => {
   const results = gateFoodSearchResults([query], [record(name, { brand })]);
   expect(results.every((result) => result.needsReview || result.estimated)).toBe(true);

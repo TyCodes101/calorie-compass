@@ -1446,6 +1446,9 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
   const coveredOnlyByRewrite = new Set<FoodSearchResult>();
   const genericForNamedBrand = new Map<FoodSearchResult, string>();
   const ownVariantWords = new Set(detectBrands(queries[0]!).flatMap((entry) => entry.ownVariantWords ?? []));
+  const typedName = normalizeSearchText(queries[0]!);
+  const maybeBrandFragment = /^[a-z]{4,}$/.test(typedName) && !detectBrands(queries[0]!).length
+    && namedWordsInQuery(queries[0]!).length > 0;
   let anyCoveredByRawQuery = false;
   for (const result of results) {
     if (identityExempt(result)) {
@@ -1520,12 +1523,16 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
           && ![...ownVariantWords].some((word) => violation.detail.includes(` ${word} `)))))
       .reduce((fewest, next) => (next.length < fewest.length ? next : fewest));
     const isPackaged = Boolean(result.brand && !result.restaurant);
-    const typedName = normalizeSearchText(queries[0]!);
     const recordName = normalizeSearchText(result.name);
     const organicMismatch = isPackaged && /\borganic\b/.test(typedName) !== /\borganic\b/.test(recordName);
     const proteinCerealMismatch = /\b(?:cheerios|cereal)\b/.test(typedName)
       && /\bprotein\b/.test(typedName) !== /\bprotein\b/.test(recordName);
-    const identityClean = coverage === 'full' && !versionViolations.length && !organicMismatch && !proteinCerealMismatch;
+    const caesarSaladMismatch = /\bcaesar salad\b/.test(typedName) && !/\b(?:chicken|turkey)\b/.test(typedName)
+      && /\b(?:chicken|turkey)\b/.test(recordName);
+    const ambiguousBrand = maybeBrandFragment && isPackaged && typedName !== recordName
+      && typedName !== normalizeSearchText(result.brand ?? '');
+    const identityClean = coverage === 'full' && !versionViolations.length && !organicMismatch
+      && !proteinCerealMismatch && !caesarSaladMismatch && !ambiguousBrand;
     const impossible = hasImpossibleMacros(result);
     const genericBrand = genericForNamedBrand.get(result);
     // "Galil rice cakes" is a brand the lexicon doesn't know: a Quaker record covers "rice cakes" but
@@ -1699,25 +1706,13 @@ export async function buildFoodSearchResponse(
     recentMeals: input.recentMeals,
   }).slice(0, 24);
 
-  let ranking: FoodSearchRankingOutput | null = null;
   let usedRanking = false;
+  let rankingClarification: string | null = null;
   if (needsRanking(query, resolver, results)) {
-    ranking = await rankWithCache(query, resolver, results, options?.ai, cache);
+    const ranking = await rankWithCache(query, resolver, results, options?.ai, cache);
     usedRanking = Boolean(ranking);
-    if (ranking?.shouldAskClarification && ranking.clarificationQuestion) {
-      return {
-        query,
-        normalizedQuery: resolver?.normalizedQuery ?? deterministicQuery.matchedQuery ?? query,
-        results,
-        clarificationQuestion: ranking.clarificationQuestion,
-        usedResolver,
-        usedRanking,
-        cache,
-      };
-    }
-    results = applyRanking(results, ranking).slice(0, 10);
-  } else {
-    results = results.slice(0, 10);
+    rankingClarification = ranking?.shouldAskClarification ? ranking.clarificationQuestion : null;
+    if (!rankingClarification) results = applyRanking(results, ranking);
   }
 
   results = rankFoodSearchResultsByUserHistory({
@@ -1725,7 +1720,7 @@ export async function buildFoodSearchResponse(
     results,
     favoriteMeals: input.favoriteMeals,
     recentMeals: input.recentMeals,
-  }).slice(0, 10);
+  });
 
   results = gateFoodSearchResults([
     query,
@@ -1734,7 +1729,7 @@ export async function buildFoodSearchResponse(
     correctFoodQuery(query) ?? '',
     resolver?.normalizedQuery ?? '',
     ...(resolver?.aliases ?? []),
-  ], results);
+  ], results).slice(0, 10);
 
   if (!results.length && resolver?.shouldAskClarification && resolver.clarificationQuestion) {
     return {
@@ -1768,7 +1763,7 @@ export async function buildFoodSearchResponse(
     query,
     normalizedQuery: resolver?.normalizedQuery ?? deterministicQuery.matchedQuery ?? query,
     results,
-    clarificationQuestion: null,
+    clarificationQuestion: rankingClarification,
     usedResolver,
     usedRanking,
     cache,
