@@ -20,6 +20,14 @@ const wrongTopMatches: Array<[string, string]> = [
   ['Protein One peanut butter', 'Nature Valley Protein Protein Peanut butter Dark Chocolate chewy bar'],
   ['Goldhen Pasture Raised Large Grade A Brown Eggs', 'Golden Eggs Pasture Raised Large Grade A Brown Eggs'],
   ['Yoplait original french vanilla', 'Oui by Yoplait Whole Milk French Style Yogurt Vanilla Blended'],
+  // The typo fixer turned brand names into food words ("silk" -> milk, "milka" -> milk, "peace" -> peach).
+  ['Silk Almond Creamer', 'Barissimo ALMOND MILK NON-DAIRY CREAMER'],
+  ['Silk coconut unsweet', 'Califia Farms Organic Coconut Milk Unsweetened'],
+  ['Milka Chocolate', 'CHOCOLATES MARUJA S.L. Milk chocolate bar'],
+  ['MALK coconut vanilla', 'So Delicious Dairy Free Coconut Milk Beverage Vanilla Shelf Stable'],
+  ['Peace Tea', 'Celsius Celsius Fizz-Free Peach Mango Green Tea'],
+  ['Nalley fat free', 'Organic Valley Lactose Free 2% Reduced Fat Milk'],
+  ['Nutry Nuts milk choc', 'Cadbury Dairy Milk Fruit and Nut Chocolate Bar'],
 ];
 
 // The same rule must not cost the right product or a typo of a known brand.
@@ -29,6 +37,8 @@ const rightTopMatches: Array<[string, string]> = [
   ['365 organic peanut butter', '365 by Whole Foods Market Organic Peanut Butter'],
   ['galil rice cakes', 'Galil Rice Cakes Sea Salt'],
   ['150 g cooked lentils', 'Lentils, mature seeds, cooked, boiled'],
+  ['silk almond creamer', 'Silk Almond Creamer Vanilla'],
+  ['chiken nuggets', 'Chicken Nuggets'],
 ];
 
 function provider(name: string): NutritionLookupProvider {

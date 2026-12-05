@@ -1370,8 +1370,8 @@ function swapEditDistance(left: string, right: string) {
   return rows[left.length]![right.length]!;
 }
 
-function missingNamedWords(query: string, candidateText: string) {
-  const named = namedWordsInQuery(query);
+function missingNamedWords(query: string, candidateText: string, realWords?: ReadonlySet<string>) {
+  const named = namedWordsInQuery(query, realWords);
   if (!named.length) return [];
   const candidateTokens = normalizeBrandText(candidateText).trim().split(' ');
   const candidateCompact = candidateTokens.join('');
@@ -1393,8 +1393,20 @@ function missingNamedWords(query: string, candidateText: string) {
 }
 
 export function gateFoodSearchResults(phrasings: string[], results: FoodSearchResult[]) {
-  const queries = [...new Set(phrasings.map((phrase) => phrase.trim()).filter((phrase) => phrase.length >= 2))];
+  let queries = [...new Set(phrasings.map((phrase) => phrase.trim()).filter((phrase) => phrase.length >= 2))];
   if (!queries.length || !results.length || /^\d{8,14}$/.test(queries[0] ?? '')) return results;
+  // A word the person typed that leads a candidate's name is a brand ("Silk Almond Creamer"), so a
+  // "typo fix" that changes it ("silk" -> "milk") can't vouch for a record. A typo buried in a record
+  // name ("Tofu shirataki spagetti") is still a typo.
+  const resultWords = new Set(results.map((result) =>
+    normalizeBrandText(`${result.brand ?? ''} ${result.restaurant ?? ''} ${result.name}`).trim().split(' ')[0] ?? ''));
+  const typedWords = normalizeBrandText(queries[0]!).trim().split(' ');
+  const realWords = new Set(typedWords.filter((word) => resultWords.has(word)));
+  if (realWords.size) {
+    const autoCorrected = correctFoodQuery(queries[0]!);
+    const honest = correctFoodQuery(queries[0]!, realWords);
+    if (autoCorrected && autoCorrected !== honest) queries = queries.filter((query) => query !== autoCorrected);
+  }
 
   const kept: FoodSearchResult[] = [];
   const coveredOnlyByRewrite = new Set<FoodSearchResult>();
@@ -1478,7 +1490,7 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
     const genericBrand = genericForNamedBrand.get(result);
     // "Galil rice cakes" is a brand the lexicon doesn't know: a Quaker record covers "rice cakes" but
     // not the name the person typed, so it is never a confident match.
-    if (identityClean && !impossible && !genericBrand && missingNamedWords(queries[0]!, candidateText).length) {
+    if (identityClean && !impossible && !genericBrand && missingNamedWords(queries[0]!, candidateText, realWords).length) {
       kept.push(flagForReview(result, 'This may not be the brand or product you named. Check it before saving.'));
       continue;
     }

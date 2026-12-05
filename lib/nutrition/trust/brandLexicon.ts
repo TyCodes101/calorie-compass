@@ -152,6 +152,16 @@ const entries: BrandEntry[] = [
   { canonical: '365 by Whole Foods Market', aliases: ['365 by whole foods', 'whole foods 365', '365 whole foods', '365 everyday value', '365 organic'], kind: 'packaged', matchCanonical: false },
   { canonical: 'O Organics', aliases: ['o organics'], kind: 'packaged' },
   { canonical: 'Goldhen', aliases: ['goldhen'], kind: 'packaged' },
+  // Brand names one letter from a food word ("silk"/"milk"), which the typo fixer must never change.
+  { canonical: 'Silk', aliases: ['silk'], kind: 'beverage' },
+  { canonical: 'Milka', aliases: ['milka'], kind: 'candy' },
+  { canonical: 'MALK', aliases: ['malk'], kind: 'beverage' },
+  { canonical: 'Peace Tea', aliases: ['peace tea'], kind: 'beverage' },
+  { canonical: "Nalley", aliases: ['nalley'], kind: 'packaged' },
+  { canonical: 'GoGo squeeZ', aliases: ['gogo squeez', 'gogo squeeze', 'go go squeeze'], kind: 'packaged' },
+  { canonical: 'Califia Farms', aliases: ['califia farms', 'califia'], kind: 'beverage' },
+  { canonical: 'So Delicious', aliases: ['so delicious'], kind: 'beverage' },
+  { canonical: 'Barissimo', aliases: ['barissimo'], kind: 'beverage' },
   // Drinks
   { canonical: 'Celsius', aliases: ['celsius'], kind: 'beverage' },
   { canonical: 'C4', aliases: ['c4', 'c4 energy'], kind: 'beverage' },

@@ -88,7 +88,7 @@ function editDistance(a: string, b: string, limit: number) {
 }
 
 /** Returns the corrected query, or null when nothing needed fixing. */
-export function correctFoodQuery(query: string): string | null {
+export function correctFoodQuery(query: string, realWords?: ReadonlySet<string>): string | null {
   const vocab = getVocabulary();
   let text = normalizeBrandText(query).trim();
   let changed = false;
@@ -100,7 +100,8 @@ export function correctFoodQuery(query: string): string | null {
     }
   }
   const corrected = text.split(' ').map((word) => {
-    if (word.length < 4 || /\d/.test(word) || vocab.has(word) || vocab.has(word.replace(/s$/, ''))) return word;
+    // A word that appears in a real product ("Silk", "Milka", "Malk") is a name, not a typo of "milk".
+    if (word.length < 4 || /\d/.test(word) || vocab.has(word) || vocab.has(word.replace(/s$/, '')) || realWords?.has(word)) return word;
     const limit = word.length >= 8 ? 2 : 1;
     let best: string | null = null;
     let bestDistance = limit + 1;
@@ -171,7 +172,7 @@ export function isFoodWord(word: string) {
  * and not a typo of a food word ("chiken"). "365 peanut butter" -> ["365"], "Galil rice cakes" ->
  * ["galil"], "Fit & Active rice cakes" -> ["fit", "active"].
  */
-export function namedWordsInQuery(query: string): string[] {
+export function namedWordsInQuery(query: string, realWords?: ReadonlySet<string>): string[] {
   const tokens = normalizeBrandText(query).trim().split(' ').filter(Boolean);
   return tokens.filter((word, index) => {
     if (/^\d+(?:\.\d+)?$/.test(word)) {
@@ -184,7 +185,7 @@ export function namedWordsInQuery(query: string): string[] {
       && !/^(?:\d+(?:\.\d+)?|a|one|two|three|half|1\/2)$/.test(tokens[index - 1]!)) return true;
     if (word.length < 2 || isFoodWord(word)) return false;
     if (['and', 'with', 'the', 'of', 'in', 'for', 'one', 'my', 'some', 'by', 'to', 'on', 'or', 'no', 'not', 'without'].includes(word)) return false;
-    const corrected = correctFoodQuery(word);
+    const corrected = correctFoodQuery(word, realWords);
     if (corrected && corrected.split(' ').every((part) => isFoodWord(part))) return false;
     return true;
   });
