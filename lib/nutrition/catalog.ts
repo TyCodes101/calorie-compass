@@ -5,7 +5,27 @@ import type { MealTypeValue } from '@/lib/ai/orchestrate';
 import { computeServingScaleFactor } from '@/lib/nutrition/scaling';
 
 export type NutritionSourceRecord = (typeof catalogData.sources)[number];
-export type CatalogFoodRecord = (typeof catalogData.foods)[number];
+export type CatalogFoodRecord = {
+  id: string;
+  canonicalName: string;
+  brand: string | null;
+  servingQuantity: number;
+  servingUnit: string;
+  servingGrams?: number;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  fiber: number;
+  sugar: number;
+  sodium: number;
+  sourceId: string;
+  active: boolean;
+  aliases: string[];
+  barcode?: string;
+  sourceUrl?: string;
+  retrievedAt?: string;
+};
 export type CatalogFoodMatch = {
   food: CatalogFoodRecord;
   score: number;
@@ -161,7 +181,7 @@ export function getNutritionSourceById(id: string) {
   return catalogData.sources.find((source) => source.id === id) ?? null;
 }
 
-export function getCatalogFoods() {
+export function getCatalogFoods(): CatalogFoodRecord[] {
   return catalogData.foods.filter((food) => food.active);
 }
 

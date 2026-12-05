@@ -423,6 +423,56 @@
       "brand": "Ensure",
       "citation": "Abbott Ensure product nutrition labels",
       "notes": "Used for branded packaged food matching"
+    },
+    {
+      "id": "cinnabon_official",
+      "name": "Cinnabon published nutrition",
+      "sourceType": "OFFICIAL_RESTAURANT",
+      "brand": "Cinnabon",
+      "citation": "https://www.cinnabon.com/-/media/cinnabon/nutrition/nutritionalguiderefreshers2023.pdf",
+      "notes": "U.S. menu or package label",
+      "sourceUrl": "https://www.cinnabon.com/-/media/cinnabon/nutrition/nutritionalguiderefreshers2023.pdf",
+      "retrievedAt": "2026-12-05"
+    },
+    {
+      "id": "in_n_out_official",
+      "name": "In-N-Out published nutrition",
+      "sourceType": "OFFICIAL_RESTAURANT",
+      "brand": "In-N-Out",
+      "citation": "https://www.in-n-out.com/menu/nutrition-info",
+      "notes": "U.S. menu or package label",
+      "sourceUrl": "https://www.in-n-out.com/menu/nutrition-info",
+      "retrievedAt": "2026-12-05"
+    },
+    {
+      "id": "shake_shack_official",
+      "name": "Shake Shack published nutrition",
+      "sourceType": "OFFICIAL_RESTAURANT",
+      "brand": "Shake Shack",
+      "citation": "https://prod.shakeshack.com/nutritionandallergeninfo",
+      "notes": "U.S. menu or package label",
+      "sourceUrl": "https://prod.shakeshack.com/nutritionandallergeninfo",
+      "retrievedAt": "2026-12-05"
+    },
+    {
+      "id": "kind_label",
+      "name": "KIND published nutrition",
+      "sourceType": "GENERIC_REFERENCE",
+      "brand": "KIND",
+      "citation": "https://www.kindsnacks.com/products/nut-bar/dark-chocolate-nuts-sea-salt",
+      "notes": "U.S. menu or package label",
+      "sourceUrl": "https://www.kindsnacks.com/products/nut-bar/dark-chocolate-nuts-sea-salt",
+      "retrievedAt": "2026-12-05"
+    },
+    {
+      "id": "cracker_jack_label",
+      "name": "Cracker Jack package label",
+      "sourceType": "GENERIC_REFERENCE",
+      "brand": "Cracker Jack",
+      "citation": "https://smartlabel.pepsico.info/028400675215-0013-en-US/index.html",
+      "notes": "U.S. 3 1/8 oz bag",
+      "sourceUrl": "https://smartlabel.pepsico.info/028400675215-0013-en-US/index.html",
+      "retrievedAt": "2026-12-05"
     }
   ],
   "foods": [
@@ -1294,7 +1344,10 @@
       "sodium": 810,
       "sourceId": "pandaexpress_official",
       "active": true,
-      "aliases": ["panda express fried rice", "panda fried rice"]
+      "aliases": [
+        "panda express fried rice",
+        "panda fried rice"
+      ]
     },
     {
       "id": "pandaexpress_beijing_beef",
@@ -1698,7 +1751,12 @@
       "sodium": 21.67,
       "sourceId": "snickers_minis_label",
       "active": true,
-      "aliases": ["snickers minis", "snickers mini", "mini snickers", "snickers minis chocolate candy bars"]
+      "aliases": [
+        "snickers minis",
+        "snickers mini",
+        "mini snickers",
+        "snickers minis chocolate candy bars"
+      ]
     },
     {
       "id": "quest_cookies_cream",
@@ -1716,7 +1774,11 @@
       "sodium": 290,
       "sourceId": "quest_cookies_cream_label",
       "active": true,
-      "aliases": ["quest cookies and cream", "quest cookies & cream", "quest cookies and cream protein bar"]
+      "aliases": [
+        "quest cookies and cream",
+        "quest cookies & cream",
+        "quest cookies and cream protein bar"
+      ]
     },
     {
       "id": "premier_protein_chocolate",
@@ -1733,7 +1795,11 @@
       "sodium": 230,
       "sourceId": "premier_chocolate_label",
       "active": true,
-      "aliases": ["premier protein chocolate", "premier protein chocolate shake", "premier protein chocolate protein shake"]
+      "aliases": [
+        "premier protein chocolate",
+        "premier protein chocolate shake",
+        "premier protein chocolate protein shake"
+      ]
     },
     {
       "id": "quest_protein_bar",
@@ -2809,6 +2875,188 @@
         "ensure shake",
         "ensure original vanilla"
       ]
+    },
+    {
+      "id": "cinnabon_classic_roll",
+      "canonicalName": "Cinnabon Classic Roll",
+      "brand": "Cinnabon",
+      "servingQuantity": 1,
+      "servingUnit": "roll",
+      "servingGrams": 241,
+      "calories": 880,
+      "protein": 12,
+      "carbs": 129,
+      "fat": 37,
+      "fiber": 2,
+      "sugar": 61,
+      "sodium": 1150,
+      "sourceId": "cinnabon_official",
+      "active": true,
+      "aliases": [
+        "cinnabon classic roll",
+        "cinnabon cinnamon roll"
+      ],
+      "sourceUrl": "https://www.cinnabon.com/-/media/cinnabon/nutrition/nutritionalguiderefreshers2023.pdf",
+      "retrievedAt": "2026-12-05"
+    },
+    {
+      "id": "cinnabon_minibon",
+      "canonicalName": "Cinnabon MiniBon Roll",
+      "brand": "Cinnabon",
+      "servingQuantity": 1,
+      "servingUnit": "roll",
+      "servingGrams": 96,
+      "calories": 350,
+      "protein": 5,
+      "carbs": 52,
+      "fat": 15,
+      "fiber": 1,
+      "sugar": 24,
+      "sodium": 350,
+      "sourceId": "cinnabon_official",
+      "active": true,
+      "aliases": [
+        "cinnabon minibon roll",
+        "cinnabon mini roll"
+      ],
+      "sourceUrl": "https://www.cinnabon.com/-/media/cinnabon/nutrition/nutritionalguiderefreshers2023.pdf",
+      "retrievedAt": "2026-12-05"
+    },
+    {
+      "id": "in_n_out_double_double",
+      "canonicalName": "In-N-Out Double-Double",
+      "brand": "In-N-Out",
+      "servingQuantity": 1,
+      "servingUnit": "burger",
+      "servingGrams": 287,
+      "calories": 610,
+      "protein": 34,
+      "carbs": 42,
+      "fat": 34,
+      "fiber": 2,
+      "sugar": 9,
+      "sodium": 1670,
+      "sourceId": "in_n_out_official",
+      "active": true,
+      "aliases": [
+        "in n out double double",
+        "in-n-out double-double"
+      ],
+      "sourceUrl": "https://www.in-n-out.com/menu/nutrition-info",
+      "retrievedAt": "2026-12-05"
+    },
+    {
+      "id": "in_n_out_double_double_protein_style",
+      "canonicalName": "In-N-Out Double-Double Protein Style",
+      "brand": "In-N-Out",
+      "servingQuantity": 1,
+      "servingUnit": "burger",
+      "servingGrams": 289,
+      "calories": 460,
+      "protein": 30,
+      "carbs": 12,
+      "fat": 32,
+      "fiber": 2,
+      "sugar": 4,
+      "sodium": 1390,
+      "sourceId": "in_n_out_official",
+      "active": true,
+      "aliases": [
+        "in n out double double protein style"
+      ],
+      "sourceUrl": "https://www.in-n-out.com/menu/nutrition-info",
+      "retrievedAt": "2026-12-05"
+    },
+    {
+      "id": "shake_shack_single_shackburger",
+      "canonicalName": "Shake Shack ShackBurger Single",
+      "brand": "Shake Shack",
+      "servingQuantity": 1,
+      "servingUnit": "single burger",
+      "calories": 500,
+      "protein": 29,
+      "carbs": 26,
+      "fat": 30,
+      "fiber": 0,
+      "sugar": 6,
+      "sodium": 1250,
+      "sourceId": "shake_shack_official",
+      "active": true,
+      "aliases": [
+        "shake shack shackburger",
+        "shake shack single shackburger"
+      ],
+      "sourceUrl": "https://prod.shakeshack.com/nutritionandallergeninfo",
+      "retrievedAt": "2026-12-05"
+    },
+    {
+      "id": "shake_shack_double_shackburger",
+      "canonicalName": "Shake Shack ShackBurger Double",
+      "brand": "Shake Shack",
+      "servingQuantity": 1,
+      "servingUnit": "double burger",
+      "calories": 760,
+      "protein": 51,
+      "carbs": 27,
+      "fat": 48,
+      "fiber": 0,
+      "sugar": 6,
+      "sodium": 2280,
+      "sourceId": "shake_shack_official",
+      "active": true,
+      "aliases": [
+        "shake shack double shackburger"
+      ],
+      "sourceUrl": "https://prod.shakeshack.com/nutritionandallergeninfo",
+      "retrievedAt": "2026-12-05"
+    },
+    {
+      "id": "kind_dark_chocolate_nuts_sea_salt",
+      "canonicalName": "KIND Dark Chocolate Nuts & Sea Salt Bar",
+      "brand": "KIND",
+      "servingQuantity": 1,
+      "servingUnit": "bar",
+      "servingGrams": 40,
+      "calories": 190,
+      "protein": 6,
+      "carbs": 16,
+      "fat": 15,
+      "fiber": 7,
+      "sugar": 5,
+      "sodium": 140,
+      "sourceId": "kind_label",
+      "active": true,
+      "aliases": [
+        "kind bar",
+        "kind dark chocolate nuts and sea salt"
+      ],
+      "sourceUrl": "https://www.kindsnacks.com/products/nut-bar/dark-chocolate-nuts-sea-salt",
+      "retrievedAt": "2026-12-05"
+    },
+    {
+      "id": "cracker_jack_original_bag",
+      "canonicalName": "Cracker Jack Original Caramel Coated Popcorn & Peanuts",
+      "brand": "Cracker Jack",
+      "servingQuantity": 0.5,
+      "servingUnit": "cup",
+      "servingGrams": 28,
+      "calories": 120,
+      "protein": 2,
+      "carbs": 23,
+      "fat": 2,
+      "fiber": 1,
+      "sugar": 14,
+      "sodium": 70,
+      "sourceId": "cracker_jack_label",
+      "active": true,
+      "aliases": [
+        "cracker jack",
+        "cracker jacks",
+        "cracker jack original popcorn"
+      ],
+      "barcode": "028400675215",
+      "sourceUrl": "https://smartlabel.pepsico.info/028400675215-0013-en-US/index.html",
+      "retrievedAt": "2026-12-05"
     }
   ]
 }

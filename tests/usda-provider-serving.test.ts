@@ -49,7 +49,7 @@ describe('USDA serving normalization', () => {
     vi.stubEnv('USDA_FDC_API_KEY', 'usda-test-key');
     const hint = normalizeFoodQuery(query);
     const candidate = { ...brandedFood, description: query, brandOwner: hint.brandHint };
-    const fetchMock = vi.fn(async (_input: string, _options: RequestInit) => Response.json({ foods: [burritoBowlFood, candidate] }));
+    const fetchMock = vi.fn<typeof fetch>(async () => Response.json({ foods: [burritoBowlFood, candidate] }));
     vi.stubGlobal('fetch', fetchMock);
     const results = await usdaProvider.searchCandidates!({ text: query, mealType: 'snack', normalizedQuery: hint });
     const request = fetchMock.mock.calls[0]!;

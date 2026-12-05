@@ -135,7 +135,7 @@ describe('universal Food Intelligence Engine', () => {
 
   it('allows AI ranking to reorder candidates without changing provider confidence or nutrition', async () => {
     const source = (id: string, name: string, calories: number, confidence: number) => provider(id, vi.fn().mockResolvedValue(
-      response(item({ food_name: name, calories, provider_used: id }), confidence),
+      response(item({ food_name: name, calories, protein: 19, carbs: 5, fat: 5, provider_used: id }), confidence),
     ));
     const result = await searchFoodIntelligence({ query: 'quest chips', origin: 'search' }, {
       search: {

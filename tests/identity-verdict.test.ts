@@ -23,7 +23,7 @@ it.each([
   ['oj', 'orange juice', null],
   ['pbj', 'peanut butter and jelly sandwich', null],
   ['choc milk', 'chocolate milk', null],
-  ['big mak', 'big mac', null],
+  ['big mak', 'big mac', "McDonald's"],
   ['spagetti', 'spaghetti', null],
   ['brekfast burito', 'breakfast burrito', null],
   ['a&w root beer', 'a&w', 'A&W'],

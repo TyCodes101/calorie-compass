@@ -22,8 +22,8 @@ export type BrandEntry = {
 
 const entries: BrandEntry[] = [
   // Restaurants
-  { canonical: "McDonald's", aliases: ['mcdonalds', 'mcdonald', 'mcd', 'mcds', 'mickey ds'], kind: 'restaurant' },
-  { canonical: 'Burger King', aliases: ['burger king', 'bk'], kind: 'restaurant' },
+  { canonical: "McDonald's", aliases: ['mcdonalds', 'mcdonald', 'mcd', 'mcds', 'mickey ds', 'big mac', 'mcdouble', 'mcchicken'], kind: 'restaurant' },
+  { canonical: 'Burger King', aliases: ['burger king', 'bk', 'whopper sandwich'], kind: 'restaurant' },
   { canonical: "Wendy's", aliases: ['wendys'], kind: 'restaurant' },
   { canonical: 'Taco Bell', aliases: ['taco bell', 'tacobell'], kind: 'restaurant' },
   { canonical: 'Chick-fil-A', aliases: ['chick fil a', 'chickfila', 'chikfila', 'chik fil a', 'chic fil a', 'chickfilla', 'cfa'], kind: 'restaurant' },

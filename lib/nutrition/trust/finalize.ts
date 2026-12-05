@@ -72,8 +72,7 @@ export function finalizeSearchResults(results: FoodSearchResult[]): FoodSearchRe
       : typeof result.calories === 'number' && hasImpossibleMacros(result);
     if (impossible) return [];
     const needsReview = result.needsReview || demoted;
-    const sourceLabel = result.estimated ? 'Estimated' as const
-      : needsReview && /\bverified$/i.test(result.sourceLabel) ? 'Database match' as const : result.sourceLabel;
+    const sourceLabel = result.estimated || needsReview ? 'Estimated' as const : result.sourceLabel;
     const changedEnergy = items.some((item, index) => item.calories !== original[index].calories);
     if (!demoted && sourceLabel === result.sourceLabel) return result;
     return {

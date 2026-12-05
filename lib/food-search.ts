@@ -12,6 +12,7 @@ import {
   type CatalogFoodRecord,
 } from '@/lib/nutrition/catalog';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
+import { routeSearchSources } from '@/lib/nutrition/search/sourceRouter';
 import { defaultNutritionProviders } from '@/lib/nutrition/providerRegistry';
 import { NutritionProviderError } from '@/lib/nutrition/providers/providerHttp';
 import { isCountableServingUnit, normalizeServingUnit } from '@/lib/nutrition/scaling';
@@ -1753,14 +1754,14 @@ export async function buildFoodSearchResponse(
     recentMeals: input.recentMeals,
   });
 
-  results = gateFoodSearchResults([
+  results = routeSearchSources(deterministicQuery, gateFoodSearchResults([
     query,
     deterministicQuery.matchedQuery ?? '',
     deterministicQuery.searchText ?? '',
     correctFoodQuery(query) ?? '',
     resolver?.normalizedQuery ?? '',
     ...(resolver?.aliases ?? []),
-  ], results).slice(0, 10);
+  ], results)).slice(0, 10);
 
   if (diagnostics) {
     diagnostics.mergedCandidateCount = combinedResults.length;
