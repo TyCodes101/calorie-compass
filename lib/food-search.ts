@@ -1372,8 +1372,9 @@ function swapEditDistance(left: string, right: string) {
 
 function unaskedCrowdProduct(query: string, result: FoodSearchResult) {
   // Crowd-sourced records, and USDA branded records (they carry a brand owner), are one company's product.
-  const usdaBranded = Boolean(result.brand) && (result.providerId ?? '').includes('usda');
-  if ((result.sourceLabel !== 'Database match' && !usdaBranded) || detectBrands(query).length) return false;
+  // USDA branded records put the company in the brand field or at the start of the name.
+  const usda = (result.providerId ?? '').includes('usda') && (Boolean(result.brand) || /\b(?:inc|llc|corp|corporation|company|ltd)\b/i.test(result.name));
+  if ((result.sourceLabel !== 'Database match' && !usda) || detectBrands(query).length) return false;
   const typed = new Set(normalizeBrandText(query).trim().split(' '));
   const typedWords = normalizeBrandText(query).trim().split(' ');
   const lastTyped = typedWords[typedWords.length - 1] ?? '';
