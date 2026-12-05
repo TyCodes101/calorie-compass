@@ -68,6 +68,13 @@ describe('strict chat grader', () => {
     expect(gradeTurn(swap, body([item('Salmon', 350), item('Chicken breast', 280)])).issues.map((i: { code: string }) => i.code)).toContain('DOUBLE_LOG');
   });
 
+  it('flags a brand the person never named on a vague message', () => {
+    const vague = { kind: 'vague', said: 'protein bar' };
+    expect(gradeTurn(vague, body([item('Nutrition bar (Snickers Marathon Protein Bar)', 249, 'Matched')])).outcome).toBe('confidently_wrong');
+    expect(gradeTurn(vague, body([item('Protein bar', 200, 'Estimated')])).outcome).toBe('right_estimated');
+    expect(gradeTurn({ kind: 'vague', said: 'soda' }, body([item('Soda, cola', 150, 'Matched')])).outcome).toBe('right_trusted');
+  });
+
   it('uses the worst turn for a conversation', () => {
     expect(worstOutcome(['right_trusted', 'confidently_wrong', 'asked_ok'])).toBe('confidently_wrong');
     expect(worstOutcome(['asked_ok', 'right_estimated'])).toBe('asked_ok');

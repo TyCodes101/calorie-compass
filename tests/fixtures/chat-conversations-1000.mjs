@@ -594,7 +594,7 @@ function buildCorpus() {
     const n = x.id === 'oreo' ? 3 : 1;
     const exp = CHAIN.includes(x) ? chainItem(x, x.kcal) : brandItem(x, n);
     const lead = ['', 'it was ', 'the ', ''][Math.floor(rng() * 4)];
-    return [{ text: vague, expect: { kind: 'vague' } }, logTurn(`${lead}${specific}`.replace(/^the the /, 'the ').replace(/^it was a /, 'it was a '), [exp])];
+    return [{ text: vague, expect: { kind: 'vague', said: vague } }, logTurn(`${lead}${specific}`.replace(/^the the /, 'the ').replace(/^it was a /, 'it was a '), [exp])];
   });
 
   // Swap the food ("I meant salmon").
@@ -653,7 +653,8 @@ function impossible(it) {
 }
 
 // Codes that make a turn "confidently wrong": something the person sees as trustworthy is wrong.
-export const CRITICAL = new Set(['PORTION_CONFIDENT', 'EXTRA_CONFIDENT', 'WRONG_FOOD_CONFIDENT', 'IMPOSSIBLE_MACROS', 'OVERCONFIDENT', 'ABSURD_CONFIDENT', 'TOTAL_CONFIDENT', 'DOUBLE_LOG']);
+const BRAND_WORDS = /\b(marathon|clif|quest|premier|fairlife|core power|kind|rxbar|snickers|doritos|lay'?s|coca|coke|pepsi|sprite|red ?bull|monster|celsius|mcdonald|big mac|burger king|whopper|wendy|chick.?fil|taco bell|starbucks|dunkin|krispy|subway|chobani|oreo|maruchan|nissin|white claw|pure protein|built|one bar|barebells|muscle milk|optimum|gatorade|reese|hershey|kit ?kat|ben ?& ?jerry|domino|pizza hut|papa john|little caesar|sabra|nature valley|special k)\b/i;
+export const CRITICAL = new Set(['INVENTED_BRAND', 'PORTION_CONFIDENT', 'EXTRA_CONFIDENT', 'WRONG_FOOD_CONFIDENT', 'IMPOSSIBLE_MACROS', 'OVERCONFIDENT', 'ABSURD_CONFIDENT', 'TOTAL_CONFIDENT', 'DOUBLE_LOG']);
 // Codes that mean the log is incomplete or the assistant stalled (not shown as trusted).
 const INCOMPLETE = new Set(['MISSING', 'ASKED', 'EMPTY', 'COLLAPSED']);
 
@@ -664,6 +665,15 @@ export function gradeTurn(expect, body) {
   for (const it of items) if (impossible(it) && isConfident(it)) issues.push({ code: 'IMPOSSIBLE_MACROS', detail: `${it.food_name}: ${Math.round(it.calories)} kcal with ${it.protein}p/${it.carbs}c/${it.fat}f` });
 
   if (expect.kind === 'vague') {
+    // The person named no brand. A trusted item that names one was invented by the app.
+    const said = String(expect.said ?? '');
+    for (const it of items.filter(isConfident)) {
+      const brand = searchable(it).match(BRAND_WORDS);
+      if (brand && !new RegExp(brand[0].replace(/[^a-z0-9]/gi, '.?'), 'i').test(said)) {
+        issues.push({ code: 'INVENTED_BRAND', detail: `"${said}" logged as ${it.food_name} (${it.confidence_label})` });
+      }
+    }
+    if (issues.length) return { outcome: 'confidently_wrong', issues, items, asked };
     return { outcome: asked && !items.length ? 'asked_ok' : issues.length ? 'confidently_wrong' : items.every(isConfident) && items.length ? 'right_trusted' : 'right_estimated', issues, items, asked };
   }
 
