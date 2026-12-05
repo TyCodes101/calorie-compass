@@ -1,0 +1,30 @@
+name: Chain Terms Retry
+on:
+  push:
+    branches: [codex/catalog-receipts]
+    paths:
+      - 'scripts/catalog/retry-chain-terms.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: chain-catalog-ingest
+  cancel-in-progress: false
+jobs:
+  terms:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install chromium --with-deps
+      - run: node scripts/catalog/retry-chain-terms.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chain-terms-retry
+          path: tmp/chain-terms/results.json
+          retention-days: 14

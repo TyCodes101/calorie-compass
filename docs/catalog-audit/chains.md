@@ -6,6 +6,12 @@ The only eligible wave reused the December 5 In-N-Out artifact. All ten item-to-
 
 White Castle falls outside the requested 50. Its legacy slider points to the [first-party restaurant nutrition page](https://whitecastle.com/about-us/restaurant-menu-nutrition-information). The site access terms could not be confirmed.
 
+## Terms retry queue
+
+The staged retry is limited to the logged-out terms pages for Chick-fil-A, Taco Bell, Wendy's, Burger King, Subway, Domino's, Pizza Hut, Popeyes, KFC, Jack in the Box, Whataburger, Wingstop, Jimmy John's, Zaxby's, Firehouse Subs, El Pollo Loco and CAVA, in that order. It checks robots, waits ten seconds between chains and stops on a block or challenge. Terms text requires review before any source can become eligible for ingestion.
+
+The continuation has no verified retry results yet. Previous access decisions and the In-N-Out receipts still apply.
+
 | Rank | Chain | Official source and format | Terms and access decision | Robots | Rows parsed | Held pending scoping | Status |
 |---:|---|---|---|---|---:|---:|---|
 | 1 | McDonald's | [Official html](https://www.mcdonalds.com/us/en-us/mcdonalds-app/nutrition.html) | [Terms](https://www.mcdonalds.com/us/en-us/terms-and-conditions.html) · Online Services §9(8) disallows unauthorized automated access or extraction. | — | 0 | 0 | NO_ACCESS |
