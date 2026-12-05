@@ -14,7 +14,7 @@ on:
         description: Optional comma-separated user ids (for example u101,u102)
         required: false
       suite:
-        description: simulate (100 users), adversarial (Food Search + chat collision sweep), or all
+        description: simulate (100 users), adversarial (Food Search + chat collision sweep), branded (10,000 Open Food Facts foods), or all
         required: false
         default: simulate
 
@@ -51,7 +51,7 @@ jobs:
             echo "Commit did not opt in with [simulate-users]; skipping."
           fi
       - name: Run simulated users
-        if: steps.optin.outputs.run == 'true' && github.event.inputs.suite != 'adversarial'
+        if: steps.optin.outputs.run == 'true' && github.event.inputs.suite != 'adversarial' && github.event.inputs.suite != 'branded'
         run: node scripts/simulate-users.mjs
 
   # Several hundred adversarial queries: name collisions (Mike and Ike vs Jersey Mike's), exact
@@ -94,3 +94,79 @@ jobs:
         # With suite=adversarial, `only` may name one sweep (search or chat) to skip the other.
         if: steps.optin.outputs.run == 'true' && (github.event.inputs.only == '' || github.event.inputs.only == null || github.event.inputs.only == matrix.sweep)
         run: node scripts/sweep-adversarial.mjs
+
+  # 10,000 most-scanned US branded foods from Open Food Facts. Offline: every food through the Food
+  # Search ranking and identity gate (main vs this branch). Live: a paced sample through production
+  # search with AI off (`only` = shard number, 1 or 2) plus a small AI chat sample on shard 1.
+  branded-fetch:
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.suite == 'branded'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Fetch branded foods
+        run: BRANDED_COUNT=10000 node scripts/fetch-branded-foods.mjs branded-foods.json
+      - name: Print a sample for the CI fixture
+        run: node -e "const f=require('./branded-foods.json');f.filter((_,i)=>i%16===0).slice(0,600).forEach(x=>console.log('BRANDEDFOOD '+JSON.stringify(x)))"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: branded-foods
+          path: branded-foods.json
+
+  branded-offline:
+    needs: branded-fetch
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [main, branch]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        if: matrix.code == 'main'
+        with:
+          ref: main
+          path: base
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: branded-foods
+      - name: Run the sweep
+        env:
+          BRANDED_FOODS_FILE: ${{ github.workspace }}/branded-foods.json
+        run: |
+          if [ "${{ matrix.code }}" = "main" ]; then
+            cp tests/branded-foods-sweep.test.ts base/tests/
+            cd base
+          fi
+          npm ci --no-audit --no-fund
+          npx vitest run tests/branded-foods-sweep.test.ts
+
+  branded-live:
+    needs: branded-fetch
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      SIM_BASE_URL: ${{ github.event.inputs.base_url }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      BRANDED_FOODS_FILE: branded-foods.json
+      BRANDED_SHARD: ${{ github.event.inputs.only || '1' }}
+      BRANDED_SHARDS: 2
+      BRANDED_LIVE_COUNT: 2000
+      BRANDED_CHAT_COUNT: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: branded-foods
+      - name: Live branded sweep
+        run: node scripts/sweep-branded-live.mjs
