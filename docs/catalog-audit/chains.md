@@ -64,3 +64,19 @@ The continuation has no verified retry results yet. Previous access decisions an
 | 48 | Applebee's | [Official html](https://www.applebees.com/en/nutrition) | [Terms](https://www.applebees.com/en/terms-of-use) · §2.4 prohibits using bots, crawlers and similar devices against the site and its content. | — | 0 | 0 | NO_ACCESS |
 | 49 | Chili's | [Official html](https://www.chilis.com/nutrition) | [Terms](https://www.brinker.com/terms-and-conditions) · Brinker's online-service license is limited to personal, noncommercial use. | — | 0 | 0 | NO_ACCESS |
 | 50 | Olive Garden | [Official pdf](https://media.olivegarden.com/en_us/pdf/olive_garden_nutrition.pdf?sf28669559=1) | [Terms](https://www.olivegarden.com/legal-notices) · Darden restricts reuse and redistribution of information obtained from the site without prior written permission. | — | 0 | 0 | NO_ACCESS |
+
+## Historical USDA restaurant records
+
+The staged archive review searches SR Legacy and FNDDS descriptions for explicit chain and signature names. The older USDA artifact omits these historical matches, so it cannot supply a count. The next publisher archive run will populate this table with record IDs, descriptions and publication dates. Historical records remain research evidence.
+
+<!-- historical-usda-start -->
+
+| Chain group | Matching historical records | Data source |
+|---|---|---|
+| Top-20 NO_ACCESS chains with configured signature names | Awaiting the extended scan | [USDA FoodData Central](https://fdc.nal.usda.gov/download-datasets/) |
+
+<!-- historical-usda-end -->
+
+## Written permission
+
+The outreach draft and the ten highest-ranked resolved access restrictions are listed in [Permission to use published nutrition facts](permission-request.md).

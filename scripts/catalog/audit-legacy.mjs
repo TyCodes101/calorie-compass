@@ -103,6 +103,23 @@ export function reviewLegacy(catalog, registry, packages, snapshot) {
 const escape = (value) => String(value ?? '—').replace(/\|/g, '\\|').replace(/\s+/g, ' ');
 const values = (item) => item ? nutritionFields.map((field) => item[field] ?? '—').join(' / ') : '—';
 
+export function historicalTable(sources, snapshot) {
+  const completed = ['sr_legacy_food_json', 'survey_food_json'].every((key) => snapshot?.completed?.[key]);
+  if (!completed || !Array.isArray(snapshot.historicalRestaurantMatches)) return null;
+  const top = sources.filter((entry) => entry.inTop50).slice(0, 20)
+    .filter((entry) => entry.status === 'NO_ACCESS' && entry.termsReviewed);
+  const recorded = [...new Map(snapshot.historicalRestaurantMatches
+    .filter((match) => Number.isSafeInteger(match.fdcId))
+    .map((match) => [`${match.chain}:${match.fdcId}`, match])).values()];
+  const rows = top.flatMap(({ chain }) => {
+    const hits = recorded.filter((entry) => entry.chain === chain);
+    return hits.length ? hits.map((match) =>
+      `| ${escape(chain)} | [${match.fdcId}](https://fdc.nal.usda.gov/food-details/${match.fdcId}/nutrients) | ${escape(match.description)} | ${escape(match.publicationDate)} |`
+    ) : [`| ${escape(chain)} | 0 | — | — |`];
+  });
+  return ['| Chain | FDC record or count | Historical description | Publication date |', '|---|---|---|---|', ...rows].join('\n');
+}
+
 function writeReview(entries, snapshot, catalogRef) {
   const statuses = ['CONFIRMED', 'CORRECTED', 'NOT_ON_MENU', 'NO_ACCESS', 'AMBIGUOUS', 'NOT_FOUND'];
   const counts = Object.fromEntries(statuses.map((status) => [status, entries.filter(({ outcome }) => status === outcome).length]));
@@ -134,6 +151,18 @@ function main() {
   const snapshot = snapshotPath ? JSON.parse(readFileSync(resolve(snapshotPath), 'utf8')) : null;
   const registry = readJson('data/restaurant-catalog/sources.json').sources;
   writeReview(reviewLegacy(catalog, registry, readCandidatePackages(), snapshot), snapshot, catalogRef);
+  const historical = historicalTable(registry, snapshot);
+  if (historical) {
+    const file = resolve(root, 'docs/catalog-audit/chains.md');
+    const text = readFileSync(file, 'utf8');
+    const start = '<!-- historical-usda-start -->';
+    const end = '<!-- historical-usda-end -->';
+    if (text.includes(start) && text.includes(end)) {
+      const head = text.slice(0, text.indexOf(start) + start.length);
+      const tail = text.slice(text.indexOf(end));
+      writeFileSync(file, head + '\n\n' + historical + '\n\n' + tail);
+    }
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

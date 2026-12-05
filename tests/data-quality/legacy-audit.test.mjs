@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
-import { reviewLegacy } from '../../scripts/catalog/audit-legacy.mjs';
+import { historicalTable, reviewLegacy } from '../../scripts/catalog/audit-legacy.mjs';
 
 const values = { calories: 100, protein: 5, carbs: 11, fat: 4, fiber: 1, sugar: 4, sodium: 20 };
 const row = { id: 'test', canonicalName: 'Fixture exact bar', brand: 'Fixture', sourceId: 'brand', servingGrams: 60, ...values };
@@ -39,4 +39,18 @@ it('uses an identified USDA portion and preserves legacy nutrition inside roundi
     { outcome: 'AMBIGUOUS' },
   ]);
   expect(derive([{ ...candidate, receipt: official.receipt }])).toMatchObject([{ outcome: 'AMBIGUOUS' }]);
+});
+
+it('reports historical record IDs only after both public datasets are available', () => {
+  const sources = [
+    { chain: 'Example Grill', inTop50: true, status: 'NO_ACCESS', termsReviewed: true },
+    { chain: 'Other Grill', inTop50: true, status: 'INGESTED', termsReviewed: true },
+  ];
+  const record = { chain: 'Example Grill', fdcId: 291, description: 'Example Grill House Burger', publicationDate: '2018-04-01' };
+  const complete = { completed: { sr_legacy_food_json: {}, survey_food_json: {} }, historicalRestaurantMatches: [record, record] };
+  expect(historicalTable(sources, { ...complete, completed: {} })).toBeNull();
+  const table = historicalTable(sources, complete);
+  expect(table).toContain('2018-04-01');
+  expect(table.match(/Example Grill House Burger/g)).toHaveLength(1);
+  expect(table).not.toContain('Other Grill');
 });
