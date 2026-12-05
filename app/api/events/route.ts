@@ -4,6 +4,7 @@ import { day, fixedWindow } from '@/lib/rate-limit/core';
 import { limitRequest } from '@/lib/rate-limit/policy';
 import { sharedCounterStore } from '@/lib/rate-limit/store';
 import { prisma } from '@/lib/prisma';
+import { bucketKcal, reportLabels, reportReasons, reportRungs } from '@/lib/nutrition/trust/feedback';
 
 const mode = z.enum(['guest', 'account']);
 const step = z.enum(['welcome', 'about', 'goal', 'reminders']);
@@ -11,6 +12,12 @@ const source = z.enum(['chat', 'search', 'barcode', 'label', 'quick_add', 'custo
 const itemCountBucket = z.enum(['1', '2-3', '4+']);
 const slot = z.enum(['breakfast', 'lunch', 'dinner', 'weighIn']);
 const boolean = z.boolean();
+// Food feedback: a normalized food name and bucketed calories only, never what the person typed.
+const foodPath = z.enum(['search', 'chat', 'barcode']);
+const label = z.enum(reportLabels);
+const rung = z.enum(reportRungs);
+const foodKeyProp = z.string().max(80).regex(/^[a-z0-9 ]*$/);
+const kcal = z.number().finite().min(0).max(20000).transform(bucketKcal);
 const events = {
   app_first_open: { sessionMode: mode },
   app_open: { sessionMode: mode },
@@ -22,14 +29,32 @@ const events = {
   meal_review_shown: { source, itemCountBucket },
   meal_saved: { source, itemCountBucket, edited: boolean, isFirstMeal: boolean },
   meal_save_failed: { category: z.enum(['offline', 'timeout', 'server', 'validation']) },
-  meal_corrected: { kind: z.enum(['portion', 'food', 'macro', 'delete']) },
+  meal_corrected: {
+    kind: z.enum(['portion', 'food', 'macro', 'delete']),
+    path: foodPath,
+    label,
+    rung,
+    kcalBefore: kcal,
+    kcalAfter: kcal,
+    foodKeyBefore: foodKeyProp,
+    foodKeyAfter: foodKeyProp,
+  },
+  food_reported: {
+    path: foodPath,
+    reason: z.enum(reportReasons),
+    label,
+    rung,
+    sourceType: z.enum(['OFFICIAL_RESTAURANT', 'GENERIC_REFERENCE', 'AI_ESTIMATE']),
+    queryHash: z.string().regex(/^[0-9a-f]{16}$/),
+    foodKey: foodKeyProp,
+  },
   reminder_toggled: { slot, on: boolean },
   reminder_opened: { slot },
   signed_in_with_apple: {},
   account_deleted: {},
   guest_data_deleted: {},
   review_prompt_requested: {},
-} satisfies Record<string, Record<string, z.ZodType<string | boolean>>>;
+} satisfies Record<string, Record<string, z.ZodType<string | boolean | number, unknown>>>;
 
 const version = z.string().max(24).regex(/^\d{1,8}(?:\.\d{1,8}){0,3}$/).optional().catch(undefined);
 const envelope = z.object({
@@ -82,7 +107,7 @@ export async function POST(request: Request) {
       const fields = events[name as keyof typeof events];
       const occurredAt = new Date(Math.min(now + day, Math.max(now - day, Date.parse(parsed.data.occurredAt))));
       const input = parsed.data.props;
-      const props: Record<string, string | boolean> = {};
+      const props: Record<string, string | boolean | number> = {};
       if (input && typeof input === 'object' && !Array.isArray(input)) {
         for (const [key, validator] of Object.entries(fields)) {
           const prop = validator.safeParse(Object.hasOwn(input, key) ? (input as Record<string, unknown>)[key] : undefined);

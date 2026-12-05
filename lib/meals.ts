@@ -6,6 +6,8 @@ import { getCurrentUserWithProfile } from '@/lib/current-user';
 import { upsertDailyLogForDate } from '@/lib/dashboard';
 import { startOfDayUtc } from '@/lib/date';
 import { rememberFoodCorrections } from '@/lib/learned-foods';
+import { mealCorrectionEvents } from '@/lib/nutrition/trust/feedback';
+import { log } from '@/lib/observability/log';
 import { getRequestToday } from '@/lib/request-day';
 import { nonnegativeNutritionValue, sanitizeNumber, sumNutrition } from '@/lib/nutrition';
 import { logConnectionReady, logWriteFailure, logWriteStart, logWriteSuccess } from '@/lib/persistence';
@@ -261,7 +263,10 @@ export async function updateSavedMeal(mealId: string, payload: SaveMealPayload) 
       id: true,
       date: true,
       items: {
-        select: { foodName: true, quantity: true, unit: true, calories: true, protein: true, carbs: true, fat: true },
+        select: {
+          foodName: true, quantity: true, unit: true, calories: true, protein: true, carbs: true, fat: true,
+          nutritionSourceType: true, nutritionSourceName: true,
+        },
         orderBy: { createdAt: 'asc' },
       },
     },
@@ -360,6 +365,7 @@ export async function updateSavedMeal(mealId: string, payload: SaveMealPayload) 
       })),
       after: payload.items,
     });
+    await recordMealCorrections(existingMeal.items ?? [], payload.items);
 
     return meal;
   } catch (error) {
@@ -433,5 +439,28 @@ export async function deleteSavedMeal(mealId: string) {
       mealId,
     });
     throw error;
+  }
+}
+
+/**
+ * Web and iOS edits both land here, so the server records what changed for the weekly accuracy
+ * digest: normalized food names and calories to the nearest 10, not linked to the person.
+ */
+async function recordMealCorrections(
+  before: Array<{ foodName: string; calories: number; nutritionSourceType?: ParsedFoodItem['source_type']; nutritionSourceName?: string | null }>,
+  after: ParsedFoodItem[],
+) {
+  try {
+    const events = mealCorrectionEvents(
+      before.map((item) => ({ food_name: item.foodName, calories: item.calories, source_type: item.nutritionSourceType, source_name: item.nutritionSourceName })),
+      after.map((item) => ({ food_name: item.food_name, calories: item.calories, source_type: item.source_type, source_name: item.source_name })),
+    ).slice(0, 25);
+    if (!events.length) return;
+    const occurredAt = new Date();
+    await prisma.appEvent.createMany({
+      data: events.map((props) => ({ installId: 'server', name: 'meal_corrected', platform: 'server', occurredAt, props })),
+    });
+  } catch {
+    log.warn('meal_corrected.record_failed');
   }
 }
