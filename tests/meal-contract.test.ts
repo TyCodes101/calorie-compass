@@ -111,3 +111,23 @@ describe('container cups', () => {
     expect(applyContainerCup(yogurt, 'greek yogurt with honey')).toBe(yogurt);
   });
 });
+
+import { applyPackCount } from '@/lib/ai/mealContract';
+
+describe('pack counts', () => {
+  const base = { calories: 174, protein: 10, carbs: 12.8, fat: 9.3, fiber: 0, sugar: 0, sodium: 330 };
+  const tenPacks = item("McDonald's Chicken McNuggets Lot de 4", {
+    quantity: 10, unit: 'piece', calories: 1740, protein: 100, carbs: 128, fat: 93,
+    nutrition_basis: { type: 'per_serving', provider_quantity: 1, provider_unit: 'serving', provider_weight_grams: 65, scale_factor: 10, base_nutrition: base },
+  });
+  it('10 pieces of a 4-piece pack is 2.5 packs, not 10', () => {
+    expect(applyPackCount(tenPacks, deterministicParse('10 piece mcnuggets')).calories).toBe(435);
+  });
+  it('leaves a record already scaled per piece alone', () => {
+    const perPiece = { ...tenPacks, calories: 435, nutrition_basis: { ...tenPacks.nutrition_basis!, scale_factor: 2.5 } };
+    expect(applyPackCount(perPiece, deterministicParse('10 piece mcnuggets'))).toBe(perPiece);
+  });
+  it('needs a counted amount in the message', () => {
+    expect(applyPackCount(tenPacks, deterministicParse('some mcnuggets'))).toBe(tenPacks);
+  });
+});
