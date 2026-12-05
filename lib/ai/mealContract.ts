@@ -39,21 +39,66 @@ export function applyFieldContractToItem<T extends ParsedFoodItem>(item: T, irIt
   return item;
 }
 
-export function applyMealContract<T extends Pick<MealAssistantResponse, 'meal' | 'next_state'>>(
+const packPattern = /\b(?:lot de|pack of|box of)\s+(\d{1,2})\b|\b(\d{1,2})\s*-?\s*(?:piece|pieces|pc|pcs|count|ct|pack|pk)\b/i;
+
+/**
+ * "10 piece mcnuggets" matched to a "Chicken McNuggets, 4 piece" record was logged as 10 packs
+ * (1,740 kcal). When the person counted pieces and the record is an N-piece pack, the amount is
+ * count / N packs, from the record's own numbers.
+ */
+export function applyPackCount<T extends ParsedFoodItem>(item: T, irItems: MealIrItem[]): T {
+  const pack = item.food_name.match(packPattern);
+  const size = pack ? Number(pack[1] ?? pack[2]) : 0;
+  if (size < 2) return item;
+  const ir = irItemFor(item, irItems);
+  const count = ir?.count?.value ?? null;
+  if (!ir || !count || count < 2 || item.quantity !== count) return item;
+  if (!/^(?:pieces?|pcs?|nuggets?|count|ct|items?|each|)$/i.test((item.unit ?? '').trim())) return item;
+  // Only when the record's own pack was multiplied by the count (scale = count packs).
+  const scale = item.nutrition_basis?.scale_factor;
+  if (!scale || Math.abs(scale - count) > 0.01 || item.nutrition_basis?.type === 'per_100g') return item;
+  const factor = 1 / size;
+  const r1 = (value: number) => Math.round(value * factor * 10) / 10;
+  return {
+    ...item,
+    calories: Math.round(item.calories * factor),
+    protein: r1(item.protein),
+    carbs: r1(item.carbs),
+    fat: r1(item.fat),
+    fiber: r1(item.fiber ?? 0),
+    sugar: r1(item.sugar ?? 0),
+    sodium: Math.round((item.sodium ?? 0) * factor),
+    normalizedGrams: typeof item.normalizedGrams === 'number' ? Math.round(item.normalizedGrams * factor) : item.normalizedGrams,
+    nutrition_basis: item.nutrition_basis ? { ...item.nutrition_basis, scale_factor: item.nutrition_basis.scale_factor * factor } : item.nutrition_basis,
+    notes: [item.notes, `That record is a ${size}-piece pack, so ${count} pieces is ${Math.round((count / size) * 100) / 100} packs.`].filter(Boolean).join(' '),
+  };
+}
+
+const formatKcal = (value: number) => Math.round(value).toLocaleString('en-US');
+
+export function applyMealContract<T extends Pick<MealAssistantResponse, 'meal' | 'next_state'> & { assistant_reply?: string }>(
   response: T,
   message: string,
 ): T {
   const irItems = deterministicParse(message);
   if (!irItems.length) return response;
-  const items = response.meal.items.map((item) => applyFieldContractToItem(applyContainerCup(item, message), irItems));
+  const fix = (item: ParsedFoodItem) => applyFieldContractToItem(applyPackCount(applyContainerCup(item, message), irItems), irItems);
+  const items = response.meal.items.map(fix);
   if (items.every((item, index) => item === response.meal.items[index])) return response;
   const state = response.next_state;
-  const apply = (list?: ParsedFoodItem[] | null) => list?.map((item) => applyFieldContractToItem(applyContainerCup(item, message), irItems));
+  const apply = (list?: ParsedFoodItem[] | null) => list?.map(fix);
+  // The reply quoted the old numbers: say the new ones.
+  const amountsChanged = items.some((item, index) => item.calories !== response.meal.items[index]!.calories);
+  const reply = amountsChanged
+    ? `I logged ${items.map((item) => item.food_name).join(', ')}: about ${formatKcal(sumNutrition(items).calories)} calories. Review it below before saving.`
+    : null;
   return {
     ...response,
+    ...(reply && typeof response.assistant_reply === 'string' ? { assistant_reply: reply } : {}),
     meal: { ...response.meal, items, totals: sumNutrition(items) },
     next_state: {
       ...state,
+      ...(reply && 'lastAssistantReply' in state ? { lastAssistantReply: reply } : {}),
       currentMealItems: apply(state.currentMealItems) ?? state.currentMealItems,
       pendingMeal: state.pendingMeal
         ? (() => {
