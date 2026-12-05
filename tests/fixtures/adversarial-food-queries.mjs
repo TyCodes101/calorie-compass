@@ -619,12 +619,12 @@ export function macroKcal(row) {
 }
 
 // Physically impossible: calories well below what the macros alone would give (fiber and sugar
-// alcohols can pull real labels ~20-25% below 4/4/9, never 30%+), or protein alone over the total.
+// alcohols can pull real labels ~15-20% below 4/4/9), or protein alone over the total.
 export function impossibleMacros(row) {
   const kcal = Number(row.calories || 0);
   const macro = macroKcal(row);
   if (macro < 40) return false;
-  return kcal + 15 < macro * 0.7 || 4 * Number(row.protein || 0) > kcal * 1.15 + 10;
+  return kcal + 10 < macro * 0.8 || 4 * Number(row.protein || 0) > kcal + 5;
 }
 
 function confidentResult(result) {
