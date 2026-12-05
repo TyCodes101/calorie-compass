@@ -2,6 +2,8 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
 
+import { resetProviderCaches } from '@/lib/nutrition/providers/providerCache';
+
 // Fixture tests import getMockParsedMeal directly; runtime tests keep the production-safe default.
 process.env.ALLOW_MOCK_MEAL_PARSER = 'false';
 // Automated tests must never consume live nutrition-provider quota, even when
@@ -46,4 +48,10 @@ for (const name of ['localStorage', 'sessionStorage'] as const) {
 
 afterEach(() => {
   cleanup();
+});
+
+// Provider answers are cached across calls (USDA, Open Food Facts, AI resolver). Each test mocks
+// its own provider responses, so start every test with an empty cache.
+afterEach(() => {
+  resetProviderCaches();
 });

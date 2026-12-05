@@ -1396,7 +1396,8 @@ function swapEditDistance(left: string, right: string) {
 }
 
 function unaskedCrowdProduct(query: string, result: FoodSearchResult) {
-  const usdaBranded = Boolean(result.brand) && (result.providerId ?? '').includes('usda');
+  const usdaBranded = (result.providerId ?? '').includes('usda')
+    && (Boolean(result.brand) || /\b(?:inc|llc|corp|corporation|company|ltd)\b/i.test(result.name));
   if ((result.sourceLabel !== 'Database match' && !usdaBranded) || detectBrands(query).length) return false;
   const typedWords = normalizeBrandText(query).trim().split(' ');
   const lastTyped = typedWords.at(-1) ?? '';

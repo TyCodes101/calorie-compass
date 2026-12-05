@@ -277,6 +277,26 @@ describe('LLM-assisted food search service', () => {
     expect(second.cache.rankingHit).toBe(true);
   });
 
+  it('rechecks food identity on a cached resolver answer', async () => {
+    const resolveQuery = vi.fn(async () => resolverOutput({
+      normalizedQuery: 'pepsi', aliases: ['pepsi'], confidence: 0.95,
+    }));
+    const provider: NutritionLookupProvider = {
+      id: 'usda-test',
+      lookup: async ({ text }) => text === 'pepsi' ? mealResponse(providerItem({
+        food_name: 'Pepsi', source_brand: 'Pepsi', provider_used: 'usda-test', source_name: 'USDA FoodData Central',
+      })) : null,
+    };
+    const input = { query: 'coca cola', customFoods: [], favoriteMeals: [], recentMeals: [] };
+    const options = { ai: { resolveQuery }, providers: [provider], catalogFoods: [] };
+    for (const expectedCacheHit of [false, true]) {
+      const response = await buildFoodSearchResponse(input, options);
+      expect(response.cache.resolverHit).toBe(expectedCacheHit);
+      expect(response.results.some((result) => /pepsi/i.test(result.name) && !result.estimated && !result.needsReview)).toBe(false);
+    }
+    expect(resolveQuery).toHaveBeenCalledTimes(1);
+  });
+
   it('lets ranking reorder candidates but never alter provider nutrition', async () => {
     const provider = (id: string, name: string, calories: number): NutritionLookupProvider => ({
       id,

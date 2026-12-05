@@ -446,7 +446,7 @@ describe('fifth live run findings', () => {
 
 describe('adversarial chat sweep findings', () => {
   it.each([
-    ['a mini snickers', item('snickers', 1, 'mini', { grams: 9, calories: 42, protein: 0.6, carbs: 5, fat: 2 }, 'Snickers'), 'Snickers Bar', 250, /snickers minis/i, 43.33, 'Verified'],
+    ['a mini snickers', item('snickers', 1, 'mini', { grams: 9, calories: 42, protein: 0.6, carbs: 5, fat: 2 }, 'Snickers'), 'Snickers Bar', 250, /snickers minis/i, 43.33, 'Estimated'],
     ['12 chick fil a nuggets', item('chick-fil-a nuggets', 12, 'count', { grams: 170, calories: 380, protein: 40, carbs: 16, fat: 17 }, 'Chick-fil-A'), 'Chick-fil-A Grilled Nuggets 8 Count', 130, /nuggets 12 count/i, 380, 'Verified'],
     ['2 strips of bacon', item('bacon', 2, 'strip', { grams: 16, calories: 87, protein: 6, carbs: 0, fat: 7 }), 'Beef, bacon, cooked', 72, /bacon/i, 87, 'Estimated'],
     ['quest cookies and cream bar', item('quest cookies and cream protein bar', 1, 'bar', { grams: 60, calories: 190, protein: 21, carbs: 22, fat: 8 }, 'Quest'), 'Quest Chocolate Chip Cookie', 250, /quest cookies & cream/i, 190, 'Verified'],
@@ -458,9 +458,97 @@ describe('adversarial chat sweep findings', () => {
     expect(logged.confidence_label).toBe(label);
   });
 
+  it('"a mini snickers" keeps the mini portion when the parser names the full bar', async () => {
+    const fullBar = item('Snickers Bar', 1, 'bar', { grams: 52, calories: 250, protein: 4, carbs: 33, fat: 12 }, 'Snickers');
+    const [logged] = await logWith('a mini snickers', [fullBar], { 'Snickers Bar': createQaItem({ food_name: 'Snickers Bar', quantity: 1, unit: 'bar', calories: 250 }) });
+    expect(logged.calories).toBeLessThan(60);
+    expect(logged.confidence_label).toBe('Estimated');
+  });
+
+  it('"rice" is never dirty rice', async () => {
+    const rice = item('rice', 0.5, 'cup', { grams: 90, calories: 110, protein: 2, carbs: 24, fat: 1 });
+    const [logged] = await logWith('a taco rice and beans', [rice], { rice: createQaItem({ food_name: 'Dirty rice', quantity: 0.5, unit: 'cup', calories: 111 }) });
+    expect(logged.food_name).not.toMatch(/dirty/i);
+  });
+
+  it('a plate is never a kids\' portion', async () => {
+    const rice = item('panda express fried rice', 1, 'serving', { grams: 265, calories: 520, protein: 11, carbs: 85, fat: 16 }, 'Panda Express');
+    const [logged] = await logWith('orange chicken plate with fried rice from panda', [rice], { 'panda express fried rice': createQaItem({ food_name: 'Panda Express Fried Rice - Cub Meal', quantity: 1, unit: 'serving', calories: 350 }) });
+    expect(logged.food_name).not.toMatch(/cub meal/i);
+  });
+
   it('still matches pork bacon and the flavor the person named', async () => {
     const bacon = item('bacon', 2, 'strip', { grams: 16, calories: 87, protein: 6, carbs: 0, fat: 7 });
     const [pork] = await logWith('2 strips of bacon', [bacon], { [bacon.name]: createQaItem({ food_name: 'Pork, cured, bacon, cooked', quantity: 2, unit: 'strip', calories: 86 }) });
     expect(pork.confidence_label).not.toBe('Estimated');
+  });
+});
+
+describe('a follow-up that names a version of the item just logged', () => {
+  async function refine(message: string, logged: ParsedFoodItem, records: Record<string, ParsedFoodItem>) {
+    const classify = vi.fn(async () => decisionFor([item('protein shake', 1, 'bottle', { grams: 340, calories: 150, protein: 30, carbs: 4, fat: 2.5 })]));
+    const response = await runMealAssistant({
+      message,
+      state: { ...buildQaState(), currentMealItems: [logged], currentMealText: logged.food_name },
+      context: buildQaContext(),
+    }, {
+      classify,
+      resolveItemNutrition: vi.fn(async ({ item: lookup }) => (records[lookup.name] ? buildQaMealResponse([records[lookup.name]!]) : null)),
+      generateAssistantReply: vi.fn(async () => null),
+    });
+    return { items: response.meal.items, classify };
+  }
+
+  it('"core power" then "the elite one" switches to Core Power Elite', async () => {
+    const corePower = createQaItem({ food_name: 'Fairlife Core Power 26g Protein Shake', quantity: 1, unit: 'bottle', calories: 170 });
+    const elite = createQaItem({ food_name: 'Fairlife Core Power Elite 42g Protein Shake', quantity: 1, unit: 'bottle', calories: 230 });
+    const { items } = await refine('the elite one', corePower, { 'Core Power elite': elite });
+    expect(items).toHaveLength(1);
+    expect(items[0]?.food_name).toBe('Fairlife Core Power Elite 42g Protein Shake');
+    expect(items[0]?.calories).toBe(230);
+  });
+
+  it('never switches to a version whose label does not add up', async () => {
+    const corePower = createQaItem({ food_name: 'Fairlife Core Power 26g Protein Shake', quantity: 1, unit: 'bottle', calories: 170 });
+    const broken = createQaItem({ food_name: 'Core Power Protein Chocolate Elite 42G Bottle', quantity: 1, unit: 'bottle', calories: 56 });
+    const { items } = await refine('the elite one', corePower, { 'Core Power elite': broken });
+    expect(items.some((logged) => logged.calories === 56)).toBe(false);
+  });
+
+  it('flags the item for review when no exact version is found', async () => {
+    const corePower = createQaItem({ food_name: 'Fairlife Core Power 26g Protein Shake', quantity: 1, unit: 'bottle', calories: 170 });
+    const { items } = await refine('the elite one', corePower, { 'Core Power elite': createQaItem({ food_name: 'Fairlife Core Power 26g Protein Shake', quantity: 1, unit: 'bottle', calories: 170 }) });
+    expect(items).toHaveLength(1);
+    expect(items[0]?.confidence_label).toBe('Needs Review');
+  });
+});
+
+describe('stated portion notes', () => {
+  it('"a lot of popcorn" logs the stated 8 cups as an estimate, not a 24 g match', async () => {
+    const small = item('popcorn', 24, 'g', { grams: 24, calories: 92, protein: 3, carbs: 19, fat: 1 });
+    const [logged] = await logWith('a lot of popcorn', [small], { popcorn: createQaItem({ food_name: 'Popcorn, air-popped, no butter added', quantity: 24, unit: 'g', calories: 92 }) });
+    expect(logged.calories).toBeGreaterThanOrEqual(250);
+    expect(logged.confidence_label).toBe('Estimated');
+  });
+});
+
+describe('stated portion notes, review cases', () => {
+  const base = { brand: 'Snickers', modifiers: [], action: 'add' as const };
+  it('one note belongs to one item: the full-size bar keeps its portion', async () => {
+    const { applyStatedPortionNotes } = await import('@/lib/ai/runMealAssistant');
+    const [mini, full] = applyStatedPortionNotes([
+      { ...base, name: 'Snickers', quantity: 1, unit: 'bar', estimate: { grams: 52, calories: 250, protein: 4, carbs: 33, fat: 12 } },
+      { ...base, name: 'Snickers full-size bar', quantity: 1, unit: 'bar', estimate: { grams: 52, calories: 250, protein: 4, carbs: 33, fat: 12 } },
+    ], '1 snickers Minis piece (about 9 g, 42 kcal) and a full-size Snickers bar');
+    expect(mini?.estimate?.calories).toBe(42);
+    expect(full?.estimate?.calories).toBe(250);
+  });
+
+  it('a parser weight is not a piece count', async () => {
+    const { applyStatedPortionNotes } = await import('@/lib/ai/runMealAssistant');
+    const [mini] = applyStatedPortionNotes([
+      { ...base, name: 'Snickers Minis', quantity: 9, unit: 'g', estimate: { grams: 9, calories: 42, protein: 0.6, carbs: 5, fat: 2 } },
+    ], '1 snickers Minis piece (about 9 g, 42 kcal)');
+    expect(mini?.estimate?.calories).toBe(42);
   });
 });

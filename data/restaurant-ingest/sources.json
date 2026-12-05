@@ -1,0 +1,54 @@
+{
+  "_readme": "Allowlist for scripts/restaurant-ingest. Only official chain domains. The tool fetches a source only when termsReviewed and automatedAccessAllowed are both true and robots.txt allows the path; it never logs in. Columns list, left to right, the numbers printed after each item name in the nutrition table; a row with any other count of numbers is skipped, never guessed. Store numbers and the source URL only, never copies of the document.",
+  "userAgent": "MacroMeshNutritionBot/1.0 (+https://calorie-compass-chi.vercel.app/support)",
+  "delayMs": 5000,
+  "sources": [
+    {
+      "id": "in_n_out_official",
+      "chain": "In-N-Out",
+      "aliases": [
+        "in n out",
+        "in-n-out",
+        "innout"
+      ],
+      "domain": "www.in-n-out.com",
+      "url": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "termsUrl": "https://www.in-n-out.com/terms-and-conditions",
+      "termsReviewed": true,
+      "format": "pdf",
+      "columns": [
+        "servingGrams",
+        "calories",
+        null,
+        "fat",
+        null,
+        null,
+        null,
+        "sodium",
+        "carbs",
+        "fiber",
+        "sugar",
+        "protein"
+      ],
+      "automatedAccessAllowed": true,
+      "termsNote": "Reviewed 2026-12-05: no clause on automated access; content reuse needs consent, so only nutrition facts (numbers) are stored, never the PDF or its layout.",
+      "variantRows": "^(?:with |Protein Style)"
+    },
+    {
+      "id": "fiveguys_official",
+      "chain": "Five Guys",
+      "aliases": [
+        "five guys",
+        "5 guys"
+      ],
+      "domain": "fiveguys.com",
+      "url": "https://fiveguys.com/-/media/public-site/files/allergen-ingredients-and-nutrition-info/five-guys-us-nutrition--allergen-guide-english.pdf",
+      "termsUrl": "https://fiveguys.com/terms-of-use",
+      "termsReviewed": true,
+      "format": "pdf",
+      "columns": null,
+      "automatedAccessAllowed": false,
+      "termsNote": "Reviewed 2026-12-05: terms forbid robots, spiders and page-scrapes. Not fetched by the tool."
+    }
+  ]
+}

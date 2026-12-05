@@ -47,7 +47,7 @@ import type { FoodIntelligenceUserData } from '@/lib/food-intelligence/engine';
 import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
-import { normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
+import { detectBrands, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
 import { namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
 import { checkIdentity } from '@/lib/nutrition/trust/identityGate';
 import { normalizeServingUnit as normalizeNutritionServingUnit, scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
@@ -6880,6 +6880,26 @@ const newFoodCueRegex = /\b(?:also|plus|added|had a|had some|ate a|ate some|and 
  * food. Returns how much bigger, and which item they mean (null means the whole plate). Short messages
  * only, with no number and no new food in them, so "a big mac" or "also large fries" never land here.
  */
+// "core power" then "the elite one", or "premier protein" then "the chocolate shake": the answer names
+// a version of the branded item just logged, not a new food.
+const variantRefinementPattern = /^(?:no,?\s+|oh,?\s+)?(?:(?:it was|it's|its|i meant|i had|i got|make it|actually)\s+)?the\s+([a-z0-9' &-]{2,40}?)(?:\s+(?:one|kind|version|flavor|flavour))?\s*[.!]?$/i;
+
+export function findVariantRefinement(message: string, items: ParsedFoodItem[]): { query: string; brand: string; targetIndex: number; words: string[] } | null {
+  const match = message.trim().match(variantRefinementPattern);
+  if (!match || !items.length) return null;
+  const targetIndex = items.length - 1;
+  const target = items[targetIndex]!;
+  const brands = detectBrands(target.food_name);
+  if (!brands.length) return null;
+  // The product line ("Core Power") rather than its parent company ("Fairlife").
+  const brand = brands[brands.length - 1]!.canonical;
+  const brandWords = new Set(normalizeBrandText(brand).trim().split(' '));
+  const refinement = normalizeBrandText(match[1]!).trim().split(' ').filter((word) => word && !brandWords.has(word));
+  // "the same one", "the usual", "the large one" are handled elsewhere (repeat, size changes).
+  if (!refinement.length || refinement.every((word) => /^(?:same|usual|other|one|big|bigger|small|smaller|large|medium|regular|whole|rest|first|second|last|normal)$/.test(word))) return null;
+  return { query: `${brand} ${refinement.join(' ')}`, brand, targetIndex, words: refinement };
+}
+
 function findPortionSizeUpCue(message: string, items: ParsedFoodItem[]): { factor: number; targetIndex: number | null } | null {
   const normalized = stripEmotionalPreface(message).toLowerCase().trim();
   if (!normalized || normalized.split(/\s+/).length > 10 || /\d/.test(normalized) || newFoodCueRegex.test(normalized)) return null;
@@ -10305,7 +10325,7 @@ function recordHeadIsDifferentFood(query: string, recordName: string) {
 }
 
 // Preparation words that change the food when the user never said them.
-const unrequestedPrepWords = ['pickled', 'glutinous', 'margarine', 'canned', 'dried', 'dehydrated', 'candied', 'breaded', 'battered', 'condensed', 'powder', 'powdered'];
+const unrequestedPrepWords = ['dirty', 'pickled', 'glutinous', 'margarine', 'canned', 'dried', 'dehydrated', 'candied', 'breaded', 'battered', 'condensed', 'powder', 'powdered'];
 
 function recordAddsUnrequestedPrep(query: string, recordName: string) {
   const queryText = query.toLowerCase();
@@ -10319,6 +10339,9 @@ function recordAddsUnrequestedPrep(query: string, recordName: string) {
   const sizeWord = /\b(?:minis?|fun size|bite size|snack size|king size|share size|sharing size)\b/;
   const querySize = queryText.replace(/[-\s]+/g, ' ').match(sizeWord)?.[0];
   if (querySize && !sizeWord.test(recordText.replace(/[-\s]+/g, ' '))) return true;
+  // A kids' portion ("Fried Rice - Cub Meal") is not the plate the person ordered.
+  const kidsPortion = /\b(?:cub meal|kids?|kid s|junior|happy meal|child s?|children s?)\b/;
+  if (kidsPortion.test(recordText.replace(/[-\s']+/g, ' ')) && !kidsPortion.test(queryText.replace(/[-\s']+/g, ' '))) return true;
   // "nuggets" are breaded unless the person said grilled (Chick-fil-A grilled 8 count is 130 kcal, breaded 250).
   if (/\bgrilled\b/.test(recordText) && !/\bgrilled\b/.test(queryText) && /\b(?:nugg|nugs?\b|tenders?|strips?|sandwich|filet|wrap)/.test(queryText)) return true;
   // "bacon" is pork: beef or turkey bacon, or a meatless one, is another food.
@@ -10980,6 +11003,61 @@ function reattachParserEstimates(decision: MealAssistantModelOutput, parserItems
 }
 
 // "Pancakes with syrup": a topping the person named but the parser folded away is logged as its own item.
+/**
+ * Size words expand to a stated portion before the parser reads the message ("a mini snickers" becomes
+ * "1 snickers Minis piece (about 9 g, 42 kcal)"). The parser sometimes drops it and names the full-size
+ * product. An item named by the words just before an "(about N g, M kcal)" note gets that portion back.
+ */
+export function applyStatedPortionNotes(items: MealAssistantItem[], message: string): MealAssistantItem[] {
+  const notes = [...message.matchAll(/((?:[\w'&-]+\s+){1,4})\(about (\d+(?:\.\d+)?) g, (\d+(?:\.\d+)?) kcal\)/gi)];
+  if (!notes.length) return items;
+  const result = [...items];
+  const taken = new Set<number>();
+  for (const note of notes) {
+    const allWords = normalizeBrandText(note[1]!).trim().split(' ');
+    const measured = allWords.some((word) => /^(?:cups?|oz|ounces?|tbsp|tsp|slices?|bowls?|handfuls?|servings?)$/.test(word));
+    const words = allWords.filter((word) => word.length > 2 && !/^(?:pieces?|cups?|ounces?|tbsp|tsp|slices?|bowls?|handfuls?|servings?|the|and|with)$/.test(word));
+    const wordsOf = (item: MealAssistantItem) => new Set(normalizeBrandText(`${item.brand ?? ''} ${item.name}`).trim().split(' '));
+    const has = (set: Set<string>, word: string) => set.has(word) || set.has(word.replace(/s$/, ''));
+    // One note belongs to one item: "a mini snickers and a full-size Snickers bar" keeps the full bar.
+    const candidates = result
+      .map((item, index) => ({ item, index, itemWords: wordsOf(item) }))
+      .filter(({ item, index, itemWords }) => item.action === 'add' && !taken.has(index)
+        && words.some((word) => has(itemWords, word))
+        && !/\b(?:full[\s-]?size|king[\s-]?size|regular|large|share[\s-]?size)\b/i.test(item.name));
+    const target = candidates.find(({ itemWords }) => words.every((word) => has(itemWords, word))) ?? candidates[0];
+    if (!target) continue;
+    taken.add(target.index);
+    const { item, itemWords } = target;
+    const noteGrams = Number(note[2]);
+    const noteCalories = Number(note[3]);
+    const sizeWords = words.filter((word) => !has(itemWords, word));
+    // A weight from the parser ("9 g") is not a piece count: count the stated portions in it.
+    const unit = (item.unit ?? '').trim().toLowerCase();
+    const parserGrams = /^(?:g|grams?)$/.test(unit) ? Number(item.quantity) : /^(?:oz|ounces?)$/.test(unit) ? Number(item.quantity) * 28.35 : null;
+    const count = measured ? 1 : parserGrams !== null ? Math.max(1, Math.round(parserGrams / noteGrams)) : Math.max(1, Number(item.quantity) || 1);
+    const grams = noteGrams * count;
+    const calories = noteCalories * count;
+    const previous = item.estimate;
+    const factor = previous?.calories ? calories / previous.calories : 1;
+    if (previous && Math.abs(factor - 1) < 0.25) continue;
+    result[target.index] = {
+      ...item,
+      name: sizeWords.length ? `${item.name} ${sizeWords.join(' ')}` : item.name,
+      quantity: measured ? grams : count,
+      unit: measured ? 'g' : 'piece',
+      estimate: {
+        grams,
+        calories,
+        protein: Math.round((previous?.protein ?? 0) * factor * 10) / 10,
+        carbs: Math.round((previous?.carbs ?? 0) * factor * 10) / 10,
+        fat: Math.round((previous?.fat ?? 0) * factor * 10) / 10,
+      },
+    };
+  }
+  return result;
+}
+
 function addMissingNamedToppings(decision: MealAssistantModelOutput, message: string): MealAssistantModelOutput {
   if (
     !decision.should_lookup_nutrition
@@ -10991,7 +11069,7 @@ function addMissingNamedToppings(decision: MealAssistantModelOutput, message: st
   ) {
     return decision;
   }
-  const items = standardizeNamedToppingPortions(message, decision.items);
+  const items = standardizeNamedToppingPortions(message, applyStatedPortionNotes(decision.items, message));
   const missing = findMissingNamedToppings(message, items);
   if (!missing.length && items === decision.items) return decision;
   return { ...decision, items: [...items, ...missing] };
@@ -11437,6 +11515,76 @@ export async function runMealAssistant(
   }
 
   if (state.currentMealItems.length && !state.saved) {
+    const refinement = findVariantRefinement(workingInput.message, state.currentMealItems);
+    if (refinement) {
+      const target = state.currentMealItems[refinement.targetIndex]!;
+      let lookedUp: ParsedMealResponse | null = null;
+      try {
+        lookedUp = await resolveItemNutrition({
+          item: { name: refinement.query, brand: refinement.brand, quantity: target.quantity, unit: target.unit ?? null, modifiers: [], action: 'replace' },
+          mealType: state.mealType,
+        });
+      } catch {
+        lookedUp = null;
+      }
+      const record = lookedUp?.items.length === 1 && !lookedUp.needs_clarification ? lookedUp.items[0]! : null;
+      // Only a record that is exactly that version replaces the item; otherwise the parser handles the message.
+      const refinementWords = normalizeBrandText(refinement.query).trim().split(' ');
+      const recordWords = new Set(normalizeBrandText(record?.food_name ?? '').trim().split(' '));
+      // A version of the same product sits near it: not a third or triple the calories, and the label adds up.
+      const plausible = record && target.calories > 0
+        ? record.calories >= target.calories * 0.5 && record.calories <= target.calories * 2 && !hasImpossibleMacros(record)
+        : Boolean(record);
+      if (record && plausible && record.source_type !== 'AI_ESTIMATE'
+        && checkIdentity({ query: refinement.query, recordName: record.food_name }).verdict === 'exact'
+        && refinementWords.every((word) => recordWords.has(word) || recordWords.has(`${word}s`) || recordWords.has(word.replace(/s$/, '')))) {
+        const nextItems = state.currentMealItems.map((item, index) => (index === refinement.targetIndex ? record : item));
+        const baseState: MealAssistantState = {
+          ...state,
+          currentMealItems: nextItems,
+          currentMealText: buildMealTextFromItems(nextItems),
+          userCorrections: [...state.userCorrections, workingInput.message],
+          confidenceScore: getConfidenceScore(nextItems),
+          pendingClarification: null,
+          pendingClarificationDetails: null,
+          lastAssistantQuestion: null,
+          saved: false,
+        };
+        const nextState = createReadyPendingMeal({ state: baseState, items: nextItems, rawText: baseState.currentMealText, replace: true });
+        return finalizeResponse(buildDirectResponse({
+          intent: 'correction',
+          assistantReply: `Got it, I switched that to ${record.food_name} (${Math.round(record.calories)} calories).`,
+          nextState,
+          message: workingInput.message,
+        }), workingInput, context);
+      }
+      // No exact record for that version: the logged item is no longer the food the person means, so it
+      // can't stay Verified or Matched. Flag it for the person to pick the exact product. A longer answer
+      // ("no the chocolate chip quest cookie") names a food of its own, so the correction handlers take it.
+      if (refinement.words.length <= 2) {
+        const flagged: ParsedFoodItem = {
+          ...target,
+          review_status: 'required',
+          confidence_label: 'Needs Review',
+          is_trusted: false,
+          notes: [target.notes, `You said "${workingInput.message.trim()}". Pick the exact product before saving.`].filter(Boolean).join(' '),
+        };
+        const flaggedItems = state.currentMealItems.map((item, index) => (index === refinement.targetIndex ? flagged : item));
+        const flaggedState = createReadyPendingMeal({
+          state: { ...state, currentMealItems: flaggedItems, currentMealText: buildMealTextFromItems(flaggedItems), userCorrections: [...state.userCorrections, workingInput.message], pendingClarification: null, pendingClarificationDetails: null, lastAssistantQuestion: null, saved: false },
+          items: flaggedItems,
+          rawText: buildMealTextFromItems(flaggedItems),
+          replace: true,
+        });
+        return finalizeResponse(buildDirectResponse({
+          intent: 'correction',
+          assistantReply: `I couldn't find that exact ${refinement.brand} in the database. Tap "Not right?" on it to pick the exact product before saving.`,
+          nextState: flaggedState,
+          message: workingInput.message,
+        }), workingInput, context);
+      }
+    }
+
     const sizeCue = findPortionSizeUpCue(workingInput.message, state.currentMealItems);
     if (sizeCue) {
       const nextItems = state.currentMealItems.map((item, index) => (

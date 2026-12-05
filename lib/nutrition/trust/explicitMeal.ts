@@ -63,7 +63,7 @@ export function resolveExplicitMeal(message: string, state: MealAssistantState):
     }, 'Estimated for the amount of pasta and meat sauce you specified.'), true);
   }
 
-  if (draft.length <= 1 && /\bcore power\b/.test(priorFamily) && /^(?:no )?(?:the )?elite(?: one| shake| bottle)?$/.test(text)) {
+  if (draft.length <= 1 && /\bcore power\b/.test(previous) && /^(?:no )?(?:the )?elite(?: one| shake| bottle)?$/.test(text)) {
     return detail(fromCatalog('corepower_elite_42g', current?.unit === 'bottle' ? current.quantity : undefined), true);
   }
 
@@ -97,7 +97,13 @@ export function resolveExplicitMeal(message: string, state: MealAssistantState):
   if (twelveNuggets.test(text)) return detail(fromCatalog('chickfila_nuggets_12'));
 
   const mini = text.match(/^(?:(a|one|[1-9][0-9]?) )?(?:mini snickers|snickers minis?)(?: pieces?)?$/);
-  if (mini) return detail(fromCatalog('snickers_minis', Number(mini[1]) || 1));
+  if (mini) {
+    const item = fromCatalog('snickers_minis', Number(mini[1]) || 1);
+    if (item) return detail(makeEstimatedItem(
+      item.food_name, item.quantity, item.unit ?? 'piece', item,
+      'Estimated using the typical nutrition for a Snickers Minis piece.',
+    ));
+  }
 
   if (/^(?:a lot|lots|tons|a ton|a whole lot|a big bowl) of popcorn$/.test(text)) {
     return detail(makeEstimatedItem('Popcorn', 8, 'cup', {

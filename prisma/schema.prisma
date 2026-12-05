@@ -378,3 +378,17 @@ model CachedNutritionFood {
   @@index([barcode])
   @@index([normalizedQuery])
 }
+
+// Shared cache of answers from outside lookups (USDA, Open Food Facts, AI search resolver).
+// Rows expire on their own; nothing else references this table. See lib/nutrition/providers/persistentLookupStore.ts.
+model ExternalLookupCache {
+  key       String   @id
+  namespace String
+  value     Json
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([expiresAt])
+  @@index([namespace])
+}

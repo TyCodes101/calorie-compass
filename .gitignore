@@ -47,3 +47,4 @@ prisma/demo.db-journal
 next-env.d.ts
 .env*.local
 /backups/
+tmp/

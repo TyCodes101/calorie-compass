@@ -9,7 +9,7 @@ const mockItem = (food_name: string, unit: string, calories: number) => createQa
 
 const cases = [
   { id: 'c065', input: 'a lot of popcorn', name: /popcorn/i, calories: 300, label: 'Estimated' },
-  { id: 'c079', input: 'a mini snickers', name: /snickers minis/i, calories: 43.33, label: 'Verified' },
+  { id: 'c079', input: 'a mini snickers', name: /snickers minis/i, calories: 43.33, label: 'Estimated' },
   { id: 'c110', input: 'chikfila nugs 12 count', name: /chick-fil-a nuggets 12 count/i, calories: 380, label: 'Verified' },
   { id: 'c116', input: 'brekfast burito w bacon', name: /breakfast burrito with bacon/i, calories: 480, label: 'Estimated' },
   {

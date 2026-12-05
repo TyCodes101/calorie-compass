@@ -7,6 +7,8 @@ import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 import { detectBrands, recordHasBrand } from '@/lib/nutrition/trust/brandLexicon';
 import { namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
 import type { NutritionLookupProvider } from '@/lib/nutrition/types';
+import { buildProviderCacheKey, withProviderCache } from '@/lib/nutrition/providers/providerCache';
+import { slimUsdaFoods } from '@/lib/nutrition/providers/usdaSlim';
 
 type UsdaFood = {
   fdcId?: number;
@@ -42,6 +44,10 @@ type UsdaFoodDetails = {
 
 const genericUsdaDataTypes = ['Foundation', 'SR Legacy', 'Survey (FNDDS)'];
 const allUsdaDataTypes = [...genericUsdaDataTypes, 'Branded'];
+// USDA publishes new data roughly monthly. A day in memory and a week in the shared cache keeps
+// answers identical to a live call for all practical purposes while cutting repeat calls.
+const USDA_MEMORY_TTL_MS = 24 * 60 * 60 * 1_000;
+const USDA_STORED_TTL_MS = 7 * 24 * 60 * 60 * 1_000;
 
 function normalizeText(text: string) {
   return text
@@ -244,12 +250,8 @@ async function addUsdaDishPortions(
 
   const apiKey = getUsdaApiKey();
   if (!apiKey) return food;
-  const details = await fetchJson<UsdaFoodDetails>(
-    `https://api.nal.usda.gov/fdc/v1/food/${food.fdcId}?api_key=${apiKey}`,
-    undefined,
-    1500,
-  );
-  const detailMeasures = (details?.foodPortions ?? []).map((portion) => portionToFoodMeasure(portion, dishUnit));
+  const portions = await fetchUsdaFoodPortions(food.fdcId, apiKey);
+  const detailMeasures = portions.map((portion) => portionToFoodMeasure(portion, dishUnit));
   return detailMeasures.length ? { ...food, foodMeasures: [...(food.foodMeasures ?? []), ...detailMeasures] } : food;
 }
 
@@ -455,12 +457,48 @@ function getUsdaApiKey() {
 async function searchUsdaFoods(query: string, dataType: string[]) {
   const apiKey = getUsdaApiKey();
   if (!apiKey) return [];
-  const payload = await fetchJson<UsdaSearchResponse>(`https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${apiKey}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query, pageSize: 12, dataType }),
+  // The same query and data types always return the same list until USDA's next data release,
+  // so remember it. Failures return null and are never cached.
+  const cached = await withProviderCache<UsdaFood[]>({
+    key: buildProviderCacheKey('usda:v1:search', { query, dataType, pageSize: 12 }),
+    ttlMs: USDA_MEMORY_TTL_MS,
+    persistTtlMs: USDA_STORED_TTL_MS,
+    load: async () => {
+      const payload = await fetchJson<UsdaSearchResponse>(`https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, pageSize: 12, dataType }),
+      });
+      return payload ? slimUsdaFoods(payload.foods ?? []) : null;
+    },
   });
-  return payload?.foods ?? [];
+  return cached.value ?? [];
+}
+
+async function fetchUsdaFoodPortions(fdcId: number, apiKey: string) {
+  const cached = await withProviderCache<NonNullable<UsdaFoodDetails['foodPortions']>>({
+    key: buildProviderCacheKey('usda:v1:portions', fdcId),
+    ttlMs: USDA_MEMORY_TTL_MS,
+    persistTtlMs: USDA_STORED_TTL_MS,
+    load: async () => {
+      const details = await fetchJson<UsdaFoodDetails>(
+        `https://api.nal.usda.gov/fdc/v1/food/${fdcId}?api_key=${apiKey}`,
+        undefined,
+        1500,
+      );
+      if (!details) return null;
+      return (details.foodPortions ?? []).map((portion) => ({
+        amount: portion.amount,
+        gramWeight: portion.gramWeight,
+        portionDescription: portion.portionDescription,
+        modifier: portion.modifier,
+        measureUnit: portion.measureUnit
+          ? { name: portion.measureUnit.name, abbreviation: portion.measureUnit.abbreviation }
+          : undefined,
+      }));
+    },
+  });
+  return cached.value ?? [];
 }
 
 function buildUsdaResponse(

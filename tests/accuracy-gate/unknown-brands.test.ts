@@ -35,6 +35,7 @@ const wrongTopMatches: Array<[string, string]> = [
   ['spagetti', 'Morrisons free from spagetti'],
   ['cobb salad', 'Signature Select Cobb Salad'],
   ['cinnabon classic roll', 'Roll, sweet, cinnamon bun, frosted'],
+  ['spagetti', 'House Foods America Corporation  TOFU SHIRATAKI SPAGETTI'],
 ];
 
 // The same rule must not cost the right product or a typo of a known brand.
