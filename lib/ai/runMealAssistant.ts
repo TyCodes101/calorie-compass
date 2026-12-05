@@ -53,6 +53,7 @@ import { buildLearnedFoodItem, isLearnedFoodItem, type LearnedFood } from '@/lib
 import { splitHomemadeDish } from '@/lib/nutrition/homemadeDishes';
 import { applyStandardPortion } from '@/lib/nutrition/standardPortions';
 import { findMissingNamedToppings } from '@/lib/nutrition/namedToppings';
+import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
 
 const greetingRegex = /^(?:hi|hello|hey|yo|sup|good morning|good afternoon|good evening)\b/i;
 const continuationRegex = /^(?:and|also|plus|with|anyway|wait(?:\s+also)?|i also had|and i had|also add|throw in|add)\b/i;
@@ -102,7 +103,10 @@ const frustrationRegex = /\b(?:ugh|oops|my bad|sorry|whoops|damn|dang|wtf|fuck|f
 const confusionComplaintRegex = /\b(?:makes no sense|make no sense|that is wrong|that's wrong|this is wrong|wrong item|not what i meant|confusing|messed that up|messed up|you messed that up|you messed up|fix that|fix this)\b/i;
 const negativeFeedbackRegex = /^(?:no|nah|nope|wrong|try again|bro what|nvm|never mind|(?:no|nah|nope)\s+(?:that(?:'s| is)?\s+)?(?:not right|wrong|way off|not even close)|that(?:'s| is) not right|that(?:'s| is) way off|way off|not right|not even close)[!. ]*$/i;
 const jokeRequestRegex = /\b(?:tell me a joke|say a joke|joke)\b/i;
-const sizeUpRegex = /\b(?:huge|massive|giant|really big|extra big|super big)\b/i;
+const sizeUpRegex = /\b(?:huge|massive|giant|enormous|really big|extra big|super big|heaping|piled high)\b/i;
+// "it was a pretty big plate", "the portion was large": a bigger serving of what's logged, not a new food.
+// Kept apart from food names like "Big Mac" or "large fries" by requiring a portion word or a "was" before it.
+const moderateSizeUpRegex = /\b(?:(?:was|were|is|it's|its|that's|thats)\s+(?:a\s+)?(?:(?:pretty|really|very|kinda|kind of|quite|super|fairly)\s+)?(?:big|large|bigger|larger)(?:\s+(?:plate|playe|plat|portion|serving|helping|bowl|order|one|meal))?\s*[.!]*$|(?:big|large|bigger|larger|generous)\s+(?:plate|playe|plat|portion|serving|helping)s?\b|(?:plate|portion|serving|helping)s?\s+(?:was|were)\s+(?:(?:pretty|really|very|kinda|quite)\s+)?(?:big|large))/i;
 const sizeDownRegex = /\b(?:small|tiny|light|not that much|pretty small)\b/i;
 const healthyCueRegex = /\b(?:healthy|balanced|pretty healthy|pretty balanced|not too bad|clean)\b/i;
 const mealDescriptorReferenceRegex = /\b(?:that|this|it|meal|burger|bowl|shake|sandwich|breakfast|lunch|dinner|snack)\b/i;
@@ -6862,6 +6866,48 @@ function scaleMealAtIndex(items: ParsedFoodItem[], index: number, factor: number
   });
 }
 
+const portionWordRegex = /\b(?:plate|playe|plat|portion|serving|helping)s?\b/;
+const newFoodCueRegex = /\b(?:also|plus|added|had a|had some|ate a|ate some|and a|and some|with|instead)\b/;
+
+/**
+ * "It was a pretty big plate" after logging a meal: the person is resizing what's logged, not adding a
+ * food. Returns how much bigger, and which item they mean (null means the whole plate). Short messages
+ * only, with no number and no new food in them, so "a big mac" or "also large fries" never land here.
+ */
+function findPortionSizeUpCue(message: string, items: ParsedFoodItem[]): { factor: number; targetIndex: number | null } | null {
+  const normalized = stripEmotionalPreface(message).toLowerCase().trim();
+  if (!normalized || normalized.split(/\s+/).length > 10 || /\d/.test(normalized) || newFoodCueRegex.test(normalized)) return null;
+  const strong = sizeUpRegex.test(normalized);
+  const moderate = !strong && moderateSizeUpRegex.test(normalized);
+  if (!strong && !moderate) return null;
+  if (!portionWordRegex.test(normalized) && !mealDescriptorReferenceRegex.test(normalized)) return null;
+  const words = new Set(normalizeText(normalized).split(' '));
+  let targetIndex: number | null = null;
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    const nameTokens = normalizeText(items[index]?.food_name ?? '').split(' ').filter((token) => token.length >= 4);
+    if (nameTokens.some((token) => words.has(token) || words.has(`${token}s`))) {
+      targetIndex = index;
+      break;
+    }
+  }
+  return { factor: strong ? 1.5 : 1.3, targetIndex };
+}
+
+function scaleItemForPortionCue(item: ParsedFoodItem, factor: number): ParsedFoodItem {
+  const round = (value: number) => Number((value * factor).toFixed(1));
+  return {
+    ...item,
+    calories: Math.round(item.calories * factor),
+    protein: round(item.protein),
+    carbs: round(item.carbs),
+    fat: round(item.fat),
+    fiber: round(item.fiber ?? 0),
+    sugar: round(item.sugar ?? 0),
+    sodium: Math.round((item.sodium ?? 0) * factor),
+    notes: [item.notes, `Sized up about ${Math.round((factor - 1) * 100)}% for a bigger portion.`].filter(Boolean).join(' '),
+  };
+}
+
 function findContextualItemIndex(message: string, items: ParsedFoodItem[]) {
   const normalizedMessage = normalizeText(message);
 
@@ -6900,8 +6946,13 @@ function buildMealDescriptorReply(input: MealAssistantRunInput, context: MealAss
     return null;
   }
 
-  if ((sizeUpRegex.test(normalized) || sizeDownRegex.test(normalized)) && mealDescriptorReferenceRegex.test(normalized)) {
-    const factor = sizeUpRegex.test(normalized) ? 1.2 : 0.85;
+  const strongSizeUp = sizeUpRegex.test(normalized);
+  const moderateSizeUp = !strongSizeUp && moderateSizeUpRegex.test(normalized);
+  const sizeUp = (strongSizeUp || moderateSizeUp)
+    && (mealDescriptorReferenceRegex.test(normalized) || /\b(?:plate|playe|plat|portion|serving|helping)s?\b/.test(normalized));
+  if (sizeUp || (sizeDownRegex.test(normalized) && mealDescriptorReferenceRegex.test(normalized))) {
+    // A big plate is about a third more; huge or massive is about half again.
+    const factor = !sizeUp ? 0.85 : strongSizeUp ? 1.5 : 1.3;
     const nextItems = scaleMealAtIndex(currentItems, targetIndex, factor);
     const nextState: MealAssistantState = {
       ...input.state,
@@ -6913,7 +6964,7 @@ function buildMealDescriptorReply(input: MealAssistantRunInput, context: MealAss
       lastAssistantQuestion: null,
     };
 
-    const reply = sizeUpRegex.test(normalized)
+    const reply = sizeUp
       ? choosePhrase(`${normalized}:${targetItem.food_name}`, [
           `Got you, I’ll lean bigger on ${targetItem.food_name}.`,
           `Okay, I bumped ${targetItem.food_name} up a bit.`,
@@ -10128,8 +10179,31 @@ function applyUserModifiersToResolvedItems(message: string, items: ParsedFoodIte
   });
 }
 
-function buildModelEstimateItem(item: MealAssistantItem, reason: string): ParsedFoodItem | null {
+// Protein and carbs carry about 4 kcal per gram and fat 9. A parser estimate whose calories land well
+// below its own macros ("150 kcal with 42 g protein") is impossible, so its calories are raised to match.
+// The 15% allowance covers fiber counted in carbs.
+function macroCalories(estimate: { protein: number; carbs: number; fat: number }) {
+  return 4 * (estimate.protein || 0) + 4 * (estimate.carbs || 0) + 9 * (estimate.fat || 0);
+}
+
+export function withConsistentEstimate(item: MealAssistantItem): MealAssistantItem {
   const estimate = item.estimate;
+  if (!estimate) return item;
+  const fromMacros = macroCalories(estimate);
+  if (!(fromMacros > 0) || estimate.calories >= fromMacros * 0.85) return item;
+  return { ...item, estimate: { ...estimate, calories: Math.round(fromMacros) } };
+}
+
+// A branded record whose protein matches what the person described ("the 42 gram one") is the right
+// product and serving, even when the parser's calorie guess for it was off.
+function brandedProteinMatches(item: MealAssistantItem, resolved: ParsedFoodItem) {
+  const estimate = item.estimate;
+  if (!estimate || isGenericReferenceRecord(resolved) || resolved.protein < 10) return false;
+  return Math.abs(resolved.protein - estimate.protein) <= Math.max(3, 0.1 * resolved.protein);
+}
+
+function buildModelEstimateItem(item: MealAssistantItem, reason: string): ParsedFoodItem | null {
+  const estimate = withConsistentEstimate(item).estimate;
   if (!estimate) return null;
   const cleanItem = removeInternalGuardrailModifiers(item);
   const brand = cleanItem.brand?.trim();
@@ -10258,6 +10332,7 @@ function reconcileWithModelEstimate(item: MealAssistantItem, resolvedItems: Pars
 
   const strict = isGenericReferenceRecord(resolved);
   if (caloriesAgree(resolved.calories, estimate.calories, strict)) return resolvedItems;
+  if (brandedProteinMatches(item, resolved)) return resolvedItems;
 
   const rescaled = estimate.grams ? rescaleToEstimatedWeight(resolved, estimate.grams) : null;
   if (rescaled && caloriesAgree(rescaled.calories, estimate.calories, strict)) return [rescaled];
@@ -10303,7 +10378,8 @@ type PreparedLookupItems = {
  */
 function prepareItemsForLookup(items: MealAssistantItem[], message: string, learnedFoods: LearnedFood[] = []): PreparedLookupItems {
   const prepared: PreparedLookupItems = { items: [], learned: new Map(), notes: new Map() };
-  for (const item of items) {
+  for (const rawItem of items) {
+    const item = withConsistentEstimate(rawItem);
     const cleanItem = removeInternalGuardrailModifiers(item);
     const learnedItem = item.action === 'remove' ? null : buildLearnedFoodItem(cleanItem, learnedFoods);
     if (learnedItem) {
@@ -10335,6 +10411,13 @@ function prepareItemsForLookup(items: MealAssistantItem[], message: string, lear
     if (standard) {
       prepared.items.push(standard.item);
       prepared.notes.set(standard.item, standard.note);
+      continue;
+    }
+
+    const restaurantPlate = applyRestaurantPlate(item, message);
+    if (restaurantPlate) {
+      prepared.items.push(restaurantPlate.item);
+      prepared.notes.set(restaurantPlate.item, restaurantPlate.note);
       continue;
     }
 
@@ -11180,6 +11263,43 @@ export async function runMealAssistant(
           message: workingInput.message,
         }), workingInput, context);
       }
+    }
+  }
+
+  if (state.currentMealItems.length && !state.saved) {
+    const sizeCue = findPortionSizeUpCue(workingInput.message, state.currentMealItems);
+    if (sizeCue) {
+      const nextItems = state.currentMealItems.map((item, index) => (
+        sizeCue.targetIndex === null || sizeCue.targetIndex === index ? scaleItemForPortionCue(item, sizeCue.factor) : item
+      ));
+      const resized = sizeCue.targetIndex === null ? nextItems : [nextItems[sizeCue.targetIndex]];
+      const resizedLabel = sizeCue.targetIndex === null && nextItems.length > 1
+        ? 'the whole plate'
+        : resized.map((item) => item.food_name).join(' and ');
+      const totalCalories = Math.round(sumTotals(nextItems).calories);
+      const baseState: MealAssistantState = {
+        ...state,
+        currentMealItems: nextItems,
+        currentMealText: buildMealTextFromItems(nextItems),
+        userCorrections: [...state.userCorrections, workingInput.message],
+        confidenceScore: getConfidenceScore(nextItems),
+        pendingClarification: null,
+        pendingClarificationDetails: null,
+        lastAssistantQuestion: null,
+        saved: false,
+      };
+      const nextState = createReadyPendingMeal({
+        state: baseState,
+        items: nextItems,
+        rawText: baseState.currentMealText,
+        replace: true,
+      });
+      return finalizeResponse(buildDirectResponse({
+        intent: 'quantity_change',
+        assistantReply: `Got it, a bigger portion. I bumped up ${resizedLabel}, so it's about ${totalCalories.toLocaleString('en-US')} calories now.`,
+        nextState,
+        message: workingInput.message,
+      }), workingInput, context);
     }
   }
 
