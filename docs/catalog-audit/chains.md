@@ -2,6 +2,8 @@
 
 Terms reviewed on December 5, 2026 where the operative text was available. `NO_ACCESS` includes sources with restrictive terms or unavailable permission. `URL_NOT_FOUND` records the absence of an eligible official-domain U.S. document in the search. Links marked menu or HTML give the chain's first-party entry point for manual follow-up.
 
+The only eligible wave reused the December 5 In-N-Out artifact. All ten item-to-line pairings were read and spot-checked against the extracted text. The workflow made no fresh restaurant requests for this wave. See [the upstream run](https://github.com/TyCodes101/calorie-compass/actions/runs/47555133247).
+
 White Castle falls outside the requested 50. Its legacy slider points to the [first-party restaurant nutrition page](https://whitecastle.com/about-us/restaurant-menu-nutrition-information). The site access terms could not be confirmed.
 
 | Rank | Chain | Official source and format | Terms and access decision | Robots | Rows parsed | Held pending scoping | Status |
@@ -39,7 +41,7 @@ White Castle falls outside the requested 50. Its legacy slider points to the [fi
 | 31 | Firehouse Subs | [Official menu](https://www.firehousesubs.com/menu) | [Terms](https://news.firehousesubs.com/legal/terms) · No eligible official-domain US nutrition document found. The published RBI news terms also prohibit unauthorized scraping. | — | 0 | 0 | URL_NOT_FOUND |
 | 32 | Tropical Smoothie Cafe | [Official pdf](https://prod1.tropicalsmoothiecafe.com/nutrition/nutrition-guide.pdf) | [Terms](https://prod.tropicalsmoothiecafe.com/terms-of-use) · The site content license is for personal, noncommercial use. | — | 0 | 0 | NO_ACCESS |
 | 33 | Shake Shack | [Official pdf](https://shakeshack.com/sites/default/files/2026-01/_Master%20Nut%20%26%20Allergen%201.6.26.pdf) | [Terms](https://shakeshack.com/terms-conditions) · The permitted-use clause expressly prohibits page scraping, robots and spiders. | — | 0 | 0 | NO_ACCESS |
-| 34 | In-N-Out | [Official pdf](https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf) | [Terms](https://www.in-n-out.com/terms-and-conditions) · Reviewed with #101. No robot-specific clause identified. The Content clause restricts reproducing the document. Replayed the existing artifact for factual nutrition lines. | Allowed in #101 run | 10 in #101 | 7 in #101 | INGESTED |
+| 34 | In-N-Out | [Official pdf](https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf) | [Terms](https://www.in-n-out.com/terms-and-conditions) · Reviewed with #101. No robot-specific clause identified. The Content clause restricts reproducing the document. Replayed the existing artifact for factual nutrition lines. | Allowed in #101 run | 10 reviewed | 7 | INGESTED |
 | 35 | Dutch Bros | [Official pdf](https://www.dutchbros.com/website/menu/nutritional-guide.pdf) | [Terms](https://www.dutchbros.com/terms-of-service/) · Terms expressly prohibit robot, spider, scraper or other automated access without permission. | — | 0 | 0 | NO_ACCESS |
 | 36 | Crumbl | [Official html](https://crumblcookies.com/allergens) | [Terms](https://crumblcookies.com/termsandconditions) · Prohibited Uses bars automated access, monitoring and copying. | — | 0 | 0 | NO_ACCESS |
 | 37 | Hardee's | [Official html](https://www.hardees.com/nutritional-info) | [Terms](https://www.hardees.com/terms-and-conditions) · The permitted conduct section bars data mining, bots and other automated extraction tools. | — | 0 | 0 | NO_ACCESS |

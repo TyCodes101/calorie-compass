@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { auditCatalog, baselineFrom, blockingFindings } from '../../lib/nutrition/dataQuality/checks.mjs';
@@ -59,6 +59,26 @@ export function auditOptions(catalog, now = Date.now()) {
   };
 }
 
+export function readCandidatePackages() {
+  const dir = resolve(root, 'data/restaurant-catalog/candidates');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((name) => name.endsWith('.json')).sort()
+    .map((name) => readJson(`data/restaurant-catalog/candidates/${name}`));
+}
+
+export function auditCandidates() {
+  const config = readJson('data/restaurant-catalog/sources.json').sources;
+  const catalog = {
+    sources: config.map((source) => ({ id: source.id, brand: source.chain, sourceType: 'OFFICIAL_RESTAURANT' })),
+    foods: [],
+  };
+  const provenance = {};
+  for (const pack of readCandidatePackages()) {
+    catalog.foods.push(...pack.candidates);
+    Object.assign(provenance, pack.provenance);
+  }
+  return blockingFindings(auditCatalog(catalog, { ...auditOptions(catalog), provenance }), {});
+}
 function changedRows(catalog, base) {
   const oldRows = new Map(base.foods.map((row) => [row.id, JSON.stringify(row)]));
   const oldSources = new Map(base.sources.map((source) => [source.id, JSON.stringify(source)]));
@@ -102,6 +122,7 @@ function main() {
   }
   const baseline = readJson(basePath);
   const blockers = blockingFindings(findings, baseline, against ? changedRows(catalog, readGitJson(against, catalogPath)) : undefined);
+  blockers.push(...auditCandidates());
   const prior = against ? readGitJson(against, basePath, true) : null;
   if (prior) {
     for (const [code, rowIds] of Object.entries(baseline)) {
