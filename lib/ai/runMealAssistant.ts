@@ -4,6 +4,7 @@ import { getMockParsedMeal } from '@/lib/ai/mock';
 import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/openaiConfig';
 import { getOpenAIReplyTimeoutMs, isMockMealParserAllowed } from '@/lib/ai/runtimeConfig';
 import { createFoodPipelineTrace, recordOpenAIIntent, type FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
+import { modelSamplingOptions } from '@/lib/ai/modelParams';
 import { mapFoodIntelligenceToMealAssistantDecision, runOpenAIFoodIntelligence, type FoodIntelligenceOutcome, type FoodIntelligenceResult } from '@/lib/ai/openaiFoodIntelligence';
 import { expandFoodEmoji, expandFoodShorthand, invalidAmountQuestion } from '@/lib/ai/messageAmounts';
 import { getTrustedCatalogEstimate } from '@/lib/ai/trusted';
@@ -9499,9 +9500,10 @@ async function generateAssistantReplyWithModel(args: Parameters<AssistantReplyGe
   const totals = sumTotals(args.mealItems);
 
   try {
+    const replyModel = getOpenAIMealModel().name;
     const completion = await client.chat.completions.create({
-      model: getOpenAIMealModel().name,
-      temperature: 0.35,
+      model: replyModel,
+      ...modelSamplingOptions(replyModel, { temperature: 0.35 }),
       messages: [
         {
           role: 'system',

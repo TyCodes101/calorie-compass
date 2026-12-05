@@ -1,4 +1,5 @@
 import OpenAI from 'openai';
+import { modelSamplingOptions } from '@/lib/ai/modelParams';
 import { z } from 'zod';
 
 import {
@@ -679,8 +680,7 @@ function buildCompletionPayload(input: MealAssistantRequest, model: string) {
   return {
     model,
     // Same message, same estimate: sampling noise moved 2 slices of pizza between 320 and 560 kcal.
-    temperature: 0,
-    seed: 7,
+    ...modelSamplingOptions(model, { temperature: 0, seed: 7 }),
     response_format: {
       type: 'json_schema',
       json_schema: responseJsonSchema,
