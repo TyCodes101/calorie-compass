@@ -50,7 +50,7 @@ const entries: BrandEntry[] = [
   { canonical: 'Starbucks', aliases: ['starbucks', 'sbux', 'starbux'], kind: 'restaurant' },
   { canonical: 'Tim Hortons', aliases: ['tim hortons', 'tim horton', 'timmies'], kind: 'restaurant' },
   { canonical: 'Krispy Kreme', aliases: ['krispy kreme'], kind: 'restaurant' },
-  { canonical: 'Cinnabon', aliases: ['cinnabon'], kind: 'restaurant' },
+  { canonical: 'Cinnabon', aliases: ['cinnabon', 'cinnabons'], kind: 'restaurant' },
   { canonical: 'Dairy Queen', aliases: ['dairy queen', 'dq'], kind: 'restaurant' },
   { canonical: "Auntie Anne's", aliases: ['auntie annes', 'auntie anne'], kind: 'restaurant' },
   { canonical: "Chili's", aliases: ['chilis'], kind: 'restaurant' },

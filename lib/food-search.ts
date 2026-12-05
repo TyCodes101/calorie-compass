@@ -1381,11 +1381,14 @@ function swapEditDistance(left: string, right: string) {
 }
 
 function unaskedCrowdProduct(query: string, result: FoodSearchResult) {
-  const genericUsdaQuery = result.sourceLabel === 'USDA verified' && result.brand
-    && normalizeSearchText(query).length >= 4 && !namedWordsInQuery(query).length;
-  if ((result.sourceLabel !== 'Database match' && !genericUsdaQuery) || detectBrands(query).length) return false;
-  const typed = new Set(normalizeBrandText(query).trim().split(' '));
-  const said = (word: string) => typed.has(word) || typed.has(word.replace(/s$/, '')) || [...typed].some((t) => t.length >= 4 && swapEditDistance(t, word) <= 1);
+  const usdaBranded = Boolean(result.brand) && (result.providerId ?? '').includes('usda');
+  if ((result.sourceLabel !== 'Database match' && !usdaBranded) || detectBrands(query).length) return false;
+  const typedWords = normalizeBrandText(query).trim().split(' ');
+  const lastTyped = typedWords.at(-1) ?? '';
+  const typed = new Set(typedWords);
+  const said = (word: string) => typed.has(word) || typed.has(word.replace(/s$/, ''))
+    || typedWords.some((token) => token.length >= 4 && swapEditDistance(token, word) <= 1)
+    || (lastTyped.length >= 2 && word.startsWith(lastTyped));
   // Brand words come before the food: the record's brand, and the name's words before the first word typed.
   const nameWords = normalizeBrandText(result.name).trim().split(' ');
   const firstTyped = nameWords.findIndex(said);
