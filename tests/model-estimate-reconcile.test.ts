@@ -411,4 +411,12 @@ describe('fifth live run findings', () => {
     expect(logged.confidence_label).not.toBe('Estimated');
     expect(logged.calories).toBe(133);
   });
+
+  it('a database name that adds a fat level is not a match for the food the person named', async () => {
+    const [logged] = await logWith('greek yogurt with blueberries', [
+      { ...item('greek yogurt', 1, 'cup', { grams: 245, calories: 220, protein: 20, carbs: 9, fat: 11 }), databaseName: 'Yogurt, Greek, whole milk, plain' },
+    ], { 'Yogurt, Greek, whole milk, plain': createQaItem({ food_name: 'Yogurt, Greek, whole milk, plain', quantity: 1, unit: 'cup', calories: 230 }) });
+
+    expect(logged.confidence_label).toBe('Estimated');
+  });
 });

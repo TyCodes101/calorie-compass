@@ -10662,7 +10662,8 @@ async function searchByDatabaseName(
   // The record must also be the food the person named, not only the food the parser's name describes.
   const named = [item.brand ?? '', removeInternalGuardrailModifiers(item).name].filter(Boolean).join(' ');
   if (repaired.some((repairedItem) => checkIdentity({ query: named, recordName: repairedItem.food_name }).verdict !== 'exact'
-    || recordHeadIsDifferentFood(named, repairedItem.food_name))) return null;
+    || recordHeadIsDifferentFood(named, repairedItem.food_name)
+    || recordAddsUnrequestedPrep(named, repairedItem.food_name))) return null;
   return repaired.map((repairedItem) => ({
     ...repairedItem,
     matched_query: buildItemLookupText(item),
