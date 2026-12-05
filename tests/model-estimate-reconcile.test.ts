@@ -441,6 +441,12 @@ describe('adversarial chat sweep findings', () => {
     expect(logged.confidence_label).toBe('Estimated');
   });
 
+  it('a plate is never a kids\' portion', async () => {
+    const rice = item('panda express fried rice', 1, 'serving', { grams: 265, calories: 520, protein: 11, carbs: 85, fat: 16 }, 'Panda Express');
+    const [logged] = await logWith('orange chicken plate with fried rice from panda', [rice], { 'panda express fried rice': createQaItem({ food_name: 'Panda Express Fried Rice - Cub Meal', quantity: 1, unit: 'serving', calories: 350 }) });
+    expect(logged.food_name).not.toMatch(/cub meal/i);
+  });
+
   it('still matches pork bacon and the flavor the person named', async () => {
     const bacon = item('bacon', 2, 'strip', { grams: 16, calories: 87, protein: 6, carbs: 0, fat: 7 });
     const [pork] = await logWith('2 strips of bacon', [bacon], { [bacon.name]: createQaItem({ food_name: 'Pork, cured, bacon, cooked', quantity: 2, unit: 'strip', calories: 86 }) });
@@ -470,6 +476,13 @@ describe('a follow-up that names a version of the item just logged', () => {
     expect(items).toHaveLength(1);
     expect(items[0]?.food_name).toBe('Fairlife Core Power Elite 42g Protein Shake');
     expect(items[0]?.calories).toBe(230);
+  });
+
+  it('never switches to a version whose label does not add up', async () => {
+    const corePower = createQaItem({ food_name: 'Fairlife Core Power 26g Protein Shake', quantity: 1, unit: 'bottle', calories: 170 });
+    const broken = createQaItem({ food_name: 'Core Power Protein Chocolate Elite 42G Bottle', quantity: 1, unit: 'bottle', calories: 56 });
+    const { items } = await refine('the elite one', corePower, { 'Core Power elite': broken });
+    expect(items.some((logged) => logged.calories === 56)).toBe(false);
   });
 
   it('leaves the message to the parser when no exact version is found', async () => {

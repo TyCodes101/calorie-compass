@@ -10337,6 +10337,9 @@ function recordAddsUnrequestedPrep(query: string, recordName: string) {
   const sizeWord = /\b(?:minis?|fun size|bite size|snack size|king size|share size|sharing size)\b/;
   const querySize = queryText.replace(/[-\s]+/g, ' ').match(sizeWord)?.[0];
   if (querySize && !sizeWord.test(recordText.replace(/[-\s]+/g, ' '))) return true;
+  // A kids' portion ("Fried Rice - Cub Meal") is not the plate the person ordered.
+  const kidsPortion = /\b(?:cub meal|kids?|kid s|junior|happy meal|child s?|children s?)\b/;
+  if (kidsPortion.test(recordText.replace(/[-\s']+/g, ' ')) && !kidsPortion.test(queryText.replace(/[-\s']+/g, ' '))) return true;
   // "nuggets" are breaded unless the person said grilled (Chick-fil-A grilled 8 count is 130 kcal, breaded 250).
   if (/\bgrilled\b/.test(recordText) && !/\bgrilled\b/.test(queryText) && /\b(?:nugg|nugs?\b|tenders?|strips?|sandwich|filet|wrap)/.test(queryText)) return true;
   // "bacon" is pork: beef or turkey bacon, or a meatless one, is another food.
@@ -11490,7 +11493,11 @@ export async function runMealAssistant(
       // Only a record that is exactly that version replaces the item; otherwise the parser handles the message.
       const refinementWords = normalizeBrandText(refinement.query).trim().split(' ');
       const recordWords = new Set(normalizeBrandText(record?.food_name ?? '').trim().split(' '));
-      if (record && record.source_type !== 'AI_ESTIMATE'
+      // A version of the same product sits near it: not a third or triple the calories, and the label adds up.
+      const plausible = record && target.calories > 0
+        ? record.calories >= target.calories * 0.5 && record.calories <= target.calories * 2 && !hasImpossibleMacros(record)
+        : Boolean(record);
+      if (record && plausible && record.source_type !== 'AI_ESTIMATE'
         && checkIdentity({ query: refinement.query, recordName: record.food_name }).verdict === 'exact'
         && refinementWords.every((word) => recordWords.has(word) || recordWords.has(`${word}s`) || recordWords.has(word.replace(/s$/, '')))) {
         const nextItems = state.currentMealItems.map((item, index) => (index === refinement.targetIndex ? record : item));
