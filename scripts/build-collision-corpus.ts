@@ -37,7 +37,7 @@ const sweep: Array<[string, string, string | null, Case['expect']]> = [
   ['tacobell crunchwrap', "McDonald's Big Mac", "McDonald's", 'drop'],
   ['kind bar', 'Nutrition bar or meal replacement bar, NFS', null, 'flag'],
   ['white claw', 'Bread, white', null, 'drop'],
-  ['jelly belly', 'Jelly sandwich, NFS', null, 'flag'],
+  ['jelly belly', 'Jelly sandwich, NFS', null, 'drop'],
   ['mikes hard lemonade', 'Alcoholic beverage, malt beer, hard lemonade', null, 'flag'],
   ['corona beer', 'Beer', null, 'flag'],
   ['mike and ikes', 'Mike and Ike Original Fruits Chewy Candy', 'Mike and Ike', 'keep'],

@@ -319,6 +319,10 @@ export function foodIdentityViolations(query: string, candidateName: string, can
   if (queryHas('regular') && candidateTokens.some((token) => ['diet', 'zero', 'light', 'sugarfree'].includes(token))) {
     violations.push({ code: 'VAR', detail: 'record is a diet variant' });
   }
+  if (queryHas('broccoli') && !queryHas('chinese', 'gai', 'lan')
+    && ((candidateTokens.includes('chinese') && candidateTokens.includes('broccoli')) || /\bgai lan\b/.test(candidateText))) {
+    violations.push({ code: 'VAR', detail: 'record is Chinese broccoli (gai lan)' });
+  }
   const headBase = headTokens.find((token) => flavorSensitiveHeads.has(token));
   if (headBase) {
     for (const flavor of flavors) {
@@ -465,11 +469,19 @@ export function checkIdentity(input: {
   return strictest ?? { verdict: 'compatible', violations: [], matchedBrand: null };
 }
 
+const fairlifeFamily = new Set(['Fairlife', 'Core Power']);
+
 /** The brand rule alone: the person named a brand and this record is someone else's. */
 export function brandConflict(query: string, record: { name: string; brand?: string | null; restaurant?: string | null }) {
   const recordText = [record.brand, record.restaurant, record.name].filter(Boolean).join(' ');
   const named = detectBrands(query);
   if (!named.length) return { kind: 'none' as const, named: null, other: null };
+  const declared = detectBrands(record.restaurant ?? record.brand ?? '');
+  const carriesFairlifeLine = declared.some(({ canonical }) => fairlifeFamily.has(canonical))
+    && named.some((entry) => fairlifeFamily.has(entry.canonical) && recordHasBrand(entry, record.name));
+  if (declared.length && !declared.some((entry) => named.includes(entry)) && !carriesFairlifeLine) {
+    return { kind: 'different' as const, named: named[0]!.canonical, other: declared[0]!.canonical };
+  }
   // "Clif Builders" contains "clif", but it is its own product line, not a Clif Bar.
   const recordBrands = detectBrands(recordText);
   const longerRecordBrand = recordBrands.some((entry) => !named.includes(entry));

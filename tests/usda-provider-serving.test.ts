@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { usdaProvider } from '@/lib/nutrition/providers/usda';
+import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
 
 const brandedFood = {
   fdcId: 123,
@@ -42,6 +43,30 @@ afterEach(() => {
 });
 
 describe('USDA serving normalization', () => {
+  it('uses Foundation Foods energy in kcal and scales it once for a weighed portion', async () => {
+    vi.stubEnv('USDA_FDC_API_KEY', 'usda-test-key');
+    const food = { fdcId: 777, description: 'Chicken breast, cooked, roasted', dataType: 'Foundation', foodNutrients: [
+      { nutrientName: 'Energy', nutrientNumber: '1062', unitName: 'kJ', value: 690 },
+      { nutrientName: 'Energy (Atwater General Factors)', nutrientId: 2047, unitName: 'kcal', value: 156 },
+      { nutrientName: 'Energy (Atwater Specific Factors)', nutrientId: 2048, unitName: 'kcal', value: 165 },
+      { nutrientName: 'Protein', nutrientNumber: '1003', unitName: 'G', value: 31.02 },
+    ] };
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ foods: [food] })));
+    const text = '200 g roasted chicken breast';
+    const result = await usdaProvider.lookup({ text, mealType: 'dinner', normalizedQuery: normalizeFoodQuery(text) });
+    expect(result?.items[0]).toMatchObject({ calories: 330, protein: 62.04, quantity: 200, unit: 'g', sourceId: '777' });
+    expect(result?.items[0]?.notes).toContain('FDC 777 (Foundation)');
+  });
+
+  it('treats missing energy as missing data even if the name matches', async () => {
+    vi.stubEnv('USDA_FDC_API_KEY', 'usda-test-key');
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ foods: [
+      { ...brandedFood, foodNutrients: brandedFood.foodNutrients.filter(({ nutrientNumber }) => nutrientNumber !== '1008') },
+    ] })));
+    const text = 'Example Foods Creamy Crisp Protein Bar';
+    const result = await usdaProvider.lookup({ text, mealType: 'snack', normalizedQuery: normalizeFoodQuery(text) });
+    expect(result).toBeNull();
+  });
   it('converts branded per-100g nutrients to a natural serving before quantity scaling', async () => {
     vi.stubEnv('USDA_FDC_API_KEY', 'usda-test-key');
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ foods: [brandedFood] }), {

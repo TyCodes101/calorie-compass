@@ -17,6 +17,7 @@ import {
 } from '@/lib/food-search';
 import { cachedFoodToSearchResult, getCachedFoodByBarcode } from '@/lib/nutrition/source-cache';
 import { resolveBarcodeNutrition } from '@/lib/nutrition/barcodeResolver';
+import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import type { FavoriteMealSummary } from '@/lib/reusable-meals';
 
 export type FoodIntelligenceOrigin =
@@ -139,14 +140,19 @@ export async function lookupBarcodeFoodIntelligence(
     (dependencies.providerBarcodeLookup ?? resolveBarcodeNutrition)(barcode, input.mealType ?? 'snack'),
   ]);
 
-  if (cached) {
+  const providerResult = provider.result;
+  const plausibleProvider = providerResult && !providerResult.items.some(hasImpossibleMacros);
+  if (plausibleProvider && !providerResult.needsReview && !providerResult.estimated) {
+    return { barcode, ...provider };
+  }
+  if (cached && !hasImpossibleMacros(cached)) {
     return {
       barcode,
       found: true,
       result: markSearchResultAsBarcodeMatch(cachedFoodToSearchResult(cached), barcode),
     };
   }
-  if (provider.found) return { barcode, ...provider };
+  if (plausibleProvider) return { barcode, ...provider };
   return { barcode, found: false, result: null };
 }
 

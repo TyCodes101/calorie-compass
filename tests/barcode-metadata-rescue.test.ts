@@ -64,13 +64,24 @@ describe('barcode metadata rescue', () => {
     expect(secondaryLookup).toHaveBeenCalledWith('Example Foods Creamy Crisp Protein Bar 1 bar 55 g', 'snack');
     expect(result).toMatchObject({
       found: true,
-      result: { providerId: 'usda-fdc', sourceName: 'USDA FoodData Central', barcode: '012345678905' },
+      result: { providerId: 'usda-fdc', sourceName: 'USDA FoodData Central', barcode: '012345678905', needsReview: true },
     });
-    expect(result.result?.items[0]?.notes).toMatch(/identity was recovered/i);
+    expect(result.result?.items[0]).toMatchObject({
+      confidence_label: 'Needs Review', review_status: 'required', match_type: 'fuzzy_branded',
+      notes: expect.stringMatching(/identity was recovered/i),
+    });
   });
 
   it.each([
     ['wrong product identity', providerResponse({ food_name: 'Another Brand Chocolate Cookies' })],
+    ['a different flavor sharing most title words', providerResponse({ food_name: 'Example Foods Caramel Crisp Protein Bar' })],
+    ['a nearby name with the expected product only in its notes', providerResponse({
+      food_name: 'Another Brand Chocolate Cookies', notes: 'Matched query: Example Foods Creamy Crisp Protein Bar',
+    })],
+    ['the wrong package size', providerResponse({ nutrition_basis: {
+      type: 'per_serving', provider_quantity: 1, provider_unit: 'bar', provider_weight_grams: 42, scale_factor: 1,
+      base_nutrition: { calories: 200, protein: 20, carbs: 18, fat: 7, fiber: 3, sugar: 2, sodium: 180 },
+    } })],
     ['AI nutrition estimate', providerResponse({ source_type: 'AI_ESTIMATE', used_ai_fallback: true, is_trusted: false })],
     ['clarification result', normalizeParsedMealResponse({ needs_clarification: true, clarifying_question: 'Which one?', meal_type: 'snack', confidence_score: 0.3, items: [] })],
   ])('rejects %s during metadata rescue', async (_name, response) => {

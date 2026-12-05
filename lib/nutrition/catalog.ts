@@ -249,6 +249,7 @@ export function scaleCatalogFood(food: CatalogFoodRecord, quantity: number, unit
     is_trusted: !incompatibleServing,
     source_type: (source?.sourceType as ParsedFoodItem['source_type']) ?? null,
     source_name: source?.name ?? null,
+    source_brand: food.brand ?? source?.brand ?? undefined,
     confidence_label: incompatibleServing
       ? 'Estimated'
       : source?.sourceType === 'OFFICIAL_RESTAURANT'

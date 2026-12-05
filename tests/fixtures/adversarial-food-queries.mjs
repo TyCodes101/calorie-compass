@@ -1,3 +1,8 @@
+import { hasImpossibleMacros as impossibleMacros } from '../../lib/nutrition/trust/macroCheck.ts';
+
+export { impossibleMacros };
+export { macroKcal } from '../../lib/nutrition/trust/macroCheck.ts';
+
 // Adversarial real-world queries for Food Search and the chat logger.
 //
 // These are the kinds of things real people type that the friendly benchmarks missed: candy and
@@ -93,7 +98,7 @@ export const searchCases = [
   s('blow pop', 'blow pop'),
   s('atomic fireball', 'fireball', { not: 'whisk' }),
   s('big league chew', 'big league chew'),
-  s('cow tales', 'cow tales', { not: 'milk|beef' }),
+  s('cow tales', 'cow[ -]tales', { not: 'milk|beef' }),
   s('zero bar', 'zero'),
   s('abba zaba', 'abba.?zaba'),
   s('nutter butter', 'nutter butter', { not: '^peanut butter' }),
@@ -162,7 +167,8 @@ export const searchCases = [
   s('auntie annes pretzel', "auntie anne|pretzel"),
   s('cinnabon classic roll', 'cinnabon'),
   s('prime hydration drink', 'prime', { not: 'prime rib' }),
-  s('prime rib', 'prime rib', { not: 'hydration|prime drink' }),
+  // USDA lists the small end (ribs 10–12) as prime rib and reports separate cooked preparations.
+  s('prime rib', 'prime rib|^beef, rib, small end.*cooked, (?:broiled|roasted)', { not: 'hydration|prime drink' }),
   s('general tsos chicken', "general tso|tso'?s"),
   s('cobb salad', 'cobb'),
   s('reuben sandwich', 'reuben'),
@@ -176,7 +182,7 @@ export const searchCases = [
   s('fireball whisky shot', 'fireball|whisk', { not: 'atomic|candy' }),
   s('captain crunch', "cap'?n crunch|captain crunch"),
   s('captain morgan and coke', 'captain morgan|rum'),
-  s('pirate booty', "pirate'?s booty"),
+  s('pirate booty', "pirate(?:'?s)? booty"),
   s('boom chicka pop', 'boom ?chicka', { not: 'chicken' }),
   s('chicken in a biskit', 'chicken in a biskit|biskit', { not: 'chicken breast|chicken biscuit' }),
   s('teddy grahams', 'teddy graham'),
@@ -211,7 +217,7 @@ export const searchCases = [
   s('quest bar cookies and cream', 'quest', { kcal: [170, 220] }),
   s('quest bar', 'quest', { kcal: [170, 220] }),
   s('pure protein bar', 'pure protein', { kcal: [170, 210] }),
-  s('one bar birthday cake', 'one'),
+  s('one bar birthday cake', '\\bone\\b'),
   s('barebells protein bar', 'barebells'),
   s('rxbar chocolate sea salt', 'rx ?bar'),
   s('clif bar', 'clif'),
@@ -501,7 +507,8 @@ export const chatCases = [
   { id: 'c091', text: 'combo plate at a mexican restaurant with an enchilada a taco rice and beans', items: [f('enchilada', 200, 500), f('taco', 150, 350), f('rice', 150, 400), f('bean', 120, 400)], total: [800, 1600] },
   { id: 'c092', text: 'chicken alfredo at olive garden', items: [f('alfredo', 1100, 1700)] },
   { id: 'c093', text: 'general tsos chicken from the chinese place', items: [f("tso", 800, 1600)] },
-  { id: 'c094', text: 'orange chicken plate with fried rice from panda', items: [f('orange chicken', 440, 530), f('fried rice', 450, 560)] },
+  // Panda Express lists 560 kcal for the standard entree and 610 for the full fried rice side.
+  { id: 'c094', text: 'orange chicken plate with fried rice from panda', items: [f('orange chicken', 550, 570), f('fried rice', 600, 620)] },
   { id: 'c095', text: 'pho from a vietnamese restaurant', items: [f('pho', 350, 900)] },
   { id: 'c096', text: 'gyro platter', items: [f('gyro|platter', 700, 1400)] },
   { id: 'c097', text: 'fish and chips at a pub', items: [f('fish', 400, 1100), f('chip|fries', 300, 700)], total: [800, 1600] },
@@ -614,21 +621,66 @@ export const chatCases = [
 // ---------------------------------------------------------------------------------------------
 const countableUnit = (unit) => !/^(g|gram|grams|ml|milliliter|oz|ounce|ounces|fl oz|100 ?g|lb|kg|cup|cups|tbsp|tsp)$/i.test(String(unit ?? '').trim());
 
-export function macroKcal(row) {
-  return 4 * Number(row.protein || 0) + 4 * Number(row.carbs || 0) + 9 * Number(row.fat || 0);
-}
-
-// Physically impossible: calories well below what the macros alone would give (fiber and sugar
-// alcohols can pull real labels ~15-20% below 4/4/9), or protein alone over the total.
-export function impossibleMacros(row) {
-  const kcal = Number(row.calories || 0);
-  const macro = macroKcal(row);
-  if (macro < 40) return false;
-  return kcal + 10 < macro * 0.8 || 4 * Number(row.protein || 0) > kcal + 5;
-}
-
 function confidentResult(result) {
-  return !result.estimated && !result.needsReview && result.sourceLabel !== 'Estimated';
+  return /\bverified$/i.test(result.sourceLabel ?? '') || (!result.estimated && !result.needsReview && result.sourceLabel !== 'Estimated');
+}
+
+function honestlyUncertain(result) {
+  return /^(?:estimated|needs review)$/i.test(result.sourceLabel ?? '') && (result.estimated === true || result.needsReview === true);
+}
+
+const searchReleaseFailures = new Set(['FALSE_CONFIDENT', 'IMPOSSIBLE_MACROS', 'NONSENSE_MATCH', 'WRONG_CONFIDENT', 'KCAL_CONFIDENT', 'LABEL', 'WRONG_TOP_BADGED', 'FUZZY_IDENTITY']);
+
+function emptySearchIssue(debug) {
+  if (!debug) return { code: 'EMPTY', detail: 'no results; preview diagnostics unavailable' };
+  if (debug.normalized === false) return { code: 'EMPTY_NORMALIZATION', detail: 'no searchable identity' };
+  if (debug.mergedCandidateCount > 0) return { code: 'EMPTY_ALL_GATED', detail: 'no eligible candidates remained' };
+  const failed = debug.providers?.filter((provider) => provider.outcome === 'failed') ?? [];
+  if (failed.length) return {
+    code: 'EMPTY_PROVIDER_FAILED',
+    detail: failed.map(({ provider, httpStatus }) => httpStatus ? `${provider} (${httpStatus})` : provider).join(', '),
+  };
+  return { code: 'EMPTY_NO_CANDIDATES', detail: 'no provider returned any candidates' };
+}
+
+export function hasSearchReleaseFailure(grade) {
+  return grade.issues.some(({ code }) => searchReleaseFailures.has(code));
+}
+
+function words(text) {
+  return String(text ?? '').toLowerCase().replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+}
+
+function oneEditApart(left, right) {
+  if (left === right || Math.abs(left.length - right.length) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < left.length && j < right.length) {
+    if (left[i] === right[j]) { i += 1; j += 1; continue; }
+    edits += 1;
+    if (edits > 1) return false;
+    if (left.length > right.length) i += 1;
+    else if (right.length > left.length) j += 1;
+    else { i += 1; j += 1; }
+  }
+  return edits + (left.length - i) + (right.length - j) <= 1;
+}
+
+/**
+ * A wrong top result whose only link to a typed word is a one-letter change ("elote" -> Elite,
+ * "kind" -> King). Plurals don't count.
+ */
+export function fuzzyIdentityCrossing(query, recordText) {
+  const typed = words(query);
+  const record = words(recordText);
+  for (const word of typed) {
+    if (word.length < 4 || record.includes(word)) continue;
+    const near = record.find((token) => token.length >= 4 && oneEditApart(word, token)
+      && token !== `${word}s` && word !== `${token}s`);
+    if (near) return { typed: word, record: near };
+  }
+  return null;
 }
 
 function resultText(result) {
@@ -642,10 +694,16 @@ export function gradeSearch(testCase, response) {
   const not = testCase.not ? new RegExp(testCase.not, 'i') : null;
 
   for (const result of results) {
+    if (/\bverified$/i.test(result.sourceLabel ?? '') && (result.estimated || result.needsReview)) {
+      issues.push({ code: 'LABEL', detail: result.name + ' is marked for review but still displays a verified badge' });
+    }
     if (not && confidentResult(result) && not.test(resultText(result))) {
       issues.push({ code: 'FALSE_CONFIDENT', detail: `${result.name} (${result.sourceLabel})` });
     }
-    if (impossibleMacros(result)) {
+    const fiber = Array.isArray(result.items) && result.items.length
+      ? result.items.reduce((sum, item) => sum + (Number(item.fiber) || 0), 0)
+      : result.fiber;
+    if (impossibleMacros({ ...result, fiber })) {
       issues.push({ code: 'IMPOSSIBLE_MACROS', detail: `${result.name}: ${result.calories} kcal with ${result.protein}p/${result.carbs}c/${result.fat}f` });
     }
   }
@@ -655,24 +713,28 @@ export function gradeSearch(testCase, response) {
     if (results.some(confidentResult) && !issues.length) issues.push({ code: 'NONSENSE_MATCH', detail: `${results[0].name} (${results[0].sourceLabel})` });
     return { outcome: critical ? 'wrong' : 'right', issues, results };
   }
-  if (!results.length) return { outcome: 'empty', issues: [{ code: 'EMPTY', detail: 'no results' }], results };
+  if (!results.length) return { outcome: 'empty', issues: [emptySearchIssue(response?.pipeline_debug)], results };
 
   const top = results[0];
   if (!want.test(resultText(top))) {
+    if (!honestlyUncertain(top)) issues.push({ code: 'WRONG_TOP_BADGED', detail: `${top.name} (${top.sourceLabel})` });
+    const fuzzy = fuzzyIdentityCrossing(testCase.q, resultText(top));
+    if (fuzzy) issues.push({ code: 'FUZZY_IDENTITY', detail: `${fuzzy.typed} was matched to ${fuzzy.record}` });
     const buried = results.slice(1, 5).findIndex((result) => want.test(resultText(result)));
     if (buried >= 0) {
       issues.push({ code: 'BURIED', detail: `right food at #${buried + 2}; top was ${top.name} (${top.sourceLabel})` });
+      if (confidentResult(top)) issues.push({ code: 'WRONG_CONFIDENT', detail: 'A wrong result ranked ahead of the right one' });
     } else {
       issues.push({ code: confidentResult(top) ? 'WRONG_CONFIDENT' : 'WRONG_ESTIMATE', detail: `top was ${top.name} (${top.sourceLabel})` });
     }
   } else if (testCase.kcal && countableUnit(top.servingUnit)) {
     const kcal = Number(top.calories);
     if (!(kcal >= testCase.kcal[0] && kcal <= testCase.kcal[1])) {
-      issues.push({ code: 'KCAL', detail: `${top.name}: ${kcal} kcal per ${top.servingQuantity} ${top.servingUnit}, expected ${testCase.kcal[0]}-${testCase.kcal[1]}` });
+      issues.push({ code: confidentResult(top) ? 'KCAL_CONFIDENT' : 'KCAL', detail: `${top.name}: ${kcal} kcal per ${top.servingQuantity} ${top.servingUnit}, expected ${testCase.kcal[0]}-${testCase.kcal[1]}` });
     }
   }
 
-  const critical = issues.some((issue) => ['FALSE_CONFIDENT', 'IMPOSSIBLE_MACROS', 'WRONG_CONFIDENT'].includes(issue.code));
+  const critical = hasSearchReleaseFailure({ issues });
   const wrong = issues.some((issue) => ['WRONG_ESTIMATE', 'KCAL'].includes(issue.code));
   return { outcome: critical ? 'wrong' : wrong ? 'miss' : issues.length ? 'buried' : 'right', issues, results };
 }

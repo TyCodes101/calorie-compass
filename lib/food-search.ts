@@ -19,7 +19,8 @@ import type { NormalizedFoodQuery, NutritionLookupProvider } from '@/lib/nutriti
 import { brandConflict, foodIdentityViolations, identityReviewReason, type IdentityViolation } from '@/lib/nutrition/trust/identityGate';
 import { brandLexicon, detectBrands, normalizeBrandText, recordHasBrand } from '@/lib/nutrition/trust/brandLexicon';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
-import { correctFoodQuery, namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
+import { correctFoodQuery, isFoodWord, namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
+import { applySearchRoute } from '@/lib/nutrition/search/sourceRouter';
 
 export type FoodSearchSourceLabel =
   | 'Brand verified'
@@ -87,6 +88,7 @@ export type FoodSearchProviderDiagnostic = {
 };
 
 export type FoodSearchDiagnostics = {
+  hasSearchableIdentity: boolean;
   query: string;
   normalizedQuery: string;
   queryVariants: string[];
@@ -251,9 +253,21 @@ function editDistance(left: string, right: string) {
   return previous[right.length] ?? 3;
 }
 
+function isPluralPair(left: string, right: string) {
+  return left === `${right}s` || right === `${left}s` || left === `${right}es` || right === `${left}es`;
+}
+
+/**
+ * A one-letter difference counts as a typo only when it can't turn one real word into another:
+ * "elote" is not Core Power "Elite", "kind" is not "king", "poke" is not "coke". Short words
+ * (5 letters or fewer) never fuzz, and two different food words never fuzz into each other.
+ * Plurals always match ("bowl"/"bowls").
+ */
 function fuzzyTokenMatches(queryToken: string, valueToken: string) {
   if (queryToken === valueToken) return true;
-  if (queryToken.length < 4 || valueToken.length < 4) return false;
+  if (isPluralPair(queryToken, valueToken)) return true;
+  if (queryToken.length <= 5 || valueToken.length <= 5) return false;
+  if (isFoodWord(queryToken) && isFoodWord(valueToken)) return false;
   return editDistance(queryToken, valueToken) <= 1;
 }
 
@@ -493,6 +507,13 @@ function identityMatchScore(query: string, result: FoodSearchResult) {
   return searchScore(query, `${result.name} ${result.brand ?? ''} ${result.restaurant ?? ''}`) ?? 0;
 }
 
+function isExactSearchIdentity(query: string, result: FoodSearchResult) {
+  const rawQuery = normalizeSearchText(query);
+  const name = normalizeSearchText(result.name);
+  const brand = normalizeSearchText(result.brand ?? result.restaurant ?? '');
+  return rawQuery === name || rawQuery === `${brand} ${name}`.trim();
+}
+
 function resultMatchesSavedItem(result: FoodSearchResult, item: ParsedFoodItem) {
   const resultItem = result.items[0];
   if (resultItem?.catalog_food_id && item.catalog_food_id && resultItem.catalog_food_id === item.catalog_food_id) {
@@ -559,13 +580,17 @@ export function rankFoodSearchResultsByUserHistory({
       result,
       index,
       tier: identityTier(query, result),
+      exactIdentity: isExactSearchIdentity(query, result),
+      headWord: carriesHeadFoodWord(query, result),
       identityScore: identityMatchScore(query, result),
       servingScore: servingCompatibilityScore(query, result),
       servingQualityScore: implicitServingQualityScore(query, result),
       preference: learnedPreferenceScore(result, favoriteMeals, recentMeals),
     }))
     .sort((left, right) =>
-      right.tier - left.tier
+      Number(right.exactIdentity) - Number(left.exactIdentity)
+      || Number(right.headWord) - Number(left.headWord)
+      || right.tier - left.tier
       || right.servingScore - left.servingScore
       || right.servingQualityScore - left.servingQualityScore
       || right.identityScore - left.identityScore
@@ -578,6 +603,21 @@ export function rankFoodSearchResultsByUserHistory({
       ...result,
       reason: result.reason ?? preference.reason,
     }));
+}
+
+/** Words that name a container or format, shared by many different dishes. */
+const containerWords = new Set(['bowl', 'bowls', 'plate', 'plates', 'sandwich', 'sandwiches', 'wrap', 'wraps', 'bar', 'bars', 'shake', 'shakes', 'drink', 'drinks', 'cup', 'cups', 'box', 'combo', 'meal', 'platter']);
+
+/**
+ * True when the record names the food the person asked for, not just its container: "poke bowl"
+ * is about poke, so "Burrito bowl, NFS" can't outrank a poke record on the shared word "bowl".
+ */
+function carriesHeadFoodWord(query: string, result: FoodSearchResult) {
+  const queryWords = tokens(query);
+  const heads = queryWords.filter((word) => !containerWords.has(word));
+  if (!heads.length || heads.length === queryWords.length) return true;
+  const recordWords = tokens(`${result.name} ${result.brand ?? ''} ${result.restaurant ?? ''}`);
+  return heads.some((head) => recordWords.some((word) => word === head || isPluralPair(word, head)));
 }
 
 function implicitServingQualityScore(query: string, result: FoodSearchResult) {
@@ -862,6 +902,7 @@ function logFoodSearchDebug(message: string, metadata?: Record<string, unknown>)
 
 export function createFoodSearchDiagnostics(query: string): FoodSearchDiagnostics {
   return {
+    hasSearchableIdentity: false,
     query: query.slice(0, 180),
     normalizedQuery: query.slice(0, 180),
     queryVariants: [],
@@ -1031,13 +1072,14 @@ function providerResultToSearchResult(
 
   const name = items.length === 1 ? first.food_name : matchedQuery;
   const estimated = items.some(isEstimatedItem);
-  const sourceLabel = estimated ? 'Estimated' : labelForTrustedItem(first, resolver?.brandIntent ?? null);
+  const sourceLabel = estimated ? 'Estimated' : labelForTrustedItem(first, first.source_brand ?? null);
   const sourceName = first.source_name ?? null;
   const servingQuantity = items.length === 1 ? first.quantity : 1;
   const servingUnit = items.length === 1 ? first.unit : 'meal';
   const calories = roundedTotal(items, 'calories');
-  const restaurant = inferRestaurant(name, first, resolver?.restaurantIntent ?? null);
-  const brand = restaurant ? null : resolver?.brandIntent ?? null;
+  // A search hint says what was requested. Product identity must come back from the source.
+  const restaurant = inferRestaurant(name, first, first.source_type === 'OFFICIAL_RESTAURANT' ? first.source_brand : null);
+  const brand = restaurant ? null : first.source_brand ?? null;
   const providerCandidateIdentity = first.providerCandidateId
     ?? first.sourceId
     ?? `${normalizeSearchText(name)}:${calories}:${servingQuantity}:${normalizeSearchText(servingUnit)}`;
@@ -1371,15 +1413,13 @@ function swapEditDistance(left: string, right: string) {
 }
 
 function unaskedCrowdProduct(query: string, result: FoodSearchResult) {
-  // Crowd-sourced records, and USDA branded records (they carry a brand owner), are one company's product.
   const usdaBranded = Boolean(result.brand) && (result.providerId ?? '').includes('usda');
   if ((result.sourceLabel !== 'Database match' && !usdaBranded) || detectBrands(query).length) return false;
-  const typed = new Set(normalizeBrandText(query).trim().split(' '));
   const typedWords = normalizeBrandText(query).trim().split(' ');
-  const lastTyped = typedWords[typedWords.length - 1] ?? '';
+  const lastTyped = typedWords.at(-1) ?? '';
+  const typed = new Set(typedWords);
   const said = (word: string) => typed.has(word) || typed.has(word.replace(/s$/, ''))
-    || [...typed].some((t) => t.length >= 4 && swapEditDistance(t, word) <= 1)
-    // "Mc" is McDonald's half typed.
+    || typedWords.some((token) => token.length >= 4 && swapEditDistance(token, word) <= 1)
     || (lastTyped.length >= 2 && word.startsWith(lastTyped));
   // Brand words come before the food: the record's brand, and the name's words before the first word typed.
   const nameWords = normalizeBrandText(result.name).trim().split(' ');
@@ -1441,6 +1481,10 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
   const coveredOnlyByRewrite = new Set<FoodSearchResult>();
   const genericForNamedBrand = new Map<FoodSearchResult, string>();
   const ownVariantWords = new Set(detectBrands(queries[0]!).flatMap((entry) => entry.ownVariantWords ?? []));
+  const typedName = normalizeSearchText(queries[0]!);
+  const normalizedTyped = normalizeFoodQuery(queries[0]!).searchText || queries[0]!;
+  const maybeBrandFragment = /^[a-z]{4,}$/.test(typedName) && !detectBrands(queries[0]!).length
+    && namedWordsInQuery(queries[0]!).length > 0;
   let anyCoveredByRawQuery = false;
   for (const result of results) {
     if (identityExempt(result)) {
@@ -1514,12 +1558,26 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
         || (violation.code === 'VAR' && !violation.detail.endsWith(' flavored')
           && ![...ownVariantWords].some((word) => violation.detail.includes(` ${word} `)))))
       .reduce((fewest, next) => (next.length < fewest.length ? next : fewest));
-    const identityClean = coverage === 'full' && !versionViolations.length;
+    const isPackaged = Boolean(result.brand && !result.restaurant);
+    const recordName = normalizeSearchText(result.name);
+    const organicMismatch = isPackaged && /\borganic\b/.test(typedName) !== /\borganic\b/.test(recordName);
+    const proteinCerealMismatch = /\b(?:cheerios|cereal)\b/.test(typedName)
+      && /\bprotein\b/.test(typedName) !== /\bprotein\b/.test(recordName);
+    const dressingInsteadOfSalad = /\bsalad\b/.test(typedName) && !/\bdressing\b/.test(typedName)
+      && /^(?:(?:salad|caesar|caesar salad) )?dressing\b/.test(recordName);
+    const caesarSaladMismatch = /\bcaesar salad\b/.test(typedName) && !/\b(?:chicken|turkey)\b/.test(typedName)
+      && /\b(?:chicken|turkey)\b/.test(recordName);
+    const ambiguousBrand = maybeBrandFragment && isPackaged && typedName !== recordName
+      && typedName !== normalizeSearchText(result.brand ?? '');
+    const identityClean = coverage === 'full' && !versionViolations.length && !organicMismatch
+      && !proteinCerealMismatch && !dressingInsteadOfSalad && !caesarSaladMismatch && !ambiguousBrand;
     const impossible = hasImpossibleMacros(result);
     const genericBrand = genericForNamedBrand.get(result);
     // "Galil rice cakes" is a brand the lexicon doesn't know: a Quaker record covers "rice cakes" but
     // not the name the person typed, so it is never a confident match.
-    if (identityClean && !impossible && !genericBrand && missingNamedWords(queries[0]!, candidateText, realWords).length) {
+    if (identityClean && !impossible && !genericBrand && missingNamedWords(queries[0]!, candidateText, realWords).length
+      // "bk whopper" and "big mak" are shorthand the normalizer expands; judge the expanded words.
+      && missingNamedWords(normalizedTyped, candidateText, realWords).length) {
       kept.push(flagForReview(result, 'This may not be the brand or product you named. Check it before saving.'));
       continue;
     }
@@ -1613,6 +1671,7 @@ export async function buildFoodSearchResponse(
   const query = input.query.trim();
   const deterministicQuery = normalizeFoodQuery(query);
   const diagnostics = options?.diagnostics;
+  if (diagnostics) diagnostics.hasSearchableIdentity = Boolean(deterministicQuery.searchText);
   const cache: FoodSearchCacheState = {
     resolverHit: false,
     rankingHit: false,
@@ -1688,35 +1747,13 @@ export async function buildFoodSearchResponse(
     recentMeals: input.recentMeals,
   }).slice(0, 24);
 
-  // Every list the person sees goes through the identity gate, including the one shown with a question.
-  const gate = (list: FoodSearchResult[]) => gateFoodSearchResults([
-    query,
-    deterministicQuery.matchedQuery ?? '',
-    deterministicQuery.searchText ?? '',
-    correctFoodQuery(query) ?? '',
-    resolver?.normalizedQuery ?? '',
-    ...(resolver?.aliases ?? []),
-  ], list);
-
-  let ranking: FoodSearchRankingOutput | null = null;
   let usedRanking = false;
+  let rankingClarification: string | null = null;
   if (needsRanking(query, resolver, results)) {
-    ranking = await rankWithCache(query, resolver, results, options?.ai, cache);
+    const ranking = await rankWithCache(query, resolver, results, options?.ai, cache);
     usedRanking = Boolean(ranking);
-    if (ranking?.shouldAskClarification && ranking.clarificationQuestion) {
-      return {
-        query,
-        normalizedQuery: resolver?.normalizedQuery ?? deterministicQuery.matchedQuery ?? query,
-        results: gate(results.slice(0, 10)),
-        clarificationQuestion: ranking.clarificationQuestion,
-        usedResolver,
-        usedRanking,
-        cache,
-      };
-    }
-    results = applyRanking(results, ranking).slice(0, 10);
-  } else {
-    results = results.slice(0, 10);
+    rankingClarification = ranking?.shouldAskClarification ? ranking.clarificationQuestion : null;
+    if (!rankingClarification) results = applyRanking(results, ranking);
   }
 
   results = rankFoodSearchResultsByUserHistory({
@@ -1724,9 +1761,24 @@ export async function buildFoodSearchResponse(
     results,
     favoriteMeals: input.favoriteMeals,
     recentMeals: input.recentMeals,
-  }).slice(0, 10);
+  });
 
-  results = gate(results);
+  results = gateFoodSearchResults([
+    query,
+    deterministicQuery.matchedQuery ?? '',
+    deterministicQuery.searchText ?? '',
+    correctFoodQuery(query) ?? '',
+    resolver?.normalizedQuery ?? '',
+    ...(resolver?.aliases ?? []),
+  ], results);
+  // Restaurant, package, generic or mixed: which records may look like a match for this query.
+  results = applySearchRoute(query, results);
+  results = [...results.filter((result) => !result.needsReview), ...results.filter((result) => result.needsReview)].slice(0, 10);
+
+  if (diagnostics) {
+    diagnostics.mergedCandidateCount = combinedResults.length;
+    diagnostics.finalCandidateCount = results.length;
+  }
 
   if (!results.length && resolver?.shouldAskClarification && resolver.clarificationQuestion) {
     return {
@@ -1760,7 +1812,7 @@ export async function buildFoodSearchResponse(
     query,
     normalizedQuery: resolver?.normalizedQuery ?? deterministicQuery.matchedQuery ?? query,
     results,
-    clarificationQuestion: null,
+    clarificationQuestion: rankingClarification,
     usedResolver,
     usedRanking,
     cache,

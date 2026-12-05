@@ -2356,7 +2356,7 @@
    "name": "Jelly sandwich, NFS",
    "brand": null
   },
-  "expect": "flag",
+  "expect": "drop",
   "source": "adversarial sweep 2026-12-05"
  },
  {

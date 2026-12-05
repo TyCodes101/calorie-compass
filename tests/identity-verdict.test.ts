@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
-import { checkIdentity } from '@/lib/nutrition/trust/identityGate';
+import { brandConflict, checkIdentity } from '@/lib/nutrition/trust/identityGate';
 
 const names = (text: string) => detectBrands(text).map((entry) => entry.canonical);
+
+it('uses declared brand provenance and recognizes a named Fairlife product line', () => {
+  expect(brandConflict('Peter Pan peanut butter', {
+    name: 'Peter Pan creamy peanut butter', brand: 'Jif',
+  }).kind).toBe('different');
+  expect(brandConflict('Core Power Elite', {
+    name: 'Fairlife Core Power Elite 42 g Protein Shake', brand: 'Fairlife',
+  }).kind).toBe('match');
+});
 
 describe('brand detection is whole words only', () => {
   it.each([
@@ -18,11 +27,12 @@ describe('brand detection is whole words only', () => {
     ['papa murphys pizza', ["Papa Murphy's"]],
     ['prime hydration drink', ['Prime']],
     ['white claw', ['White Claw']],
+    ['one bar birthday cake', ['ONE']],
   ])('%s', (text, expected) => {
     expect(names(text)).toEqual(expected);
   });
 
-  it.each(['mike', 'jack', 'white bread', 'prime rib', 'ghost pepper wings', 'chipotle mayo', 'candy canes', 'monster cookie', 'kind of hungry'])(
+  it.each(['mike', 'jack', 'white bread', 'prime rib', 'ghost pepper wings', 'chipotle mayo', 'candy canes', 'monster cookie', 'kind of hungry', 'one bar of chocolate'])(
     'finds no brand in "%s"',
     (text) => {
       expect(names(text)).toEqual([]);
