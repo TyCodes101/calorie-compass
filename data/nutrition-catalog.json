@@ -391,6 +391,14 @@
       "brand": "Muscle Milk",
       "citation": "Muscle Milk branded nutrition reference",
       "notes": "Used for Phase 1/2 branded benchmark matching"
+    },
+    {
+      "id": "ensure_reference",
+      "name": "Ensure nutrition reference",
+      "sourceType": "GENERIC_REFERENCE",
+      "brand": "Ensure",
+      "citation": "Abbott Ensure product nutrition labels",
+      "notes": "Used for branded packaged food matching"
     }
   ],
   "foods": [
@@ -2661,6 +2669,49 @@
         "muscle milk protein shake",
         "musclemilk shake",
         "muscle milk shake"
+      ]
+    },
+    {
+      "id": "ensure_max_protein",
+      "canonicalName": "Ensure Max Protein Shake",
+      "brand": "Ensure",
+      "servingQuantity": 1,
+      "servingUnit": "bottle",
+      "calories": 150,
+      "protein": 30,
+      "carbs": 6,
+      "fat": 1.5,
+      "fiber": 1,
+      "sugar": 1,
+      "sodium": 330,
+      "sourceId": "ensure_reference",
+      "active": true,
+      "aliases": [
+        "ensure max protein",
+        "ensure max protein shake",
+        "ensure max"
+      ]
+    },
+    {
+      "id": "ensure_original",
+      "canonicalName": "Ensure Original Nutrition Shake",
+      "brand": "Ensure",
+      "servingQuantity": 1,
+      "servingUnit": "bottle",
+      "calories": 220,
+      "protein": 9,
+      "carbs": 33,
+      "fat": 6,
+      "fiber": 1,
+      "sugar": 15,
+      "sodium": 200,
+      "sourceId": "ensure_reference",
+      "active": true,
+      "aliases": [
+        "ensure",
+        "ensure original",
+        "ensure shake",
+        "ensure original vanilla"
       ]
     }
   ]

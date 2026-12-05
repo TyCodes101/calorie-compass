@@ -1,5 +1,7 @@
 // Small, deterministic fixes to a chat message before the meal pipeline reads it.
 
+import { getCatalogFoods } from '@/lib/nutrition/catalog';
+
 // Food emoji and the words they stand for. Counts use the unit people mean
 // ("🍕🍕" is two slices, not two pizzas).
 const foodEmoji: Record<string, { one: string; many: string }> = {
@@ -111,8 +113,21 @@ const foodShorthand: Array<[RegExp, string]> = [
   [/\bpb\s*(?:&|and|n)\s*j\b|\bpbj\b/gi, 'peanut butter and jelly sandwich'],
 ];
 
+// A message that is only a brand ("celsius", "ensure max protein") reads to the parser like a word, not
+// a food, and it asks what was meant. When the whole message is a known product's name, say what it is.
+function expandBareProductName(message: string) {
+  const bare = message.toLowerCase().replace(/[^a-z0-9&' ]+/g, ' ').replace(/^\s*(?:a|an|one|1|had|drank|ate)\s+/, '').replace(/\s+/g, ' ').trim();
+  if (!bare || bare.split(' ').length > 4) return message;
+  // Only names that carry the brand itself; "fries" or "protein shake" stay generic.
+  const food = getCatalogFoods().find((candidate) => candidate.brand
+    && ` ${bare.replace(/[^a-z0-9]+/g, ' ')} `.includes(` ${candidate.brand.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `)
+    && candidate.aliases.some((alias) => alias.toLowerCase() === bare));
+  if (!food || food.canonicalName.toLowerCase() === bare) return message;
+  return `1 ${food.servingUnit} of ${food.canonicalName}`;
+}
+
 export function expandFoodShorthand(message: string) {
   let expanded = message;
   for (const [pattern, phrase] of foodShorthand) expanded = expanded.replace(pattern, phrase);
-  return expanded;
+  return expandBareProductName(expanded);
 }
