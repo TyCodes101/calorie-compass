@@ -22,3 +22,21 @@ it('copies publisher numbers only when one product, serving and complete label a
   expect(reviewLegacy(catalog, [], [], snapshot([]))).toMatchObject([{ outcome: 'NOT_FOUND' }]);
   expect(reviewLegacy(catalog, [], [], null)).toMatchObject([{ outcome: 'NO_ACCESS' }]);
 });
+it('uses an identified USDA portion and preserves legacy nutrition inside rounding', () => {
+  const generic = { ...row, brand: null, servingGrams: undefined, canonicalName: 'Example cooked food', servingQuantity: 1, servingUnit: 'cup' };
+  const input = { ...catalog, foods: [generic] };
+  const publisherReceipt = { ...official.receipt, portionId: 75, gramWeight: 155, nutrientIds: { calories: 1008, protein: 1003, carbs: 1005, fat: 1004, fiber: 1079, sugar: 2000, sodium: 1093 }, dataType: 'Survey (FNDDS)' };
+  const candidate = { ...official, receipt: publisherReceipt, values: { ...values, calories: 105, protein: 5.5 } };
+  const derive = (matches) => reviewLegacy(input, [], [], {
+    completed: { foundation_food_json: {}, sr_legacy_food_json: {}, survey_food_json: {} }, matches: { test: matches },
+  });
+  expect(derive([candidate])).toMatchObject([{ outcome: 'CONFIRMED', differences: [], patch: { servingGrams: 155 } }]);
+  expect(derive([candidate])[0].patch.calories).toBeUndefined();
+  expect(derive([{ ...candidate, values: { ...values, calories: 135 } }])).toMatchObject([
+    { outcome: 'CORRECTED', differences: ['calories', 'servingGrams'], patch: { calories: 135 } },
+  ]);
+  expect(derive([candidate, { ...candidate, fdcId: 456, values: { ...values, calories: 155 } }])).toMatchObject([
+    { outcome: 'AMBIGUOUS' },
+  ]);
+  expect(derive([{ ...candidate, receipt: official.receipt }])).toMatchObject([{ outcome: 'AMBIGUOUS' }]);
+});

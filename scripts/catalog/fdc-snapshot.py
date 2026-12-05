@@ -13,6 +13,8 @@ from urllib.error import HTTPError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from fdc_portions import per_serving_evidence, restaurant_hits
+
 HOST = "fdc.nal.usda.gov"
 INDEX = f"https://{HOST}/download-datasets/"
 COLLECTIONS = {
@@ -150,9 +152,15 @@ def records_from_archive(archive_path, collection):
             yield from enumerate(ijson.items(handle, f"{collection}.item", use_float=True))
 
 
-def scan_archive(path, collection, kind, rows, matched, archive_sha, retrieved_at):
+def scan_archive(path, collection, kind, rows, matched, archive_sha, retrieved_at, rules, signatures, historical):
     by_name = {}
     for row in rows:
+        rule = rules.get(row["id"]) if kind == "generic" else None
+        if rule:
+            if collection in rule["collections"]:
+                for name in rule["names"]:
+                    by_name.setdefault(normalize(name), []).append(row)
+            continue
         name = normalize(row["canonicalName"])
         brand = normalize(row.get("brand"))
         for key in {name, name.removeprefix(brand + " ") if brand else name}:
@@ -161,21 +169,31 @@ def scan_archive(path, collection, kind, rows, matched, archive_sha, retrieved_a
     for index, record in records_from_archive(path, collection):
         seen += 1
         description = normalize(record.get("description"))
+        if collection in ("SRLegacyFoods", "SurveyFoods"):
+            historical.extend(restaurant_hits(record, signatures, normalize))
         for row in by_name.get(description, []):
-            if not exact_identity(row, record, kind):
+            rule = rules.get(row["id"]) if kind == "generic" else None
+            if not rule and not exact_identity(row, record, kind):
                 continue
-            values = branded_values(record) if kind == "branded" else generic_values(record)
+            prefix = f"$.{collection}[{index}]"
+            supporting = per_serving_evidence(record, rule, prefix, normalize) if rule else {}
+            values = (supporting.get("values") or {}) if rule else (
+                branded_values(record) if kind == "branded" else generic_values(record))
+            portion_matches = bool(supporting.get("portionId")) if rule else same_portion(row, record, kind)
             valid_values = all(isinstance(values.get(field), (float, int)) for field in BRANDED_FIELDS)
             fdc_id = record.get("fdcId")
             matched[row["id"]].append({
                 "fdcId": fdc_id, "description": record.get("description"),
-                "brandOwner": record.get("brandOwner"), "portionMatches": same_portion(row, record, kind),
+                "brandOwner": record.get("brandOwner"), "portionMatches": portion_matches,
+                "ambiguousPortion": supporting.get("ambiguousPortion", False),
                 "values": values if valid_values else None,
                 "receipt": {
                     "rowId": row["id"], "sourceUrl": f"https://{HOST}/food-details/{fdc_id}/nutrients",
                     "retrievedAt": retrieved_at, "documentSha256": archive_sha,
-                    "printedLine": f"$.{collection}[{index}]." + ("labelNutrients" if kind == "branded" else "foodNutrients"),
+                    "printedLine": supporting.get("portionPath") or prefix + (".labelNutrients" if kind == "branded" else ".foodNutrients"),
                     "parser": "usda-fdc-json-snapshot", "columns": list(BRANDED_FIELDS),
+                    "fdcId": fdc_id, "dataType": record.get("dataType") or collection,
+                    **{key: supporting[key] for key in ("portionId", "gramWeight", "nutrientIds", "nutrientPaths") if key in supporting},
                 },
             })
     if seen == 0:
@@ -205,6 +223,15 @@ def main():
     sources = {source["id"]: source for source in catalog["sources"]}
     foods = [row for row in catalog["foods"] if sources[row["sourceId"]]["sourceType"] != "OFFICIAL_RESTAURANT"]
     matched = {row["id"]: [] for row in foods}
+    metadata = Path(__file__).resolve().parents[2] / "data" / "restaurant-catalog"
+    rules = json.loads((metadata / "fdc-portion-rules.json").read_text(encoding="utf-8"))
+    registry = json.loads((metadata / "sources.json").read_text(encoding="utf-8"))["sources"]
+    signature_rows = json.loads((metadata / "signature-items.json").read_text(encoding="utf-8"))
+    top20 = [source for source in registry if source.get("inTop50")][:20]
+    restricted = {source["chain"]: source["aliases"] for source in top20 if source["status"] == "NO_ACCESS"}
+    signatures = [{**signature, "aliases": restricted[signature["chain"]]}
+                  for signature in signature_rows if signature["chain"] in restricted]
+    historical = []
 
     download = PublicDownloads()
     with download.open(INDEX) as response:
@@ -223,7 +250,7 @@ def main():
             archive = Path(directory) / "data.zip"
             try:
                 digest = archive_hash(download, url, archive)
-                count = scan_archive(archive, collection, kind, rows, matched, digest, retrieved_at)
+                count = scan_archive(archive, collection, kind, rows, matched, digest, retrieved_at, rules, signatures, historical)
             except HTTPError as error:
                 errors[key] = f"USDA HTTP {error.code}"
                 if error.code in (403, 429):
@@ -239,7 +266,7 @@ def main():
             print(f"{collection}: {count} publisher records scanned", flush=True)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps({"completed": completed, "errors": errors, "matches": matched}, indent=2) + "\n", encoding="utf-8")
+    args.out.write_text(json.dumps({"completed": completed, "errors": errors, "matches": matched, "historicalRestaurantMatches": historical}, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

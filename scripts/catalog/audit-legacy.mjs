@@ -64,16 +64,32 @@ function findFdcEvidence(row, snapshot) {
   const searched = row.brand ? completed.includes('branded_food_json')
     : ['foundation_food_json', 'sr_legacy_food_json', 'survey_food_json'].every((key) => completed.includes(key));
   const hasDocumentedServing = Boolean(row.servingGrams || row.servingUnit === 'g' || row.barcode);
-  const qualified = matched.filter((match) => hasDocumentedServing && match.portionMatches && match.values && Number.isSafeInteger(match.fdcId));
+  const publishedPortion = (match) => !row.brand && Number.isSafeInteger(match.receipt?.portionId)
+    && Number.isFinite(match.receipt?.gramWeight) && match.receipt.gramWeight > 0
+    && nutritionFields.every((field) => Number.isSafeInteger(match.receipt?.nutrientIds?.[field]));
+  const qualified = matched.filter((match) => (hasDocumentedServing || publishedPortion(match))
+    && match.portionMatches && match.values && Number.isSafeInteger(match.fdcId));
   const ids = matched.map(({ fdcId }) => fdcId).filter(Number.isSafeInteger);
   const url = ids.length === 1 ? `https://fdc.nal.usda.gov/food-details/${ids[0]}/nutrients` : fdcIndex;
   if (!searched) return unverified(row, 'NO_ACCESS', url, 'The required USDA publisher archives were unavailable or the audit was still pending.', ids);
   if (!matched.length) return unverified(row, 'NOT_FOUND', fdcIndex, 'No exact description and owner or GTIN pairing in the official snapshot.');
-  if (!hasDocumentedServing) return unverified(row, 'AMBIGUOUS', url, 'The legacy row lacks a serving weight or GTIN. A container or portion name alone cannot establish the same serving.', ids);
+  if (!hasDocumentedServing && !matched.some(publishedPortion)) return unverified(row, 'AMBIGUOUS', url, 'The legacy row and publisher record did not establish the same serving.', ids);
   if (qualified.length !== 1 || matched.length !== 1) {
     return unverified(row, 'AMBIGUOUS', url, 'The candidates did not establish one exact product and serving with every required printed nutrient.', ids);
   }
   const selected = qualified[0];
+  if (publishedPortion(selected)) {
+    const reported = selected.values;
+    const matchesRounding = Math.abs(reported.calories - row.calories) <= Math.max(10, row.calories * 0.05)
+      && ['protein', 'carbs', 'fat'].every((field) => Math.abs(reported[field] - row[field]) <= 1);
+    const patch = {
+      ...(matchesRounding ? {} : reported),
+      servingGrams: selected.receipt.gramWeight,
+    };
+    const evidence = paired(row, reported, patch, selected.receipt,
+      `FDC ${selected.fdcId} · ${selected.description} · USDA portion ${selected.receipt.portionId}`);
+    return matchesRounding ? { ...evidence, outcome: 'CONFIRMED', differences: [] } : evidence;
+  }
   return paired(row, selected.values, selected.values, selected.receipt, `FDC ${selected.fdcId} · ${selected.description}${selected.brandOwner ? ` · ${selected.brandOwner}` : ''}`);
 }
 

@@ -58,3 +58,9 @@ node scripts/catalog/land.mjs --apply
 ```
 
 The patch filters catalog rows using the original query before aliases, names or tokens are scored. A replay verifies that an AI rewrite naming In-N-Out does not authorize the generic words “French fries.” The in-place command checks the latest PR #96 head through GitHub and accepts it when merged or present in the draft branch's ancestry. The reviewed input hash still applies.
+
+## Next USDA archive review
+
+The previous Actions run covered Foundation, SR Legacy, FNDDS and Branded archives. Its matcher compared generic foods only when the catalog had a compatible 100 g reference. The continuation can now pair a reviewed description and preparation with a publisher portion and preserve the portion ID, nutrient IDs and JSON paths. Confirmed rows retain their existing nutrition within the requested rounding range. The test covers a correction, retention inside rounding, and ambiguity.
+
+The ready-to-run rules cover large eggs, cooked white rice, grilled chicken breast without skin, oatmeal cooked with water, and unsweetened almond milk. Banana, apple, corn on the cob, rice cake and bagel need a defensible size. Dry oats, cooked pasta, butter, bread, cheese, Greek yogurt, protein bars and whey powder need a definite preparation or product. No additional receipt has been established from the staged code. [USDA FoodData Central downloads](https://fdc.nal.usda.gov/download-datasets/)
