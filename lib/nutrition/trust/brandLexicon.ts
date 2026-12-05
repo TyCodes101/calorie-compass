@@ -146,7 +146,7 @@ const entries: BrandEntry[] = [
   { canonical: 'Snack Pack', aliases: ['snack pack', 'snackpack'], kind: 'packaged' },
   { canonical: 'Fiber One', aliases: ['fiber one', 'fibre one'], kind: 'packaged' },
   { canonical: 'Protein One', aliases: ['protein one'], kind: 'packaged' },
-  { canonical: 'ONE', aliases: ['one bar', 'one protein bar', 'one brands', 'one birthday cake'], kind: 'packaged', matchCanonical: false },
+  { canonical: 'ONE', aliases: ['one bar birthday cake', 'one protein bar birthday cake', 'one brands', 'one birthday cake'], kind: 'packaged', matchCanonical: false },
   { canonical: 'Oui', aliases: ['oui by yoplait', 'oui yogurt'], kind: 'packaged', matchCanonical: false },
   { canonical: 'Yoplait', aliases: ['yoplait'], kind: 'packaged' },
   { canonical: 'Nutter Butter', aliases: ['nutter butter', 'nutter butters'], kind: 'packaged' },
