@@ -47,7 +47,7 @@ import type { FoodIntelligenceUserData } from '@/lib/food-intelligence/engine';
 import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
-import { checkIdentity, foodIdentityViolations } from '@/lib/nutrition/trust/identityGate';
+import { checkIdentity } from '@/lib/nutrition/trust/identityGate';
 import { normalizeServingUnit as normalizeNutritionServingUnit, scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
 import { buildLearnedFoodItem, isLearnedFoodItem, type LearnedFood } from '@/lib/nutrition/learnedFoods';
 import { splitHomemadeDish } from '@/lib/nutrition/homemadeDishes';
