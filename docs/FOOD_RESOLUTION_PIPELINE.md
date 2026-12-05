@@ -99,3 +99,13 @@ Verify restaurant, branded, generic, modifier, typo, multi-item, correction, mac
 ## Known Limitations
 
 Homemade meals and unfamiliar foods can still require estimates or clarification. Provider freshness and restaurant coverage depend on available data sources; the pipeline prevents silent substitution but cannot guarantee perfect nutrition for every food.
+
+## December 5 draft verification
+
+The synced food-reliability branch passes lint, typecheck, all 4,405 tests, the 827-test accuracy gate, and the food release checks. The production build was verified with migrations disabled. Offline regressions cover both condiment substitutions, both Premier Protein brand collisions, the liquid USDA serving basis, and the unrequested Snickers Minis format. An exact mini request remains an estimate when the catalog has no label receipt.
+
+The prior live search measured 285 right, 85 empty and six critical across 376 queries. Two other sweep workflows overlapped that run. The available search log does not establish an Open Food Facts HTTP 429, so the cause of the higher empty count is unconfirmed. [Prior search run](https://github.com/TyCodes101/calorie-compass/actions/runs/47538213400/job/145730333469)
+
+A fresh live result requires an isolated preview. On the existing preview, external lookup caching can upsert data into the shared production database, and chat with a guest session can create an account there. The current result is offline verification.
+
+Phase 6 provider head-to-head remains deferred. The merge order is #96 first, then #102.
