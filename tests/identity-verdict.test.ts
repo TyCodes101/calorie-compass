@@ -6,6 +6,38 @@ import { brandConflict, checkIdentity } from '@/lib/nutrition/trust/identityGate
 
 const names = (text: string) => detectBrands(text).map((entry) => entry.canonical);
 
+it.each([
+  ['m&ms', 'mms', "M&M's"],
+  ["m & m's", 'mms', "M&M's"],
+  ['m and ms', 'mms', "M&M's"],
+  ['pay day bar', 'payday', 'Payday'],
+  ['reeses cups', 'reeses', "Reese's"],
+  ['bk whopper', 'burger king', 'Burger King'],
+  ['starbux pink drink', 'starbucks', 'Starbucks'],
+  ['sbux frapp', 'frappuccino', 'Starbucks'],
+  ['tacobell crunchwrap', 'taco bell', 'Taco Bell'],
+  ['chikfila nugs', 'nuggets', 'Chick-fil-A'],
+  ['dq blizzard', 'dairy queen', 'Dairy Queen'],
+  ['kk glazed donut', 'krispy kreme', 'Krispy Kreme'],
+  ['hashbrown mcdonalds', 'hash brown', "McDonald's"],
+  ['oj', 'orange juice', null],
+  ['pbj', 'peanut butter and jelly sandwich', null],
+  ['choc milk', 'chocolate milk', null],
+  ['big mak', 'big mac', null],
+  ['spagetti', 'spaghetti', null],
+  ['brekfast burito', 'breakfast burrito', null],
+  ['a&w root beer', 'a&w', 'A&W'],
+  ['h-e-b soda', 'h e b', 'H-E-B'],
+])('normalizes %s before provider lookup', (query, identity, brandHint) => {
+  const result = normalizeFoodQuery(query);
+  expect(result.searchText).toContain(identity);
+  expect(result.brandHint).toBe(brandHint);
+});
+
+it.each(['mike', 'jack', 'kk', 'canes'])('does not assign a brand to %s alone', (query) => {
+  expect(normalizeFoodQuery(query).brandHint).toBeNull();
+});
+
 it.each(brandLexicon)('passes $canonical to providers through its full name or longest alias', (brand) => {
   const term = brand.matchCanonical === false
     ? brand.aliases.reduce((longest, alias) => alias.length > longest.length ? alias : longest, '')

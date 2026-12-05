@@ -18,7 +18,7 @@ const quantityWords: Record<string, number> = {
 // otherwise we can accidentally drop meaningful add-ons like "baked potato with butter".
 // Preparation words are identity constraints, not conversational filler. Losing
 // "cooked" here allowed raw rice to outrank cooked rice downstream.
-const fillerRegex = /\b(?:which|that|are|is|were|was|they|them|the|a|an|my|had|ate|drank|log|add|track|please|snack|breakfast|lunch|dinner|with|and|for|about|around|roughly|like|or|did|have|i|it|no|not|actually|sorry|correction|meant|just|each|cal|cals|calorie|calories)\b/g;
+const fillerRegex = /\b(?:which|that|are|is|were|was|they|them|the|a|an|my|had|ate|drank|log|add|track|please|snack|breakfast(?!\s+burritos?\b)|lunch|dinner|with|and|for|about|around|roughly|like|or|did|have|i|it|no|not|actually|sorry|correction|meant|just|each|cal|cals|calorie|calories)\b/g;
 
 const compoundFoodDefinitions = [
   { pattern: /\bcottage cheese\b/, baseSearch: 'cottage cheese', matched: 'Cottage Cheese', unitHint: null },
@@ -63,13 +63,31 @@ function cleanupFreeText(text: string) {
     .replace(/\bcotaage\b/g, 'cottage')
     .replace(/\bcotage\b/g, 'cottage')
     .replace(/\bcottagee\b/g, 'cottage')
-    .replace(/\bm\s*[\/&]?\s*m'?s?\b/g, 'mms')
+    .replace(/\bm\s*(?:[\/&]|and)?\s*ms?\b/g, 'mms')
+    .replace(/\ba\s*(?:&|and)\s*w\b/g, 'a&w')
+    .replace(/\bbk\b/g, 'burger king')
+    .replace(/\b(?:sbux|starbux)\b/g, 'starbucks')
+    .replace(/\b(?:chikfila|chickfila|cfa)\b/g, 'chick fil a')
+    .replace(/\bdq\b/g, 'dairy queen')
+    .replace(/\bkk(?=\s+(?:(?:original|glazed)\s+)*(?:donuts?|doughnuts?)\b)/g, 'krispy kreme')
+    .replace(/\bpay day\b/g, 'payday')
+    .replace(/\bcracker jacks\b/g, 'cracker jack')
+    .replace(/\bbig mak\b/g, 'big mac')
+    .replace(/\bbrekfast\b/g, 'breakfast')
+    .replace(/\bburito\b/g, 'burrito')
+    .replace(/\bspagetti\b/g, 'spaghetti')
+    .replace(/\bhashbrowns?\b/g, 'hash brown')
+    .replace(/\b(?:nugs|nuggies)\b/g, 'nuggets')
+    .replace(/\bfrapp(?:e)?\b/g, 'frappuccino')
+    .replace(/\boj\b/g, 'orange juice')
+    .replace(/\b(?:pbj|pb\s*[&+]\s*j)\b/g, 'peanut butter and jelly sandwich')
+    .replace(/\bchoc milk\b/g, 'chocolate milk')
     .replace(/\bceasers\b/g, 'caesars')
     .replace(/\bcaesers\b/g, 'caesars')
     .replace(/\btacobell\b/g, 'taco bell')
     .replace(/\bmc\s*double\b/g, 'mcdouble')
     .replace(/\bmcdonalds?\b/g, 'mcdonalds')
-    .replace(/[^a-z0-9~\n]+/g, ' ')
+    .replace(/[^a-z0-9~&\n]+/g, ' ')
     .replace(/~/g, '.')
     .replace(/\s*\n\s*/g, '\n')
     .replace(/\s+/g, ' ')
@@ -387,10 +405,10 @@ function buildNormalizedSearchText(base: string, details: string[]) {
     .replace(/\b(\d+(?:\.\d+)?)\s*(?:g|gram|grams)\s+(?=[a-z])/g, '$1 ')
     .replace(/\b(\d+(?:\.\d+)?)\s*(?:piece|pieces)\s+(?=[a-z])/g, '$1 ')
     .replace(/\b\d+(?:\.\d+)?\s*[-–]\s*\d+(?:\.\d+)?\b/g, ' ')
-    .replace(fillerRegex, ' ')
+    .replace(fillerRegex, (word, offset: number, value: string) => word === 'a' && value.slice(offset + 1, offset + 3) === '&w' ? word : ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  return singularize(combined);
+  return singularize(combined.replace(/\bpeanut butter jelly sandwich\b/g, 'peanut butter and jelly sandwich'));
 }
 
 // Keep "of" until serving detection so "bowl of oatmeal" has an explicit
