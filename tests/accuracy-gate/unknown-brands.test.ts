@@ -29,6 +29,11 @@ const wrongTopMatches: Array<[string, string]> = [
   ['Nalley fat free', 'Organic Valley Lactose Free 2% Reduced Fat Milk'],
   ['Nutry Nuts milk choc', 'Cadbury Dairy Milk Fruit and Nut Chocolate Bar'],
   ['Golden Large Eggs', 'Goldhen Large Eggs Grade A'],
+  // Adversarial search sweep on the preview, Dec 2026.
+  ['nutter butter', 'Butter, NFS'],
+  ['prime rib', 'Beef, rib, small end (ribs 10-12), separable lean and fat, trimmed to 1/8" fat, prime, raw'],
+  ['spagetti', 'Morrisons free from spagetti'],
+  ['cobb salad', 'Signature Select Cobb Salad'],
 ];
 
 // The same rule must not cost the right product or a typo of a known brand.
@@ -40,6 +45,8 @@ const rightTopMatches: Array<[string, string]> = [
   ['150 g cooked lentils', 'Lentils, mature seeds, cooked, boiled'],
   ['silk almond creamer', 'Silk Almond Creamer Vanilla'],
   ['chiken nuggets', 'Chicken Nuggets'],
+  ['raw salmon', 'Fish, salmon, Atlantic, farmed, raw'],
+  ['cobb salad', 'Cobb salad, no dressing'],
 ];
 
 function provider(name: string): NutritionLookupProvider {

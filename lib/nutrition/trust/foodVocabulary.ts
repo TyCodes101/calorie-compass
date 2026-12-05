@@ -186,6 +186,8 @@ export function namedWordsInQuery(query: string, realWords?: ReadonlySet<string>
     if (word.length < 2 || isFoodWord(word)) return false;
     if (['and', 'with', 'the', 'of', 'in', 'for', 'one', 'my', 'some', 'by', 'to', 'on', 'or', 'no', 'not', 'without'].includes(word)) return false;
     const corrected = correctFoodQuery(word, realWords);
+    // "nutter butter": a "typo" of a word the person also typed correctly is a name, not a typo.
+    if (corrected && corrected.split(' ').some((part) => part !== word && tokens.includes(part))) return true;
     if (corrected && corrected.split(' ').every((part) => isFoodWord(part))) return false;
     return true;
   });

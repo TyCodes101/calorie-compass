@@ -1370,6 +1370,25 @@ function swapEditDistance(left: string, right: string) {
   return rows[left.length]![right.length]!;
 }
 
+function unaskedCrowdProduct(query: string, result: FoodSearchResult) {
+  if (result.sourceLabel !== 'Database match' || detectBrands(query).length) return false;
+  const typed = new Set(normalizeBrandText(query).trim().split(' '));
+  const said = (word: string) => typed.has(word) || typed.has(word.replace(/s$/, '')) || [...typed].some((t) => t.length >= 4 && swapEditDistance(t, word) <= 1);
+  // Brand words come before the food: the record's brand, and the name's words before the first word typed.
+  const nameWords = normalizeBrandText(result.name).trim().split(' ');
+  const firstTyped = nameWords.findIndex(said);
+  const prefix = firstTyped > 0 ? nameWords.slice(0, firstTyped).join(' ') : '';
+  return namedWordsInQuery(`${result.brand ?? ''} ${prefix}`).some((word) => !said(word));
+}
+
+const meatWords = /\b(?:beef|steak|rib|ribs|ribeye|sirloin|brisket|pork|chop|chops|chicken|turkey|lamb|veal|bison|venison|duck|salmon|tuna|cod|tilapia|shrimp|fish|ham|sausage|bacon)\b/;
+
+function rawMeatUnasked(query: string, result: FoodSearchResult) {
+  const name = normalizeSearchText(result.name);
+  const typed = normalizeSearchText(query);
+  return /\braw\b/.test(name) && !/\b(?:raw|uncooked|sashimi|poke|tartare|carpaccio)\b/.test(typed) && meatWords.test(name) && meatWords.test(typed);
+}
+
 function missingNamedWords(query: string, candidateText: string, realWords?: ReadonlySet<string>) {
   const named = namedWordsInQuery(query, realWords);
   if (!named.length) return [];
@@ -1495,6 +1514,17 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
     // not the name the person typed, so it is never a confident match.
     if (identityClean && !impossible && !genericBrand && missingNamedWords(queries[0]!, candidateText, realWords).length) {
       kept.push(flagForReview(result, 'This may not be the brand or product you named. Check it before saving.'));
+      continue;
+    }
+    // "cobb salad" or "spagetti" named no brand: one shopper-entered product ("Morrisons free from
+    // spagetti") can be offered, but not as the confident answer.
+    if (identityClean && !impossible && unaskedCrowdProduct(queries[0]!, result)) {
+      kept.push(flagForReview(result, "This is one store's product, not the general food. Check it before saving."));
+      continue;
+    }
+    // "prime rib" or "chicken breast" without "raw": a raw-weight record is not what most people weigh.
+    if (identityClean && !impossible && rawMeatUnasked(queries[0]!, result)) {
+      kept.push(flagForReview(result, 'This is raw meat. Use it only if you weighed it raw.'));
       continue;
     }
     if (identityClean && !impossible && genericBrand) {
