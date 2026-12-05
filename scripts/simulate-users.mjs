@@ -107,6 +107,8 @@ const summary = {
   clarified_ok: count('clarified_ok'),
   asked: count('asked'),
   wrong: count('wrong'),
+  // The worst outcome: a wrong food or portion shown as Verified or Matched. Target 0.
+  wrong_while_trusted: results.filter((result) => result.issues.some((issue) => ['PORTION_CONFIDENT', 'EXTRA_CONFIDENT'].includes(issue.code))).length,
   error: count('error'),
   issue_codes: codes,
 };
@@ -119,4 +121,9 @@ if (process.env.GITHUB_STEP_SUMMARY) {
     lines.push(`| ${result.user} | ${result.text.replace(/\|/g, '/')} | ${result.outcome} | ${result.issues.map((i) => `${i.code}: ${i.detail}`).join('; ').replace(/\|/g, '/')} |`);
   }
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join('\n')}\n`);
+}
+const maxTrustedWrong = Number(process.env.SIM_MAX_TRUSTED_WRONG ?? 0);
+if (summary.wrong_while_trusted > maxTrustedWrong) {
+  process.stdout.write(`SIMFAILED ${summary.wrong_while_trusted} meals wrong while labeled Verified or Matched\n`);
+  process.exitCode = 1;
 }

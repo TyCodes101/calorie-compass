@@ -114,7 +114,7 @@ if (sweep === 'all' || sweep === 'search') {
   const confidentWrong = summary.issue_codes.WRONG_CONFIDENT ?? 0;
   const searchErrors = summary.outcomes.error ?? 0;
   const searchEmpty = summary.outcomes.empty ?? 0;
-  if (confidentWrong > limit('SWEEP_MAX_CONFIDENT_WRONG', 5)) failures.push(`search: ${confidentWrong} confidently wrong`);
+  if (confidentWrong > limit('SWEEP_MAX_CONFIDENT_WRONG', 0)) failures.push(`search: ${confidentWrong} wrong while shown as a confident match`);
   if (searchErrors > limit('SWEEP_MAX_ERRORS', 10)) failures.push(`search: ${searchErrors} HTTP errors`);
   // Open Food Facts rate-limits under sweep load, so empties get a generous ceiling.
   if (searchEmpty > limit('SWEEP_MAX_EMPTY', 110)) failures.push(`search: ${searchEmpty} empty`);
@@ -172,6 +172,9 @@ if (sweep === 'all' || sweep === 'chat') {
   const summary = tally(results);
   process.stdout.write(`SWEEPCHATSUMMARY ${JSON.stringify(summary)}\n`);
   const chatWrong = summary.outcomes.wrong ?? 0;
+  const chatTrustedWrong = results.filter((r) => r.issues.some((issue) => ['PORTION_CONFIDENT', 'EXTRA_CONFIDENT', 'WRONG_CONFIDENT'].includes(issue.code))).length;
+  process.stdout.write(`SWEEPCHATTRUSTEDWRONG ${chatTrustedWrong}\n`);
+  if (chatTrustedWrong > limit('SWEEP_MAX_CHAT_TRUSTED_WRONG', 0)) failures.push(`chat: ${chatTrustedWrong} wrong while labeled Verified or Matched`);
   const chatErrors = summary.outcomes.error ?? 0;
   if (chatWrong > limit('SWEEP_MAX_CHAT_WRONG', 6)) failures.push(`chat: ${chatWrong} wrong`);
   if (chatErrors > limit('SWEEP_MAX_ERRORS', 10)) failures.push(`chat: ${chatErrors} HTTP errors`);
