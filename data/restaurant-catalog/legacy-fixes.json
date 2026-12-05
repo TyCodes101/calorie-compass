@@ -1,0 +1,2009 @@
+{
+  "catalogRef": "25e24f80937634de71d8e189c2bc620012241796",
+  "counts": {
+    "CONFIRMED": 1,
+    "CORRECTED": 1,
+    "NOT_ON_MENU": 0,
+    "NO_ACCESS": 117,
+    "AMBIGUOUS": 0,
+    "NOT_FOUND": 0
+  },
+  "usda": {
+    "completed": {},
+    "errors": {}
+  },
+  "entries": [
+    {
+      "rowId": "chipotle_white_rice",
+      "name": "Chipotle white rice",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 210,
+        "protein": 4,
+        "carbs": 40,
+        "fat": 4,
+        "fiber": 1,
+        "sugar": 0,
+        "sodium": 350
+      },
+      "sourceUrl": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf",
+      "reason": "2026-12-05. The permission-to-use section limits the services to personal, noncommercial use and restricts copying or distribution."
+    },
+    {
+      "rowId": "chipotle_chicken",
+      "name": "Chipotle chicken",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 180,
+        "protein": 32,
+        "carbs": 1,
+        "fat": 7,
+        "fiber": 0,
+        "sugar": 0,
+        "sodium": 310
+      },
+      "sourceUrl": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf",
+      "reason": "2026-12-05. The permission-to-use section limits the services to personal, noncommercial use and restricts copying or distribution."
+    },
+    {
+      "rowId": "chipotle_steak",
+      "name": "Chipotle steak",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 150,
+        "protein": 21,
+        "carbs": 1,
+        "fat": 6,
+        "fiber": 0,
+        "sugar": 0,
+        "sodium": 530
+      },
+      "sourceUrl": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf",
+      "reason": "2026-12-05. The permission-to-use section limits the services to personal, noncommercial use and restricts copying or distribution."
+    },
+    {
+      "rowId": "chipotle_cheese",
+      "name": "Chipotle cheese",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 110,
+        "protein": 6,
+        "carbs": 1,
+        "fat": 8,
+        "fiber": 0,
+        "sugar": 0,
+        "sodium": 185
+      },
+      "sourceUrl": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf",
+      "reason": "2026-12-05. The permission-to-use section limits the services to personal, noncommercial use and restricts copying or distribution."
+    },
+    {
+      "rowId": "chipotle_corn_salsa",
+      "name": "Chipotle corn salsa",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 80,
+        "protein": 3,
+        "carbs": 16,
+        "fat": 1,
+        "fiber": 3,
+        "sugar": 4,
+        "sodium": 330
+      },
+      "sourceUrl": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf",
+      "reason": "2026-12-05. The permission-to-use section limits the services to personal, noncommercial use and restricts copying or distribution."
+    },
+    {
+      "rowId": "chipotle_lettuce",
+      "name": "Chipotle lettuce",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 5,
+        "protein": 0,
+        "carbs": 1,
+        "fat": 0,
+        "fiber": 1,
+        "sugar": 0,
+        "sodium": 5
+      },
+      "sourceUrl": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf",
+      "reason": "2026-12-05. The permission-to-use section limits the services to personal, noncommercial use and restricts copying or distribution."
+    },
+    {
+      "rowId": "chipotle_green_salsa",
+      "name": "Chipotle tomatillo green salsa",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 15,
+        "protein": 0,
+        "carbs": 3,
+        "fat": 0,
+        "fiber": 1,
+        "sugar": 1,
+        "sodium": 260
+      },
+      "sourceUrl": "https://www.chipotle.com/content/dam/chipotle/menu/nutrition/US-Nutrition-Facts-Paper-Menu-3-2025.pdf",
+      "reason": "2026-12-05. The permission-to-use section limits the services to personal, noncommercial use and restricts copying or distribution."
+    },
+    {
+      "rowId": "starbucks_bacon_gouda",
+      "name": "Starbucks Bacon Gouda Sandwich",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 360,
+        "protein": 18,
+        "carbs": 35,
+        "fat": 17,
+        "fiber": 1,
+        "sugar": 2,
+        "sodium": 760
+      },
+      "sourceUrl": "https://www.starbucks.com/menu",
+      "reason": "2026-12-05. Acceptable use restricts technology that accesses site content outside provided means. Menu nutrition is item-level."
+    },
+    {
+      "rowId": "starbucks_latte_tall",
+      "name": "Starbucks Caffe Latte Tall",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 150,
+        "protein": 10,
+        "carbs": 14,
+        "fat": 6,
+        "fiber": 0,
+        "sugar": 14,
+        "sodium": 115
+      },
+      "sourceUrl": "https://www.starbucks.com/menu",
+      "reason": "2026-12-05. Acceptable use restricts technology that accesses site content outside provided means. Menu nutrition is item-level."
+    },
+    {
+      "rowId": "starbucks_latte_grande",
+      "name": "Starbucks Caffe Latte Grande",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 190,
+        "protein": 13,
+        "carbs": 18,
+        "fat": 7,
+        "fiber": 0,
+        "sugar": 18,
+        "sodium": 150
+      },
+      "sourceUrl": "https://www.starbucks.com/menu",
+      "reason": "2026-12-05. Acceptable use restricts technology that accesses site content outside provided means. Menu nutrition is item-level."
+    },
+    {
+      "rowId": "starbucks_latte_venti",
+      "name": "Starbucks Caffe Latte Venti",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 250,
+        "protein": 17,
+        "carbs": 24,
+        "fat": 9,
+        "fiber": 0,
+        "sugar": 24,
+        "sodium": 200
+      },
+      "sourceUrl": "https://www.starbucks.com/menu",
+      "reason": "2026-12-05. Acceptable use restricts technology that accesses site content outside provided means. Menu nutrition is item-level."
+    },
+    {
+      "rowId": "starbucks_caramel_macchiato_grande",
+      "name": "Starbucks Caramel Macchiato Grande",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 250,
+        "protein": 10,
+        "carbs": 35,
+        "fat": 7,
+        "fiber": 0,
+        "sugar": 33,
+        "sodium": 150
+      },
+      "sourceUrl": "https://www.starbucks.com/menu",
+      "reason": "2026-12-05. Acceptable use restricts technology that accesses site content outside provided means. Menu nutrition is item-level."
+    },
+    {
+      "rowId": "chickfila_sandwich",
+      "name": "Chick-fil-A Chicken Sandwich",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 420,
+        "protein": 29,
+        "carbs": 41,
+        "fat": 16,
+        "fiber": 1,
+        "sugar": 6,
+        "sodium": 1470
+      },
+      "sourceUrl": "https://www.chick-fil-a.com/nutrition-allergens",
+      "reason": "2026-12-05. The US terms page did not expose the operative access text in the review. Authorization is unconfirmed."
+    },
+    {
+      "rowId": "chickfila_nuggets_8",
+      "name": "Chick-fil-A Nuggets 8 Count",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 250,
+        "protein": 25,
+        "carbs": 11,
+        "fat": 12,
+        "fiber": 0,
+        "sugar": 1,
+        "sodium": 760
+      },
+      "sourceUrl": "https://www.chick-fil-a.com/nutrition-allergens",
+      "reason": "2026-12-05. The US terms page did not expose the operative access text in the review. Authorization is unconfirmed."
+    },
+    {
+      "rowId": "chickfila_grilled_nuggets_8",
+      "name": "Chick-fil-A Grilled Nuggets 8 Count",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 130,
+        "protein": 25,
+        "carbs": 1,
+        "fat": 3,
+        "fiber": 0,
+        "sugar": 1,
+        "sodium": 440
+      },
+      "sourceUrl": "https://www.chick-fil-a.com/nutrition-allergens",
+      "reason": "2026-12-05. The US terms page did not expose the operative access text in the review. Authorization is unconfirmed."
+    },
+    {
+      "rowId": "chickfila_nuggets_12",
+      "name": "Chick-fil-A Nuggets 12 Count",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 380,
+        "protein": 40,
+        "carbs": 16,
+        "fat": 17,
+        "fiber": 0,
+        "sugar": 1,
+        "sodium": 1820
+      },
+      "sourceUrl": "https://www.chick-fil-a.com/nutrition-allergens",
+      "reason": "2026-12-05. The US terms page did not expose the operative access text in the review. Authorization is unconfirmed."
+    },
+    {
+      "rowId": "chickfila_waffle_fries",
+      "name": "Chick-fil-A Waffle Fries",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 420,
+        "protein": 5,
+        "carbs": 45,
+        "fat": 24,
+        "fiber": 5,
+        "sugar": 1,
+        "sodium": 240
+      },
+      "sourceUrl": "https://www.chick-fil-a.com/nutrition-allergens",
+      "reason": "2026-12-05. The US terms page did not expose the operative access text in the review. Authorization is unconfirmed."
+    },
+    {
+      "rowId": "mcdonalds_mcdouble",
+      "name": "McDonald's McDouble",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 390,
+        "protein": 22,
+        "carbs": 33,
+        "fat": 20,
+        "fiber": 2,
+        "sugar": 7,
+        "sodium": 920
+      },
+      "sourceUrl": "https://www.mcdonalds.com/us/en-us/mcdonalds-app/nutrition.html",
+      "reason": "2026-12-05. Online Services §9(8) disallows unauthorized automated access or extraction."
+    },
+    {
+      "rowId": "mcdonalds_cheeseburger",
+      "name": "McDonald's Cheeseburger",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 300,
+        "protein": 15,
+        "carbs": 33,
+        "fat": 13,
+        "fiber": 2,
+        "sugar": 7,
+        "sodium": 720
+      },
+      "sourceUrl": "https://www.mcdonalds.com/us/en-us/mcdonalds-app/nutrition.html",
+      "reason": "2026-12-05. Online Services §9(8) disallows unauthorized automated access or extraction."
+    },
+    {
+      "rowId": "mcdonalds_fries",
+      "name": "McDonald's Fries",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 320,
+        "protein": 4,
+        "carbs": 43,
+        "fat": 15,
+        "fiber": 4,
+        "sugar": 0,
+        "sodium": 260
+      },
+      "sourceUrl": "https://www.mcdonalds.com/us/en-us/mcdonalds-app/nutrition.html",
+      "reason": "2026-12-05. Online Services §9(8) disallows unauthorized automated access or extraction."
+    },
+    {
+      "rowId": "mcdonalds_soft_drink",
+      "name": "McDonald's Soft Drink",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 210,
+        "protein": 0,
+        "carbs": 58,
+        "fat": 0,
+        "fiber": 0,
+        "sugar": 57,
+        "sodium": 20
+      },
+      "sourceUrl": "https://www.mcdonalds.com/us/en-us/mcdonalds-app/nutrition.html",
+      "reason": "2026-12-05. Online Services §9(8) disallows unauthorized automated access or extraction."
+    },
+    {
+      "rowId": "generic_large_egg",
+      "name": "Large egg",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 70,
+        "protein": 6,
+        "carbs": 0.6,
+        "fat": 5,
+        "fiber": 0,
+        "sugar": 0.2,
+        "sodium": 70
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "generic_cooked_white_rice",
+      "name": "Cooked white rice",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 200,
+        "protein": 4,
+        "carbs": 44,
+        "fat": 0.4,
+        "fiber": 0.6,
+        "sugar": 0.1,
+        "sodium": 0
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "generic_grilled_chicken_breast",
+      "name": "Grilled chicken breast",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 47,
+        "protein": 8.8,
+        "carbs": 0,
+        "fat": 1,
+        "fiber": 0,
+        "sugar": 0,
+        "sodium": 25
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "generic_cooked_pasta",
+      "name": "Cooked pasta",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 220,
+        "protein": 8,
+        "carbs": 43,
+        "fat": 1.3,
+        "fiber": 2.5,
+        "sugar": 1.3,
+        "sodium": 1
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "generic_oats",
+      "name": "Dry oats",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 150,
+        "protein": 5,
+        "carbs": 27,
+        "fat": 3,
+        "fiber": 4,
+        "sugar": 1,
+        "sodium": 0
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "generic_oatmeal_cooked",
+      "name": "Oatmeal, cooked with water",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 166,
+        "protein": 5.9,
+        "carbs": 28,
+        "fat": 3.6,
+        "fiber": 4,
+        "sugar": 0.6,
+        "sodium": 9
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "generic_banana",
+      "name": "Banana",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 105,
+        "protein": 1.3,
+        "carbs": 27,
+        "fat": 0.4,
+        "fiber": 3.1,
+        "sugar": 14,
+        "sodium": 1
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "generic_apple",
+      "name": "Apple",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 95,
+        "protein": 0.5,
+        "carbs": 25,
+        "fat": 0.3,
+        "fiber": 4.4,
+        "sugar": 19,
+        "sodium": 2
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "generic_corn_on_the_cob",
+      "name": "Corn on the cob",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 90,
+        "protein": 3,
+        "carbs": 19,
+        "fat": 1,
+        "fiber": 2,
+        "sugar": 6,
+        "sodium": 15
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "generic_butter",
+      "name": "Butter",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 102,
+        "protein": 0,
+        "carbs": 0,
+        "fat": 12,
+        "fiber": 0,
+        "sugar": 0,
+        "sodium": 91
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "generic_rice_cake",
+      "name": "Rice cake",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 35,
+        "protein": 0.7,
+        "carbs": 7.3,
+        "fat": 0.3,
+        "fiber": 0.3,
+        "sugar": 0,
+        "sodium": 15
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "generic_bagel",
+      "name": "Bagel",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 250,
+        "protein": 9,
+        "carbs": 49,
+        "fat": 1.5,
+        "fiber": 2,
+        "sugar": 6,
+        "sodium": 450
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "generic_protein_bar",
+      "name": "Protein bar",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 200,
+        "protein": 20,
+        "carbs": 23,
+        "fat": 7,
+        "fiber": 8,
+        "sugar": 4,
+        "sodium": 210
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "generic_greek_yogurt",
+      "name": "Greek yogurt",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 100,
+        "protein": 17,
+        "carbs": 6,
+        "fat": 0,
+        "fiber": 0,
+        "sugar": 6,
+        "sodium": 65
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "generic_whey_protein",
+      "name": "Whey protein",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 120,
+        "protein": 24,
+        "carbs": 3,
+        "fat": 1.5,
+        "fiber": 0,
+        "sugar": 1,
+        "sodium": 120
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "generic_almond_milk",
+      "name": "Unsweetened almond milk",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 30,
+        "protein": 1,
+        "carbs": 1,
+        "fat": 2.5,
+        "fiber": 0,
+        "sugar": 0,
+        "sodium": 170
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "generic_bread",
+      "name": "Bread",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 90,
+        "protein": 3,
+        "carbs": 17,
+        "fat": 1,
+        "fiber": 1,
+        "sugar": 1,
+        "sodium": 160
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "generic_cheese",
+      "name": "Cheese",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 80,
+        "protein": 5,
+        "carbs": 1,
+        "fat": 6,
+        "fiber": 0,
+        "sugar": 0,
+        "sodium": 180
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "chickfila_waffle_fries_large",
+      "name": "Chick-fil-A Waffle Potato Fries Large",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 550,
+        "protein": 7,
+        "carbs": 64,
+        "fat": 27,
+        "fiber": 6,
+        "sugar": 1,
+        "sodium": 420
+      },
+      "sourceUrl": "https://www.chick-fil-a.com/nutrition-allergens",
+      "reason": "2026-12-05. The US terms page did not expose the operative access text in the review. Authorization is unconfirmed."
+    },
+    {
+      "rowId": "pandaexpress_orange_chicken",
+      "name": "Panda Express Orange Chicken",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 560,
+        "protein": 19,
+        "carbs": 63,
+        "fat": 25,
+        "fiber": 1,
+        "sugar": 24,
+        "sodium": 1000
+      },
+      "sourceUrl": "https://www.pandaexpress.com/nutritioninformation",
+      "reason": "2026-12-05. The acceptable-use section prohibits data mining, robots and similar services extraction."
+    },
+    {
+      "rowId": "pandaexpress_fried_rice",
+      "name": "Panda Express Fried Rice",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 610,
+        "protein": 15,
+        "carbs": 109,
+        "fat": 13,
+        "fiber": 3,
+        "sugar": 2,
+        "sodium": 810
+      },
+      "sourceUrl": "https://www.pandaexpress.com/nutritioninformation",
+      "reason": "2026-12-05. The acceptable-use section prohibits data mining, robots and similar services extraction."
+    },
+    {
+      "rowId": "pandaexpress_beijing_beef",
+      "name": "Panda Express Beijing Beef",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 470,
+        "protein": 13,
+        "carbs": 46,
+        "fat": 26,
+        "fiber": 2,
+        "sugar": 24,
+        "sodium": 660
+      },
+      "sourceUrl": "https://www.pandaexpress.com/nutritioninformation",
+      "reason": "2026-12-05. The acceptable-use section prohibits data mining, robots and similar services extraction."
+    },
+    {
+      "rowId": "pandaexpress_chow_mein",
+      "name": "Panda Express Chow Mein",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 520,
+        "protein": 14,
+        "carbs": 89,
+        "fat": 12,
+        "fiber": 5,
+        "sugar": 11,
+        "sodium": 1040
+      },
+      "sourceUrl": "https://www.pandaexpress.com/nutritioninformation",
+      "reason": "2026-12-05. The acceptable-use section prohibits data mining, robots and similar services extraction."
+    },
+    {
+      "rowId": "subway_turkey_6in",
+      "name": "Subway Turkey 6-Inch",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 280,
+        "protein": 18,
+        "carbs": 46,
+        "fat": 4,
+        "fiber": 5,
+        "sugar": 7,
+        "sodium": 760
+      },
+      "sourceUrl": "https://media.subway.com/dam/urn:aaid:aem:2278372c-147b-42f2-8edc-7d8d94d1f07e/original/as/us-nutrition-en.pdf",
+      "reason": "2026-12-05. The public nutrition index links to the PDF. The operative US terms could not be opened beyond the indexed excerpt."
+    },
+    {
+      "rowId": "subway_italian_bmt_6in",
+      "name": "Subway Italian B.M.T. 6-Inch",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 410,
+        "protein": 20,
+        "carbs": 46,
+        "fat": 16,
+        "fiber": 5,
+        "sugar": 8,
+        "sodium": 1260
+      },
+      "sourceUrl": "https://media.subway.com/dam/urn:aaid:aem:2278372c-147b-42f2-8edc-7d8d94d1f07e/original/as/us-nutrition-en.pdf",
+      "reason": "2026-12-05. The public nutrition index links to the PDF. The operative US terms could not be opened beyond the indexed excerpt."
+    },
+    {
+      "rowId": "subway_italian_bmt_footlong",
+      "name": "Subway Italian B.M.T. Footlong",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 820,
+        "protein": 40,
+        "carbs": 92,
+        "fat": 32,
+        "fiber": 10,
+        "sugar": 16,
+        "sodium": 2520
+      },
+      "sourceUrl": "https://media.subway.com/dam/urn:aaid:aem:2278372c-147b-42f2-8edc-7d8d94d1f07e/original/as/us-nutrition-en.pdf",
+      "reason": "2026-12-05. The public nutrition index links to the PDF. The operative US terms could not be opened beyond the indexed excerpt."
+    },
+    {
+      "rowId": "subway_meatball_marinara_6in",
+      "name": "Subway Meatball Marinara 6-Inch",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 460,
+        "protein": 20,
+        "carbs": 56,
+        "fat": 20,
+        "fiber": 7,
+        "sugar": 9,
+        "sodium": 1180
+      },
+      "sourceUrl": "https://media.subway.com/dam/urn:aaid:aem:2278372c-147b-42f2-8edc-7d8d94d1f07e/original/as/us-nutrition-en.pdf",
+      "reason": "2026-12-05. The public nutrition index links to the PDF. The operative US terms could not be opened beyond the indexed excerpt."
+    },
+    {
+      "rowId": "subway_meatball_marinara_footlong",
+      "name": "Subway Meatball Marinara Footlong",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 920,
+        "protein": 40,
+        "carbs": 112,
+        "fat": 40,
+        "fiber": 14,
+        "sugar": 18,
+        "sodium": 2360
+      },
+      "sourceUrl": "https://media.subway.com/dam/urn:aaid:aem:2278372c-147b-42f2-8edc-7d8d94d1f07e/original/as/us-nutrition-en.pdf",
+      "reason": "2026-12-05. The public nutrition index links to the PDF. The operative US terms could not be opened beyond the indexed excerpt."
+    },
+    {
+      "rowId": "tacobell_crunchy_taco",
+      "name": "Taco Bell Crunchy Taco",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 170,
+        "protein": 8,
+        "carbs": 13,
+        "fat": 9,
+        "fiber": 3,
+        "sugar": 1,
+        "sodium": 310
+      },
+      "sourceUrl": "https://www.tacobell.com/nutrition/info",
+      "reason": "2026-12-05. The operative terms were not available in the logged-out text. The nutrition interface is embedded."
+    },
+    {
+      "rowId": "tacobell_soft_taco",
+      "name": "Taco Bell Soft Taco",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 180,
+        "protein": 9,
+        "carbs": 18,
+        "fat": 8,
+        "fiber": 3,
+        "sugar": 1,
+        "sodium": 500
+      },
+      "sourceUrl": "https://www.tacobell.com/nutrition/info",
+      "reason": "2026-12-05. The operative terms were not available in the logged-out text. The nutrition interface is embedded."
+    },
+    {
+      "rowId": "wendys_spicy_chicken_sandwich",
+      "name": "Wendy's Spicy Chicken Sandwich",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 490,
+        "protein": 28,
+        "carbs": 49,
+        "fat": 21,
+        "fiber": 2,
+        "sugar": 6,
+        "sodium": 1080
+      },
+      "sourceUrl": "https://www.wendys.com/nutrition-allergens",
+      "reason": "2026-12-05. The US terms page returned a shell. Public US nutrition is linked through the ordering menu."
+    },
+    {
+      "rowId": "wendys_baconator",
+      "name": "Wendy's Baconator",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 960,
+        "protein": 57,
+        "carbs": 36,
+        "fat": 66,
+        "fiber": 1,
+        "sugar": 7,
+        "sodium": 1540
+      },
+      "sourceUrl": "https://www.wendys.com/nutrition-allergens",
+      "reason": "2026-12-05. The US terms page returned a shell. Public US nutrition is linked through the ordering menu."
+    },
+    {
+      "rowId": "wendys_jr_bacon_cheeseburger",
+      "name": "Wendy's Jr. Bacon Cheeseburger",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 370,
+        "protein": 18,
+        "carbs": 26,
+        "fat": 23,
+        "fiber": 1,
+        "sugar": 5,
+        "sodium": 650
+      },
+      "sourceUrl": "https://www.wendys.com/nutrition-allergens",
+      "reason": "2026-12-05. The US terms page returned a shell. Public US nutrition is linked through the ordering menu."
+    },
+    {
+      "rowId": "cava_grilled_chicken",
+      "name": "CAVA Grilled Chicken",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 240,
+        "protein": 28,
+        "carbs": 2,
+        "fat": 13,
+        "fiber": 0,
+        "sugar": 0,
+        "sodium": 440
+      },
+      "sourceUrl": "https://cava.com/nutrition",
+      "reason": "2026-12-05. The candidate terms route could not be verified. The official page provides a customizable nutrition interface."
+    },
+    {
+      "rowId": "panera_mac_cheese",
+      "name": "Panera Mac and Cheese",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 480,
+        "protein": 17,
+        "carbs": 40,
+        "fat": 28,
+        "fiber": 2,
+        "sugar": 7,
+        "sodium": 1160
+      },
+      "sourceUrl": "https://www.panerabread.com/content/dam/panerabread/documents/c10-26-nutrition-guide.pdf",
+      "reason": "2026-12-05. The acceptable-use and license clauses prohibit scraping, crawling and similar extraction."
+    },
+    {
+      "rowId": "fairlife_protein_shake",
+      "name": "Fairlife Nutrition Plan Shake",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 150,
+        "protein": 30,
+        "carbs": 4,
+        "fat": 3,
+        "fiber": 1,
+        "sugar": 2,
+        "sodium": 190
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "corepower_protein_shake",
+      "name": "Fairlife Core Power 26g Protein Shake",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 170,
+        "protein": 26,
+        "carbs": 8,
+        "fat": 3.5,
+        "fiber": 1,
+        "sugar": 7,
+        "sodium": 250
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "premier_protein_shake",
+      "name": "Premier Protein Shake",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 160,
+        "protein": 30,
+        "carbs": 5,
+        "fat": 3,
+        "fiber": 1,
+        "sugar": 1,
+        "sodium": 230
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "snickers_minis",
+      "name": "Snickers Minis Chocolate Candy Bar",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 43.33,
+        "protein": 0.67,
+        "carbs": 5.67,
+        "fat": 2,
+        "fiber": 0,
+        "sugar": 4.67,
+        "sodium": 21.67
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "quest_cookies_cream",
+      "name": "Quest Cookies & Cream Protein Bar",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 190,
+        "protein": 21,
+        "carbs": 22,
+        "fat": 8,
+        "fiber": 13,
+        "sugar": 1,
+        "sodium": 290
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "premier_protein_chocolate",
+      "name": "Premier Protein Chocolate Shake",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 160,
+        "protein": 30,
+        "carbs": 4,
+        "fat": 3,
+        "fiber": 2,
+        "sugar": 1,
+        "sodium": 230
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "quest_protein_bar",
+      "name": "Quest Protein Bar",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 200,
+        "protein": 20,
+        "carbs": 22,
+        "fat": 8,
+        "fiber": 14,
+        "sugar": 1,
+        "sodium": 210
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "quest_chocolate_chip_cookie",
+      "name": "Quest Chocolate Chip Cookie",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 250,
+        "protein": 15,
+        "carbs": 19,
+        "fat": 17,
+        "fiber": 11,
+        "sugar": 1,
+        "sodium": 220
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "gatorade_bottle",
+      "name": "Gatorade",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 140,
+        "protein": 0,
+        "carbs": 36,
+        "fat": 0,
+        "fiber": 0,
+        "sugar": 34,
+        "sodium": 270
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "celsius_energy_drink",
+      "name": "Celsius Energy Drink",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 10,
+        "protein": 0,
+        "carbs": 2,
+        "fat": 0,
+        "fiber": 0,
+        "sugar": 0,
+        "sodium": 10
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "coke_zero_can",
+      "name": "Coke Zero",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 0,
+        "protein": 0,
+        "carbs": 0,
+        "fat": 0,
+        "fiber": 0,
+        "sugar": 0,
+        "sodium": 40
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "diet_coke_can",
+      "name": "Diet Coke",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 0,
+        "protein": 0,
+        "carbs": 0,
+        "fat": 0,
+        "fiber": 0,
+        "sugar": 0,
+        "sodium": 40
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "oikos_triple_zero_yogurt",
+      "name": "Oikos Triple Zero Greek Yogurt",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 90,
+        "protein": 15,
+        "carbs": 7,
+        "fat": 0,
+        "fiber": 6,
+        "sugar": 5,
+        "sodium": 65
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "quaker_rice_cakes",
+      "name": "Quaker Rice Cakes",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 35,
+        "protein": 1,
+        "carbs": 7,
+        "fat": 0.3,
+        "fiber": 0.3,
+        "sugar": 0,
+        "sodium": 15
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "quaker_white_cheddar_rice_cakes",
+      "name": "Quaker White Cheddar Rice Cakes",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 55,
+        "protein": 1,
+        "carbs": 11,
+        "fat": 1.5,
+        "fiber": 0.3,
+        "sugar": 1,
+        "sodium": 180
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "traderjoes_zero_sugar_sour_gummy_worms",
+      "name": "Trader Joe's Zero Sugar Sour Gummy Worms",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 120,
+        "protein": 0,
+        "carbs": 34,
+        "fat": 0,
+        "fiber": 0,
+        "sugar": 0,
+        "sodium": 15
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "corepower_elite_42g",
+      "name": "Fairlife Core Power Elite 42g Protein Shake",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 230,
+        "protein": 42,
+        "carbs": 8,
+        "fat": 3.5,
+        "fiber": 1,
+        "sugar": 7,
+        "sodium": 260
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "tacobell_spicy_potato_soft_taco",
+      "name": "Taco Bell Spicy Potato Soft Taco",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 240,
+        "protein": 5,
+        "carbs": 29,
+        "fat": 12,
+        "fiber": 2,
+        "sugar": 2,
+        "sodium": 500
+      },
+      "sourceUrl": "https://www.tacobell.com/nutrition/info",
+      "reason": "2026-12-05. The operative terms were not available in the logged-out text. The nutrition interface is embedded."
+    },
+    {
+      "rowId": "mcdonalds_mcchicken",
+      "name": "McDonald's McChicken",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 400,
+        "protein": 14,
+        "carbs": 39,
+        "fat": 21,
+        "fiber": 2,
+        "sugar": 5,
+        "sodium": 560
+      },
+      "sourceUrl": "https://www.mcdonalds.com/us/en-us/mcdonalds-app/nutrition.html",
+      "reason": "2026-12-05. Online Services §9(8) disallows unauthorized automated access or extraction."
+    },
+    {
+      "rowId": "mcdonalds_big_mac",
+      "name": "McDonald's Big Mac",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 590,
+        "protein": 25,
+        "carbs": 46,
+        "fat": 34,
+        "fiber": 3,
+        "sugar": 9,
+        "sodium": 1050
+      },
+      "sourceUrl": "https://www.mcdonalds.com/us/en-us/mcdonalds-app/nutrition.html",
+      "reason": "2026-12-05. Online Services §9(8) disallows unauthorized automated access or extraction."
+    },
+    {
+      "rowId": "mcdonalds_nuggets_10",
+      "name": "McDonald's Chicken McNuggets 10 Piece",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 410,
+        "protein": 23,
+        "carbs": 26,
+        "fat": 24,
+        "fiber": 2,
+        "sugar": 0,
+        "sodium": 850
+      },
+      "sourceUrl": "https://www.mcdonalds.com/us/en-us/mcdonalds-app/nutrition.html",
+      "reason": "2026-12-05. Online Services §9(8) disallows unauthorized automated access or extraction."
+    },
+    {
+      "rowId": "subway_turkey_footlong",
+      "name": "Subway Turkey Footlong",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 560,
+        "protein": 36,
+        "carbs": 92,
+        "fat": 8,
+        "fiber": 10,
+        "sugar": 14,
+        "sodium": 1520
+      },
+      "sourceUrl": "https://media.subway.com/dam/urn:aaid:aem:2278372c-147b-42f2-8edc-7d8d94d1f07e/original/as/us-nutrition-en.pdf",
+      "reason": "2026-12-05. The public nutrition index links to the PDF. The operative US terms could not be opened beyond the indexed excerpt."
+    },
+    {
+      "rowId": "raisingcanes_caniac_combo",
+      "name": "Raising Cane's Caniac Combo",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 1790,
+        "protein": 89,
+        "carbs": 129,
+        "fat": 104,
+        "fiber": 12,
+        "sugar": 17,
+        "sodium": 3120
+      },
+      "sourceUrl": "https://www.raisingcanes.com/full-menu",
+      "reason": "2026-12-05. Acceptable use subsection (h) prohibits scraping and copying service data."
+    },
+    {
+      "rowId": "dominos_pepperoni_pizza_slice",
+      "name": "Domino's Pepperoni Pizza Slice",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 300,
+        "protein": 12,
+        "carbs": 34,
+        "fat": 13,
+        "fiber": 2,
+        "sugar": 3,
+        "sodium": 700
+      },
+      "sourceUrl": "https://www.dominos.com/en/pages/content/nutritional/nutrition",
+      "reason": "2026-12-05. The candidate corporate terms route could not be verified. No automated access approved."
+    },
+    {
+      "rowId": "pizzahut_pepperoni_pizza_slice",
+      "name": "Pizza Hut Pepperoni Pizza Slice",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 300,
+        "protein": 13,
+        "carbs": 34,
+        "fat": 13,
+        "fiber": 2,
+        "sugar": 3,
+        "sodium": 710
+      },
+      "sourceUrl": "https://www.pizzahut.com/c/content/nutrition",
+      "reason": "2026-12-05. The privacy center did not expose the operative terms in the retrieved text."
+    },
+    {
+      "rowId": "burgerking_whopper",
+      "name": "Burger King Whopper",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 670,
+        "protein": 31,
+        "carbs": 54,
+        "fat": 40,
+        "fiber": 3,
+        "sugar": 13,
+        "sodium": 1170
+      },
+      "sourceUrl": "https://help.bk.com/hc/en-us/articles/36913083446935-Where-can-I-view-the-nutrition-and-allergen-information-for-Burger-King-menu-items",
+      "reason": "2026-12-05. The terms route did not expose the access clauses in logged-out text. The help page points to Nutrition Explorer."
+    },
+    {
+      "rowId": "arbys_classic_roast_beef",
+      "name": "Arby's Classic Roast Beef Sandwich",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 360,
+        "protein": 23,
+        "carbs": 37,
+        "fat": 14,
+        "fiber": 2,
+        "sugar": 5,
+        "sodium": 970
+      },
+      "sourceUrl": "https://www.arbys.com/nutrition/",
+      "reason": "2026-12-05. The terms require express written permission for robots, scrapers, crawlers and other automated tools."
+    },
+    {
+      "rowId": "whitecastle_original_slider",
+      "name": "White Castle Original Slider",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 140,
+        "protein": 7,
+        "carbs": 16,
+        "fat": 7,
+        "fiber": 1,
+        "sugar": 2,
+        "sodium": 380
+      },
+      "sourceUrl": "https://whitecastle.com/about-us/restaurant-menu-nutrition-information",
+      "reason": "2026-12-05. The interactive restaurant nutrition page was located. No operative website access clause was confirmed."
+    },
+    {
+      "rowId": "popeyes_chicken_sandwich",
+      "name": "Popeyes Chicken Sandwich",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 700,
+        "protein": 28,
+        "carbs": 50,
+        "fat": 42,
+        "fiber": 2,
+        "sugar": 8,
+        "sodium": 1440
+      },
+      "sourceUrl": "https://www.popeyes.com/content/dam/popeyes/non-product/other/nutrition_facts.pdf",
+      "reason": "2026-12-05. The terms route did not expose its clauses in the logged-out review. The PDF's currency is also unconfirmed."
+    },
+    {
+      "rowId": "dunkin_latte_medium",
+      "name": "Dunkin' Medium Latte",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 170,
+        "protein": 10,
+        "carbs": 18,
+        "fat": 6,
+        "fiber": 0,
+        "sugar": 18,
+        "sodium": 135
+      },
+      "sourceUrl": "https://www.dunkindonuts.com/nutrition/",
+      "reason": "2026-12-05. The DD/BR Online Services license limits use to personal, noncommercial purposes and restricts saving site material."
+    },
+    {
+      "rowId": "kfc_famous_bowl",
+      "name": "KFC Famous Bowl",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 740,
+        "protein": 26,
+        "carbs": 81,
+        "fat": 35,
+        "fiber": 6,
+        "sugar": 4,
+        "sodium": 2350
+      },
+      "sourceUrl": "https://www.kfc.com/",
+      "reason": "2026-12-05. No eligible official-domain US nutrition document was found. The interactive guide is externally hosted."
+    },
+    {
+      "rowId": "fiveguys_cheeseburger",
+      "name": "Five Guys Cheeseburger",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 980,
+        "protein": 47,
+        "carbs": 40,
+        "fat": 55,
+        "fiber": 2,
+        "sugar": 9,
+        "sodium": 1050
+      },
+      "sourceUrl": "https://www.fiveguys.com/wp-content/uploads/2025/07/five-guys-us-nutrition-allergen-guide-english-1-final.pdf",
+      "reason": "2026-12-05. The digital services restrictions expressly forbid page scraping, robots and spiders."
+    },
+    {
+      "rowId": "jerseymikes_turkey_sub_regular",
+      "name": "Jersey Mike's Turkey Sub Regular",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 540,
+        "protein": 35,
+        "carbs": 62,
+        "fat": 18,
+        "fiber": 4,
+        "sugar": 7,
+        "sodium": 1600
+      },
+      "sourceUrl": "https://www.jerseymikes.com/menu/nutrition",
+      "reason": "2026-12-05. The restrictions forbid robots and systematic monitoring or copying without prior written consent."
+    },
+    {
+      "rowId": "quest_bbq_protein_chips",
+      "name": "Quest BBQ Protein Chips",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 140,
+        "protein": 19,
+        "carbs": 5,
+        "fat": 5,
+        "fiber": 1,
+        "sugar": 1,
+        "sodium": 340
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "quest_nacho_cheese_protein_chips",
+      "name": "Quest Nacho Cheese Protein Chips",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 140,
+        "protein": 18,
+        "carbs": 5,
+        "fat": 5,
+        "fiber": 1,
+        "sugar": 1,
+        "sodium": 350
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "cheetos_flamin_hot_crunchy",
+      "name": "Cheetos Crunchy Flamin' Hot",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 170,
+        "protein": 2,
+        "carbs": 15,
+        "fat": 11,
+        "fiber": 1,
+        "sugar": 1,
+        "sodium": 250
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "lays_classic_potato_chips",
+      "name": "Lay's Classic Potato Chips",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 160,
+        "protein": 2,
+        "carbs": 15,
+        "fat": 10,
+        "fiber": 1,
+        "sugar": 1,
+        "sodium": 140
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "oreo_cookies",
+      "name": "Oreo Cookies",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 160,
+        "protein": 1,
+        "carbs": 25,
+        "fat": 7,
+        "fiber": 1,
+        "sugar": 14,
+        "sodium": 130
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "david_sunflower_seeds",
+      "name": "David Sunflower Seeds",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 190,
+        "protein": 7,
+        "carbs": 7,
+        "fat": 15,
+        "fiber": 3,
+        "sugar": 1,
+        "sodium": 1860
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "chobani_strawberry_greek_yogurt",
+      "name": "Chobani Greek Yogurt Strawberry",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 120,
+        "protein": 11,
+        "carbs": 16,
+        "fat": 0,
+        "fiber": 0,
+        "sugar": 15,
+        "sodium": 65
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "kodiak_protein_pancake_mix",
+      "name": "Kodiak Cakes Protein Pancake Mix",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 190,
+        "protein": 14,
+        "carbs": 30,
+        "fat": 2,
+        "fiber": 5,
+        "sugar": 3,
+        "sodium": 380
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "dr_pepper_zero",
+      "name": "Dr Pepper Zero",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 0,
+        "protein": 0,
+        "carbs": 0,
+        "fat": 0,
+        "fiber": 0,
+        "sugar": 0,
+        "sodium": 55
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "doritos_nacho_cheese",
+      "name": "Doritos Nacho Cheese",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 150,
+        "protein": 2,
+        "carbs": 18,
+        "fat": 8,
+        "fiber": 1,
+        "sugar": 1,
+        "sodium": 210
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "goldfish_crackers",
+      "name": "Goldfish Crackers",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 140,
+        "protein": 3,
+        "carbs": 20,
+        "fat": 5,
+        "fiber": 1,
+        "sugar": 0,
+        "sodium": 250
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "barebells_protein_bar",
+      "name": "Barebells Protein Bar",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 200,
+        "protein": 20,
+        "carbs": 20,
+        "fat": 7,
+        "fiber": 3,
+        "sugar": 1,
+        "sodium": 200
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "legendary_protein_pastry",
+      "name": "Legendary Foods Protein Pastry",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 180,
+        "protein": 20,
+        "carbs": 24,
+        "fat": 8,
+        "fiber": 9,
+        "sugar": 1,
+        "sodium": 380
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "pure_protein_bar",
+      "name": "Pure Protein Bar",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 200,
+        "protein": 20,
+        "carbs": 17,
+        "fat": 6,
+        "fiber": 1,
+        "sugar": 2,
+        "sodium": 180
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "nature_valley_granola_bar",
+      "name": "Nature Valley Granola Bar",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 190,
+        "protein": 4,
+        "carbs": 29,
+        "fat": 7,
+        "fiber": 2,
+        "sugar": 11,
+        "sodium": 140
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "poptarts_frosted_strawberry",
+      "name": "Pop-Tarts Frosted Strawberry",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 190,
+        "protein": 2,
+        "carbs": 36,
+        "fat": 5,
+        "fiber": 1,
+        "sugar": 16,
+        "sodium": 170
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "cheezit_original",
+      "name": "Cheez-It Original",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 150,
+        "protein": 3,
+        "carbs": 17,
+        "fat": 8,
+        "fiber": 1,
+        "sugar": 0,
+        "sodium": 230
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "clif_bar_chocolate_chip",
+      "name": "Clif Bar Chocolate Chip",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 250,
+        "protein": 10,
+        "carbs": 43,
+        "fat": 5,
+        "fiber": 5,
+        "sugar": 17,
+        "sodium": 190
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "rxbar_chocolate_sea_salt",
+      "name": "RXBAR Chocolate Sea Salt",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 210,
+        "protein": 12,
+        "carbs": 23,
+        "fat": 9,
+        "fiber": 5,
+        "sugar": 13,
+        "sodium": 310
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "muscle_milk_protein_shake",
+      "name": "Muscle Milk Protein Shake",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 160,
+        "protein": 25,
+        "carbs": 9,
+        "fat": 3,
+        "fiber": 5,
+        "sugar": 0,
+        "sodium": 200
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "ensure_max_protein",
+      "name": "Ensure Max Protein Shake",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 150,
+        "protein": 30,
+        "carbs": 6,
+        "fat": 1.5,
+        "fiber": 1,
+        "sugar": 1,
+        "sodium": 330
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "ensure_original",
+      "name": "Ensure Original Nutrition Shake",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 220,
+        "protein": 9,
+        "carbs": 33,
+        "fat": 6,
+        "fiber": 1,
+        "sugar": 15,
+        "sodium": 200
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "cinnabon_classic_roll",
+      "name": "Cinnabon Classic Roll",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 880,
+        "protein": 12,
+        "carbs": 129,
+        "fat": 37,
+        "fiber": 2,
+        "sugar": 61,
+        "sodium": 1150
+      },
+      "sourceUrl": "https://www.cinnabon.com/-/media/cinnabon/nutrition/nutritional-guide-domestic-042025.pdf?d=20250630T084309Z&v=1",
+      "reason": "2026-12-05. The access license is for personal use. The restrictions section also requires written permission to capture or exploit materials."
+    },
+    {
+      "rowId": "cinnabon_minibon",
+      "name": "Cinnabon MiniBon Roll",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 350,
+        "protein": 5,
+        "carbs": 52,
+        "fat": 15,
+        "fiber": 1,
+        "sugar": 24,
+        "sodium": 350
+      },
+      "sourceUrl": "https://www.cinnabon.com/-/media/cinnabon/nutrition/nutritional-guide-domestic-042025.pdf?d=20250630T084309Z&v=1",
+      "reason": "2026-12-05. The access license is for personal use. The restrictions section also requires written permission to capture or exploit materials."
+    },
+    {
+      "rowId": "in_n_out_double_double",
+      "name": "In-N-Out Double-Double",
+      "outcome": "CONFIRMED",
+      "before": {
+        "calories": 610,
+        "protein": 34,
+        "carbs": 42,
+        "fat": 34,
+        "fiber": 2,
+        "sugar": 9,
+        "sodium": 1670
+      },
+      "after": {
+        "calories": 610,
+        "protein": 34,
+        "carbs": 42,
+        "fat": 34,
+        "fiber": 2,
+        "sugar": 9,
+        "sodium": 1670
+      },
+      "differences": [],
+      "reason": "Named menu pairing: In-N-Out Double-Double w/Onion",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "receipt": {
+        "rowId": "in_n_out_double_double",
+        "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+        "retrievedAt": "2026-12-05",
+        "documentSha256": "4dbbc648e524ee501fe7ea7bbfabd4eaf0add91dddc3e4e0b0afab68c24ace02",
+        "printedLine": "Double-Double® w/Onion                                 287                       610                      310                                 34                         15                        0                 110                     1670                          42                           2                          9                 34",
+        "parser": "pdftotext-layout",
+        "columns": [
+          "servingGrams",
+          "calories",
+          null,
+          "fat",
+          null,
+          null,
+          null,
+          "sodium",
+          "carbs",
+          "fiber",
+          "sugar",
+          "protein"
+        ]
+      },
+      "patch": {
+        "calories": 610,
+        "protein": 34,
+        "carbs": 42,
+        "fat": 34,
+        "fiber": 2,
+        "sugar": 9,
+        "sodium": 1670,
+        "servingGrams": 287
+      },
+      "candidateId": "in_n_out_double_double_w_onion"
+    },
+    {
+      "rowId": "in_n_out_double_double_protein_style",
+      "name": "In-N-Out Double-Double Protein Style",
+      "outcome": "CORRECTED",
+      "before": {
+        "calories": 460,
+        "protein": 30,
+        "carbs": 12,
+        "fat": 32,
+        "fiber": 2,
+        "sugar": 4,
+        "sodium": 1390
+      },
+      "after": {
+        "calories": 460,
+        "protein": 30,
+        "carbs": 12,
+        "fat": 32,
+        "fiber": 2,
+        "sugar": 7,
+        "sodium": 1390
+      },
+      "differences": [
+        "sugar"
+      ],
+      "reason": "Named menu pairing: In-N-Out Double-Double w/Onion Protein Style (Bun replaced with Lettuce)",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "receipt": {
+        "rowId": "in_n_out_double_double_protein_style",
+        "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+        "retrievedAt": "2026-12-05",
+        "documentSha256": "4dbbc648e524ee501fe7ea7bbfabd4eaf0add91dddc3e4e0b0afab68c24ace02",
+        "printedLine": "Protein Style® (Bun replaced with Lettuce)             289                      460                       290                                 32                         15                        0                 110                    1390                           12                           2                          7                 30",
+        "parser": "pdftotext-layout",
+        "columns": [
+          "servingGrams",
+          "calories",
+          null,
+          "fat",
+          null,
+          null,
+          null,
+          "sodium",
+          "carbs",
+          "fiber",
+          "sugar",
+          "protein"
+        ]
+      },
+      "patch": {
+        "calories": 460,
+        "protein": 30,
+        "carbs": 12,
+        "fat": 32,
+        "fiber": 2,
+        "sugar": 7,
+        "sodium": 1390,
+        "servingGrams": 289
+      },
+      "candidateId": "in_n_out_double_double_w_onion_protein_style_bun_replaced_with_lettuce"
+    },
+    {
+      "rowId": "shake_shack_single_shackburger",
+      "name": "Shake Shack ShackBurger Single",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 500,
+        "protein": 29,
+        "carbs": 26,
+        "fat": 30,
+        "fiber": 0,
+        "sugar": 6,
+        "sodium": 1250
+      },
+      "sourceUrl": "https://shakeshack.com/sites/default/files/2026-01/_Master%20Nut%20%26%20Allergen%201.6.26.pdf",
+      "reason": "2026-12-05. The permitted-use clause expressly prohibits page scraping, robots and spiders."
+    },
+    {
+      "rowId": "shake_shack_double_shackburger",
+      "name": "Shake Shack ShackBurger Double",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 760,
+        "protein": 51,
+        "carbs": 27,
+        "fat": 48,
+        "fiber": 0,
+        "sugar": 6,
+        "sodium": 2280
+      },
+      "sourceUrl": "https://shakeshack.com/sites/default/files/2026-01/_Master%20Nut%20%26%20Allergen%201.6.26.pdf",
+      "reason": "2026-12-05. The permitted-use clause expressly prohibits page scraping, robots and spiders."
+    },
+    {
+      "rowId": "kind_dark_chocolate_nuts_sea_salt",
+      "name": "KIND Dark Chocolate Nuts & Sea Salt Bar",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 190,
+        "protein": 6,
+        "carbs": 16,
+        "fat": 15,
+        "fiber": 7,
+        "sugar": 5,
+        "sodium": 140
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    },
+    {
+      "rowId": "cracker_jack_original_bag",
+      "name": "Cracker Jack Original Caramel Coated Popcorn & Peanuts",
+      "outcome": "NO_ACCESS",
+      "before": {
+        "calories": 120,
+        "protein": 2,
+        "carbs": 23,
+        "fat": 2,
+        "fiber": 1,
+        "sugar": 14,
+        "sodium": 70
+      },
+      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
+      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+    }
+  ]
+}
