@@ -87,6 +87,7 @@ export type FoodSearchProviderDiagnostic = {
 };
 
 export type FoodSearchDiagnostics = {
+  hasSearchableIdentity: boolean;
   query: string;
   normalizedQuery: string;
   queryVariants: string[];
@@ -871,6 +872,7 @@ function logFoodSearchDebug(message: string, metadata?: Record<string, unknown>)
 
 export function createFoodSearchDiagnostics(query: string): FoodSearchDiagnostics {
   return {
+    hasSearchableIdentity: false,
     query: query.slice(0, 180),
     normalizedQuery: query.slice(0, 180),
     queryVariants: [],
@@ -1636,6 +1638,7 @@ export async function buildFoodSearchResponse(
   const query = input.query.trim();
   const deterministicQuery = normalizeFoodQuery(query);
   const diagnostics = options?.diagnostics;
+  if (diagnostics) diagnostics.hasSearchableIdentity = Boolean(deterministicQuery.searchText);
   const cache: FoodSearchCacheState = {
     resolverHit: false,
     rankingHit: false,
@@ -1735,6 +1738,11 @@ export async function buildFoodSearchResponse(
     resolver?.normalizedQuery ?? '',
     ...(resolver?.aliases ?? []),
   ], results).slice(0, 10);
+
+  if (diagnostics) {
+    diagnostics.mergedCandidateCount = combinedResults.length;
+    diagnostics.finalCandidateCount = results.length;
+  }
 
   if (!results.length && resolver?.shouldAskClarification && resolver.clarificationQuestion) {
     return {

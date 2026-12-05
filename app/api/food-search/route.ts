@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 
 import { getCustomFoods } from '@/lib/custom-foods';
@@ -9,6 +10,14 @@ import { guardRoute } from '@/lib/rate-limit/route';
 import { limits } from '@/lib/rate-limit/config';
 import { startTiming } from '@/lib/observability/timing';
 import { apiFailure } from '@/lib/observability/log';
+
+function allowsSweepDiagnostics(request: Request) {
+  const token = process.env.SWEEP_DIAGNOSTICS_TOKEN;
+  const supplied = request.headers.get('x-sweep-diagnostics');
+  if (process.env.VERCEL_ENV !== 'preview' || !token || !supplied) return false;
+  const digest = (value: string) => createHash('sha256').update(value).digest();
+  return timingSafeEqual(digest(token), digest(supplied));
+}
 
 export async function GET(request: Request) {
   const query = new URL(request.url).searchParams.get('q')?.trim() ?? '';
@@ -46,8 +55,9 @@ export async function GET(request: Request) {
       resolveQuery: async (input: { rawQuery: string }) => (await allowAi() ? defaultResolveQuery(input) : null),
       rankCandidates: async (input: Parameters<typeof defaultRankCandidates>[0]) => (await allowAi() ? defaultRankCandidates(input) : null),
     };
-    const debugEnabled = process.env.NODE_ENV !== 'production' && process.env.FOOD_SEARCH_DEBUG === '1';
-    const diagnostics = debugEnabled ? createFoodSearchDiagnostics(query) : undefined;
+    const debugEnabled = !process.env.VERCEL_ENV && process.env.NODE_ENV !== 'production' && process.env.FOOD_SEARCH_DEBUG === '1';
+    const sweepDiagnostics = allowsSweepDiagnostics(request);
+    const diagnostics = debugEnabled || sweepDiagnostics ? createFoodSearchDiagnostics(query) : undefined;
     const [customFoods, reusableMeals] = await timing.data(() => Promise.all([
       getCustomFoods(),
       getReusableMealLibrary(),
@@ -61,6 +71,20 @@ export async function GET(request: Request) {
       recentMeals: reusableMeals.recentMeals,
     }, { search: { diagnostics, ai } });
     const finalized = { ...response, results: finalizeSearchResults(response.results) };
+    if (sweepDiagnostics && diagnostics) {
+      return NextResponse.json({
+        ...finalized,
+        pipeline_debug: {
+          normalized: diagnostics.hasSearchableIdentity,
+          providers: diagnostics.providers.map(({ provider, outcome, candidateCount, httpStatus }) => ({
+            provider, outcome, candidateCount, httpStatus,
+          })),
+          mergedCandidateCount: diagnostics.mergedCandidateCount,
+          rejectedCandidateCount: diagnostics.mergedCandidateCount - finalized.results.length,
+          finalCandidateCount: finalized.results.length,
+        },
+      }, { headers: { 'Cache-Control': 'private, no-store' } });
+    }
     return NextResponse.json(diagnostics ? { ...finalized, pipeline_debug: diagnostics } : finalized);
   } catch {
     return apiFailure('/api/food-search');

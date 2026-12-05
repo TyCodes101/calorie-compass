@@ -3,6 +3,7 @@
 // Usage: SIM_BASE_URL=https://<deployment> SWEEP=search|chat|all node scripts/sweep-adversarial.mjs
 import { chatCases, gradeChat, gradeSearch, hasSearchReleaseFailure, searchCases } from '../tests/fixtures/adversarial-food-queries.mjs';
 import { gradeMeal } from '../tests/fixtures/simulated-users.mjs';
+import baseline from '../tests/fixtures/search-coverage-baseline.json' with { type: 'json' };
 
 const baseUrl = (process.env.SIM_BASE_URL ?? '').trim().replace(/\/$/, '');
 if (!baseUrl) {
@@ -11,6 +12,10 @@ if (!baseUrl) {
 }
 const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim();
 const sweep = (process.env.SWEEP ?? 'all').trim();
+const preview = new URL(baseUrl);
+const diagnosticsToken = preview.protocol === 'https:' && /^calorie-compass-[a-z0-9]+-tyler-cox-s-projects1\.vercel\.app$/.test(preview.hostname)
+  ? process.env.SWEEP_DIAGNOSTICS_TOKEN?.trim()
+  : undefined;
 const concurrency = Number(process.env.SIM_CONCURRENCY ?? 4);
 // Food Search spends AI budget per request (20 per user per minute). Pace searches like a person
 // so results reflect the normal AI-assisted path, not the rate-limited fallback.
@@ -40,7 +45,9 @@ async function call(path, init) {
   let waited = 0;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      const response = await fetch(`${baseUrl}${path}`, { ...init, headers: headers(Boolean(init?.body)), signal: AbortSignal.timeout(45_000) });
+      const requestHeaders = headers(Boolean(init?.body));
+      if (diagnosticsToken && path.startsWith('/api/food-search?')) requestHeaders['x-sweep-diagnostics'] = diagnosticsToken;
+      const response = await fetch(`${baseUrl}${path}`, { ...init, headers: requestHeaders, redirect: 'error', signal: AbortSignal.timeout(45_000) });
       const setCookie = response.headers.get('set-cookie');
       if (setCookie && !cookie) cookie = setCookie.split(';')[0];
       if (response.status === 429 && waited < 240_000) {
@@ -97,7 +104,9 @@ if (sweep === 'all' || sweep === 'search') {
       return out;
     }, Promise.resolve([]))
     : pool(jobs, run));
-  const results = await searchPool(searchCases, async (testCase) => {
+  const failingQueries = new Set(baseline.map(({ q }) => q));
+  const cases = process.env.SWEEP_ONLY === 'failing' ? searchCases.filter(({ q }) => failingQueries.has(q)) : searchCases;
+  const results = await searchPool(cases, async (testCase) => {
     const { body, error, status } = await call(`/api/food-search?q=${encodeURIComponent(testCase.q)}`);
     const grade = body ? gradeSearch(testCase, body) : { outcome: 'error', issues: [{ code: 'HTTP', detail: error ?? `status ${status}` }], results: [] };
     const record = {

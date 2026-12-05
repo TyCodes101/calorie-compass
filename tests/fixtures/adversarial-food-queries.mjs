@@ -625,7 +625,23 @@ function confidentResult(result) {
   return /\bverified$/i.test(result.sourceLabel ?? '') || (!result.estimated && !result.needsReview && result.sourceLabel !== 'Estimated');
 }
 
-const searchReleaseFailures = new Set(['FALSE_CONFIDENT', 'IMPOSSIBLE_MACROS', 'NONSENSE_MATCH', 'WRONG_CONFIDENT', 'KCAL_CONFIDENT', 'LABEL']);
+function honestlyUncertain(result) {
+  return /^(?:estimated|needs review)$/i.test(result.sourceLabel ?? '') && (result.estimated === true || result.needsReview === true);
+}
+
+const searchReleaseFailures = new Set(['FALSE_CONFIDENT', 'IMPOSSIBLE_MACROS', 'NONSENSE_MATCH', 'WRONG_CONFIDENT', 'KCAL_CONFIDENT', 'LABEL', 'WRONG_TOP_BADGED', 'FUZZY_IDENTITY']);
+
+function emptySearchIssue(debug) {
+  if (!debug) return { code: 'EMPTY', detail: 'no results; preview diagnostics unavailable' };
+  if (debug.normalized === false) return { code: 'EMPTY_NORMALIZATION', detail: 'no searchable identity' };
+  if (debug.mergedCandidateCount > 0) return { code: 'EMPTY_ALL_GATED', detail: 'no eligible candidates remained' };
+  const failed = debug.providers?.filter((provider) => provider.outcome === 'failed') ?? [];
+  if (failed.length) return {
+    code: 'EMPTY_PROVIDER_FAILED',
+    detail: failed.map(({ provider, httpStatus }) => httpStatus ? `${provider} (${httpStatus})` : provider).join(', '),
+  };
+  return { code: 'EMPTY_NO_CANDIDATES', detail: 'no provider returned any candidates' };
+}
 
 export function hasSearchReleaseFailure(grade) {
   return grade.issues.some(({ code }) => searchReleaseFailures.has(code));
@@ -661,10 +677,14 @@ export function gradeSearch(testCase, response) {
     if (results.some(confidentResult) && !issues.length) issues.push({ code: 'NONSENSE_MATCH', detail: `${results[0].name} (${results[0].sourceLabel})` });
     return { outcome: critical ? 'wrong' : 'right', issues, results };
   }
-  if (!results.length) return { outcome: 'empty', issues: [{ code: 'EMPTY', detail: 'no results' }], results };
+  if (!results.length) return { outcome: 'empty', issues: [emptySearchIssue(response?.pipeline_debug)], results };
 
   const top = results[0];
   if (!want.test(resultText(top))) {
+    if (!honestlyUncertain(top)) issues.push({ code: 'WRONG_TOP_BADGED', detail: `${top.name} (${top.sourceLabel})` });
+    if (/^elote$/i.test(testCase.q) && /\belite\b/i.test(resultText(top))) {
+      issues.push({ code: 'FUZZY_IDENTITY', detail: 'elote was matched to Elite' });
+    }
     const buried = results.slice(1, 5).findIndex((result) => want.test(resultText(result)));
     if (buried >= 0) {
       issues.push({ code: 'BURIED', detail: `right food at #${buried + 2}; top was ${top.name} (${top.sourceLabel})` });
