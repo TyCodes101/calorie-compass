@@ -6877,6 +6877,8 @@ const newFoodCueRegex = /\b(?:also|plus|added|had a|had some|ate a|ate some|and 
 function findPortionSizeUpCue(message: string, items: ParsedFoodItem[]): { factor: number; targetIndex: number | null } | null {
   const normalized = stripEmotionalPreface(message).toLowerCase().trim();
   if (!normalized || normalized.split(/\s+/).length > 10 || /\d/.test(normalized) || newFoodCueRegex.test(normalized)) return null;
+  // "it wasn't a big plate" denies the size, so leave the meal alone.
+  if (/\b(?:not|wasn'?t|isn'?t|weren'?t|never|no|nothing|hardly)\b|n't\b/.test(normalized)) return null;
   const strong = sizeUpRegex.test(normalized);
   const moderate = !strong && moderateSizeUpRegex.test(normalized);
   if (!strong && !moderate) return null;
@@ -6895,8 +6897,13 @@ function findPortionSizeUpCue(message: string, items: ParsedFoodItem[]): { facto
 
 function scaleItemForPortionCue(item: ParsedFoodItem, factor: number): ParsedFoodItem {
   const round = (value: number) => Number((value * factor).toFixed(1));
+  // The portion grows with its nutrition, so a later serving edit scales from the same food.
   return {
     ...item,
+    quantity: Number((item.quantity * factor).toFixed(2)),
+    userQuantity: item.userQuantity != null ? Number((item.userQuantity * factor).toFixed(2)) : item.userQuantity,
+    normalizedGrams: item.normalizedGrams != null ? Math.round(item.normalizedGrams * factor) : item.normalizedGrams,
+    normalizedOunces: item.normalizedOunces != null ? Number((item.normalizedOunces * factor).toFixed(2)) : item.normalizedOunces,
     calories: Math.round(item.calories * factor),
     protein: round(item.protein),
     carbs: round(item.carbs),

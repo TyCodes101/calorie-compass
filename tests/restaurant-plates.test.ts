@@ -57,6 +57,8 @@ describe('restaurant plates', () => {
     expect(applyRestaurantPlate(item('chicken fajitas', 1, 'serving', { ...homeFajitas, calories: 1150 }), 'fajitas at a mexican restaurant')).toBeNull();
     expect(applyRestaurantPlate(item('chicken fajitas', 200, 'g', homeFajitas), 'fajitas at a mexican restaurant')).toBeNull();
     expect(applyRestaurantPlate(item('burrito bowl', 1, 'bowl', homeFajitas), 'burrito bowl from a mexican restaurant')).toBeNull();
+    expect(applyRestaurantPlate(item('steak fajita bowl', 1, 'serving', homeFajitas), 'steak fajita bowl from a mexican restaurant')).toBeNull();
+    expect(applyRestaurantPlate(item('shrimp fajita salad', 1, 'serving', homeFajitas), 'shrimp fajita salad at a mexican restaurant')).toBeNull();
   });
 
   it('logs the restaurant plate even when the database has a home serving', async () => {
@@ -80,6 +82,36 @@ describe('restaurant plates', () => {
       });
       expect(response.next_state.currentMealItems[0].calories, message).toBeGreaterThanOrEqual(1250);
     }
+  });
+
+  it('leaves the meal alone when they say it was not a big plate', async () => {
+    const fajitas = createQaItem({ food_name: 'Chicken Fajitas', quantity: 1, unit: 'plate', calories: 1000 });
+    for (const message of ["it wasn't a big plate", 'it was not a large portion']) {
+      const response = await runMealAssistant({
+        message,
+        state: buildQaState({ currentMealItems: [fajitas], currentMealText: 'chicken fajitas' }),
+        context: buildQaContext(),
+      }, {
+        classify: vi.fn(async () => decisionFor([])),
+        resolveItemNutrition: vi.fn(async () => null),
+        generateAssistantReply: vi.fn(async () => null),
+      });
+      expect(response.next_state.currentMealItems[0]?.calories ?? 1000, message).toBe(1000);
+    }
+  });
+
+  it('grows the portion along with its calories', async () => {
+    const rice = createQaItem({ food_name: 'White Rice', quantity: 200, unit: 'g', calories: 260 });
+    const response = await runMealAssistant({
+      message: 'that was a big portion',
+      state: buildQaState({ currentMealItems: [rice], currentMealText: 'white rice' }),
+      context: buildQaContext(),
+    }, {
+      classify: vi.fn(async () => decisionFor([])),
+      resolveItemNutrition: vi.fn(async () => null),
+      generateAssistantReply: vi.fn(async () => null),
+    });
+    expect(response.next_state.currentMealItems[0]).toMatchObject({ quantity: 260, calories: 338 });
   });
 
   it('does not treat a Big Mac or large fries as a size change', async () => {

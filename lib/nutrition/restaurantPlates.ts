@@ -22,10 +22,13 @@ function per(grams: number, calories: number, protein: number, carbs: number, fa
   return { grams, calories, protein, carbs, fat };
 }
 
+// A fajita bowl, salad or wrap is a different, smaller dish than a sizzling plate with tortillas.
+const fajitaNotAPlate = /\b(?:bowl|salad|wrap|seasoning|veggie|vegetable|quesadilla|burrito|taco)s?\b/;
+
 const restaurantPlates: RestaurantPlate[] = [
-  { id: 'steak-fajitas', label: 'steak fajita plate with tortillas', match: /\b(?:steak|beef|carne asada)\s+fajitas?\b/, plate: per(560, 1100, 70, 72, 58) },
-  { id: 'shrimp-fajitas', label: 'shrimp fajita plate with tortillas', match: /\bshrimp\s+fajitas?\b/, plate: per(520, 900, 52, 72, 42) },
-  { id: 'fajitas', label: 'fajita plate with tortillas', match: /\bfajitas?\b/, exclude: /\b(?:bowl|salad|wrap|seasoning|veggie|vegetable)\b/, plate: per(560, 1000, 64, 72, 48) },
+  { id: 'steak-fajitas', label: 'steak fajita plate with tortillas', match: /\b(?:steak|beef|carne asada)\s+fajitas?\b/, exclude: fajitaNotAPlate, plate: per(560, 1100, 70, 72, 58) },
+  { id: 'shrimp-fajitas', label: 'shrimp fajita plate with tortillas', match: /\bshrimp\s+fajitas?\b/, exclude: fajitaNotAPlate, plate: per(520, 900, 52, 72, 42) },
+  { id: 'fajitas', label: 'fajita plate with tortillas', match: /\bfajitas?\b/, exclude: fajitaNotAPlate, plate: per(560, 1000, 64, 72, 48) },
   { id: 'chimichanga', label: 'chimichanga plate', match: /\bchimichangas?\b/, plate: per(450, 950, 42, 80, 50) },
   { id: 'enchiladas', label: 'enchilada plate', match: /\benchiladas?\b/, exclude: /\b(?:sauce|casserole)\b/, plate: per(500, 900, 42, 70, 48) },
   { id: 'burrito', label: 'restaurant burrito', match: /\bburritos?\b/, exclude: /\b(?:bowl|breakfast|frozen|mini)\b/, plate: per(480, 1000, 45, 110, 40) },

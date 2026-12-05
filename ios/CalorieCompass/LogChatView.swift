@@ -998,7 +998,6 @@ struct LogChatView: View {
         if reviewItems.isEmpty {
             // A new meal: use the meal type they picked for it, or the one that fits the time of day.
             refreshDefaultMealTypeIfIdle()
-            mealTypePickedByUser = false
         }
 
         let activeItems = reviewItems.map { $0.asMealRequestItem() }
@@ -1068,6 +1067,7 @@ struct LogChatView: View {
                     showReviewCard = !reviewItems.isEmpty && resp.next_state.saved == false
                     if showReviewCard && (activeItemsBeforeResponse.isEmpty || startsNewDraft) { recordReview(source: .chat) }
                     if resp.next_state.saved {
+                        mealTypePickedByUser = false
                         reviewItems.removeAll()
                         NotificationCenter.default.post(name: .calorieCompassMealsDidChange, object: nil)
                     }
@@ -1228,6 +1228,7 @@ struct LogChatView: View {
     }
 
     private func resetAssistantDraft() {
+        mealTypePickedByUser = false
         saveAttempt = nil
         activeMealAssistantRequestID = nil
         assistantState = MealAssistantState()
@@ -1281,6 +1282,7 @@ struct LogChatView: View {
                 case .success(let response):
                     saveAttempt = nil
                     showReviewCard = false
+                    mealTypePickedByUser = false
                     reviewItems.removeAll()
                     assistantState = MealAssistantClientLogic.buildRequestState(
                         assistantState: assistantState,
