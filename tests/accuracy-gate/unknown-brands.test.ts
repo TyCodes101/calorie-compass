@@ -28,6 +28,7 @@ const wrongTopMatches: Array<[string, string]> = [
   ['Peace Tea', 'Celsius Celsius Fizz-Free Peach Mango Green Tea'],
   ['Nalley fat free', 'Organic Valley Lactose Free 2% Reduced Fat Milk'],
   ['Nutry Nuts milk choc', 'Cadbury Dairy Milk Fruit and Nut Chocolate Bar'],
+  ['Golden Large Eggs', 'Goldhen Large Eggs Grade A'],
 ];
 
 // The same rule must not cost the right product or a typo of a known brand.

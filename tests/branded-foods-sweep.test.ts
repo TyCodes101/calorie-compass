@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { normalizeParsedMealResponse } from '@/lib/ai/normalize';
 import { buildFoodSearchResponse, resetFoodSearchCaches, type FoodSearchResult } from '@/lib/food-search';
+import { isFoodWord } from '@/lib/nutrition/trust/foodVocabulary';
 import type { NutritionLookupProvider } from '@/lib/nutrition/types';
 
 /**
@@ -127,9 +128,16 @@ function grade(food: BrandedFood, form: 'full' | 'casual', results: FoodSearchRe
   const target = displayName(food);
   if (sameText(top.name, target)) return 'right';
   // "Smucker's" and "Smuckers", "Smart food" and "Smartfood" are the same brand.
-  const brandCompact = words(food.brand).join('');
-  const topCompact = words(`${top.name} ${top.brand ?? ''}`).join('');
-  const sameBrand = brandCompact.length > 0 && topCompact.includes(brandCompact);
+  // Open Food Facts spells one brand many ways ("Pete and Gerry" / "Pete & Gerry's", "Smuckers" /
+  // "Smucker's", "Frank's RedHot" / "FRANK'S MARCA EXCLUSIVA"), so compare without possessives and
+  // "and", and accept the brand's leading word when it is distinctive (5+ letters).
+  const brandKey = (text: string) => words(text.replace(/&/g, ' ')).filter((word) => word !== 'and' && word !== 's').map((word) => word.replace(/s$/, ''));
+  const brandWords = brandKey(food.brand);
+  const topWords = brandKey(`${top.name} ${top.brand ?? ''}`);
+  const brandCompact = brandWords.join('');
+  const topCompact = topWords.join('');
+  const leading = brandWords[0] ?? '';
+  const sameBrand = brandCompact.length > 0 && (topCompact.includes(brandCompact) || (leading.length >= 5 && !isFoodWord(leading) && topWords[0] === leading));
   if (sameBrand) return form === 'casual' || results.some((result) => sameText(result.name, target)) ? 'same_brand_variant' : 'dropped';
   return top.needsReview || top.estimated ? 'other_brand_flagged' : 'other_brand_confident';
 }

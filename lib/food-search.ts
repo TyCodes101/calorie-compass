@@ -1387,7 +1387,10 @@ function missingNamedWords(query: string, candidateText: string, realWords?: Rea
     if (word.length >= 3 && candidateCompact.includes(word)) return false;
     if (word === lastWord && word.length >= 2 && candidateTokens.some((token) => token.startsWith(word))) return false;
     // A typo of a brand the record carries: one edit, a swapped pair, or two edits in a long word.
-    if (word.length >= 4 && recordBrandTokens.some((token) => token.length >= 4 && swapEditDistance(word, token) <= (word.length >= 7 ? 2 : 1))) return false;
+    // Short words only pass on one wrong or swapped letter ("cooe", "coek"), never an added or
+    // dropped one: "golden" is a different brand from Goldhen.
+    if (word.length >= 7 && recordBrandTokens.some((token) => token.length >= 4 && swapEditDistance(word, token) <= 2)) return false;
+    if (word.length >= 4 && recordBrandTokens.some((token) => token.length === word.length && swapEditDistance(word, token) <= 1)) return false;
     return true;
   });
 }
