@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { getCustomFoods } from '@/lib/custom-foods';
 import { searchFoodIntelligence } from '@/lib/food-intelligence/engine';
-import { createFoodSearchDiagnostics } from '@/lib/food-search';
+import { createFoodSearchDiagnostics, defaultRankCandidates, defaultResolveQuery } from '@/lib/food-search';
 import { getReusableMealLibrary } from '@/lib/reusable-meals';
 import { guardRoute } from '@/lib/rate-limit/route';
 import { limits } from '@/lib/rate-limit/config';
@@ -33,8 +33,18 @@ export async function GET(request: Request) {
 
   const timing = startTiming('/api/food-search');
   try {
-    const aiDisabled = request.headers.get('x-macromesh-ai-consent') === 'denied'
-      || Boolean(await guardRoute(request, 'ai', 2));
+    // Search runs on every pause in typing, and most queries never need AI. Charge the AI budget only
+    // when the resolver or ranker is actually about to run, once per request.
+    const consentDenied = request.headers.get('x-macromesh-ai-consent') === 'denied';
+    let aiAllowed: Promise<boolean> | null = null;
+    const allowAi = () => {
+      aiAllowed ??= consentDenied ? Promise.resolve(false) : guardRoute(request, 'ai', 2).then((limited) => !limited);
+      return aiAllowed;
+    };
+    const ai = {
+      resolveQuery: async (input: { rawQuery: string }) => (await allowAi() ? defaultResolveQuery(input) : null),
+      rankCandidates: async (input: Parameters<typeof defaultRankCandidates>[0]) => (await allowAi() ? defaultRankCandidates(input) : null),
+    };
     const debugEnabled = process.env.NODE_ENV !== 'production' && process.env.FOOD_SEARCH_DEBUG === '1';
     const diagnostics = debugEnabled ? createFoodSearchDiagnostics(query) : undefined;
     const [customFoods, reusableMeals] = await timing.data(() => Promise.all([
@@ -48,9 +58,7 @@ export async function GET(request: Request) {
       customFoods,
       favoriteMeals: reusableMeals.favoriteMeals,
       recentMeals: reusableMeals.recentMeals,
-    }, aiDisabled || diagnostics ? {
-      search: { diagnostics, ...(aiDisabled ? { ai: { resolveQuery: () => null, rankCandidates: () => null } } : {}) },
-    } : undefined);
+    }, { search: { diagnostics, ai } });
     return NextResponse.json(diagnostics ? { ...response, pipeline_debug: diagnostics } : response);
   } catch {
     return apiFailure('/api/food-search');

@@ -169,7 +169,7 @@ describe('food search production regressions', () => {
       id: 'large-provider-result',
       lookup: vi.fn().mockResolvedValue(null),
       searchCandidates: vi.fn().mockResolvedValue([
-        ...Array.from({ length: 24 }, (_, index) => response({ name: `Chocolate snack ${index}`, calories: 100 + index }, 'large-provider-result')),
+        ...Array.from({ length: 24 }, (_, index) => response({ name: `Chocolate snack kit ${index}`, calories: 100 + index }, 'large-provider-result')),
         response({ name: 'KitKat Milk Chocolate', calories: 210, unit: 'bar' }, 'large-provider-result'),
       ]),
     };

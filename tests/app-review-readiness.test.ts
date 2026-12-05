@@ -80,9 +80,9 @@ describe('App Review readiness', () => {
     const request = new Request('https://example.test/api/food-search?q=eggs', {
       headers: { 'x-macromesh-ai-consent': 'denied' },
     });
-    mocks.search.mockImplementationOnce((_input, options) => {
-      expect(options.search.ai.resolveQuery()).toBeNull();
-      expect(options.search.ai.rankCandidates()).toBeNull();
+    mocks.search.mockImplementationOnce(async (_input, options) => {
+      await expect(options.search.ai.resolveQuery({ rawQuery: 'eggs' })).resolves.toBeNull();
+      await expect(options.search.ai.rankCandidates({ originalQuery: 'eggs', resolver: null, candidates: [] })).resolves.toBeNull();
       return { results: [{ name: 'Eggs' }] };
     });
     await expect((await searchFoods(request)).json()).resolves.toEqual({ results: [{ name: 'Eggs' }] });
