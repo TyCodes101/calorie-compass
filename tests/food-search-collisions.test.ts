@@ -105,6 +105,16 @@ describe('food search name collisions', () => {
     expect(gateFoodSearchResults(['chkfla nggts', 'Chick-fil-A nuggets'], [nuggets])).toHaveLength(1);
   });
 
+  it('flags a record that only matches a rewritten query when others match what was typed', () => {
+    const jif = record('Jif Creamy Peanut Butter', { brand: 'Jif' });
+    const peterPan = record('Peter Pan Creamy Peanut Butter', { brand: 'Peter Pan' });
+    const results = gateFoodSearchResults(['peter pan peanut butter', 'peanut butter'], [jif, peterPan]);
+    expect(results.map((result) => [result.name, result.needsReview])).toEqual([
+      ['Peter Pan Creamy Peanut Butter', false],
+      ['Jif Creamy Peanut Butter', true],
+    ]);
+  });
+
   it('does not let an all-filler alias vouch for an unrelated record', () => {
     expect(gateFoodSearchResults(['mike and ikes', 'candy'], [record("Jersey Mike's Turkey Sub Regular", { brand: "Jersey Mike's" })])).toEqual([]);
   });

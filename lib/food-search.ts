@@ -1359,11 +1359,14 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
   if (!queries.length || !results.length || /^\d{8,14}$/.test(queries[0] ?? '')) return results;
 
   const kept: FoodSearchResult[] = [];
+  const coveredOnlyByRewrite = new Set<FoodSearchResult>();
+  let anyCoveredByRawQuery = false;
   for (const result of results) {
     if (identityExempt(result)) {
       kept.push(result);
       continue;
     }
+    let fullPhrasing: string | null = null;
     const candidateText = `${result.brand ?? ''} ${result.restaurant ?? ''} ${result.name}`;
     const candidateTokens = tokens(candidateText);
     const candidateCompact = compactSearchText(candidateText);
@@ -1393,7 +1396,10 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
           && !words.some((word) => looselyCovers(word, nameWords, compactSearchText(nameWords.join(' '))))
           && !brandWords.every((brandWord) => words.some((word) => looselyCovers(word, [brandWord], brandWord)));
         coverage = onlyPartOfBrand ? 'partial' : 'full';
-        if (coverage === 'full') break;
+        if (coverage === 'full') {
+          fullPhrasing = query;
+          break;
+        }
         continue;
       }
       if (words.length >= 3 && hits.length / words.length > 0.5) coverage = 'partial';
@@ -1417,6 +1423,8 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
     const identityClean = coverage === 'full' && !versionViolations.length;
     const impossible = hasImpossibleMacros(result);
     if (identityClean && !impossible) {
+      if (fullPhrasing === queries[0]) anyCoveredByRawQuery = true;
+      else coveredOnlyByRewrite.add(result);
       kept.push(result);
       continue;
     }
@@ -1435,7 +1443,26 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
       })),
     });
   }
-  return [...kept.filter((result) => !result.needsReview || identityExempt(result)), ...kept.filter((result) => result.needsReview && !identityExempt(result))];
+  // "Peter Pan peanut butter" is rewritten to "peanut butter"; when other records match the words the
+  // user typed, one that only matches the rewrite (Jif) is a different brand, not the food they named.
+  const gated = anyCoveredByRawQuery
+    ? kept.map((result) => (coveredOnlyByRewrite.has(result) ? flagForReview(result, "This may be a different brand or product from the one you named. Check it before saving.") : result))
+    : kept;
+  return [...gated.filter((result) => !result.needsReview || identityExempt(result)), ...gated.filter((result) => result.needsReview && !identityExempt(result))];
+}
+
+function flagForReview(result: FoodSearchResult, reason: string): FoodSearchResult {
+  return {
+    ...result,
+    needsReview: true,
+    reason,
+    items: result.items.map((item) => ({
+      ...item,
+      confidence_label: item.confidence_label === 'Estimated' ? 'Estimated' as const : 'Needs Review' as const,
+      review_status: 'required' as const,
+      notes: [item.notes, reason].filter(Boolean).join(' '),
+    })),
+  };
 }
 
 function buildEstimatedFallback(query: string, resolver: FoodSearchResolverOutput | null): FoodSearchResult | null {

@@ -126,9 +126,10 @@ function grade(food: BrandedFood, form: 'full' | 'casual', results: FoodSearchRe
   const top = results[0]!;
   const target = displayName(food);
   if (sameText(top.name, target)) return 'right';
-  const brandWords = words(food.brand);
-  const topWords = new Set(words(`${top.name} ${top.brand ?? ''}`));
-  const sameBrand = brandWords.length > 0 && brandWords.every((word) => topWords.has(word));
+  // "Smucker's" and "Smuckers", "Smart food" and "Smartfood" are the same brand.
+  const brandCompact = words(food.brand).join('');
+  const topCompact = words(`${top.name} ${top.brand ?? ''}`).join('');
+  const sameBrand = brandCompact.length > 0 && topCompact.includes(brandCompact);
   if (sameBrand) return form === 'casual' || results.some((result) => sameText(result.name, target)) ? 'same_brand_variant' : 'dropped';
   return top.needsReview || top.estimated ? 'other_brand_flagged' : 'other_brand_confident';
 }
