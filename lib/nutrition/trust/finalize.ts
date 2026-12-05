@@ -3,13 +3,15 @@ import type { FoodSearchResult } from '@/lib/food-search';
 import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import { sumNutrition } from '@/lib/nutrition';
 import { hasImpossibleMacros, macroKcal } from '@/lib/nutrition/trust/macroCheck';
+import { guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityGuard';
 
 /**
  * The last check before food leaves the server, on every route that returns it. It can only demote
  * a label or add a reason, never promote one:
  * - numbers that can't come from their own macros are never Verified or Matched;
  * - an AI estimate is always labeled Estimated;
- * - a search row flagged for review never carries a match-style badge.
+ * - a search row flagged for review never carries a match-style badge;
+ * - an amount nobody said (over 3,000 kcal, 2,000 g or 24 servings) goes back to one serving, Needs Review.
  */
 const impossibleReason = "These label numbers don't add up. Check them before saving.";
 const estimateLabels = new Set(['ai_estimate', 'generic_estimate']);
@@ -18,7 +20,9 @@ const personalLabels = new Set(['Custom', 'Recent', 'Favorite']);
 type LabeledItem = Pick<ParsedFoodItem, 'calories' | 'protein' | 'carbs' | 'fat' | 'confidence_label' | 'source_type' | 'match_type' | 'review_status' | 'notes'>
   & Partial<Pick<ParsedFoodItem, 'fiber' | 'sugar' | 'sodium' | 'nutrition_basis' | 'is_trusted'>>;
 
-export function finalizeFoodItem<T extends LabeledItem>(item: T): T {
+export function finalizeFoodItem<T extends LabeledItem>(input: T): T {
+  const item = guardAbsurdAmount(input);
+  if (item !== input) return item;
   const isEstimate = item.source_type === 'AI_ESTIMATE' || estimateLabels.has(item.match_type ?? '');
   if (isEstimate && hasImpossibleMacros(item)) {
     return {
@@ -90,4 +94,24 @@ export function finalizeSearchResults(results: FoodSearchResult[]): FoodSearchRe
       reason: result.reason ?? items.find((item) => item.review_status === 'required')?.notes ?? null,
     };
   });
+}
+
+/**
+ * Runs only the absurdity guard over everything a meal-assistant reply carries (the meal, the
+ * pending meal and the items kept for follow-ups), before the implausible-amount check writes its reply.
+ */
+export function guardAssistantAmounts<T extends Pick<MealAssistantResponse, 'meal' | 'next_state'>>(response: T): T {
+  const items = response.meal.items.map((item) => guardAbsurdAmount(item));
+  if (items.every((item, index) => item === response.meal.items[index])) return response;
+  const state = response.next_state;
+  const pendingItems = state.pendingMeal?.items?.map((item) => guardAbsurdAmount(item));
+  return {
+    ...response,
+    meal: { ...response.meal, items, totals: sumNutrition(items) },
+    next_state: {
+      ...state,
+      currentMealItems: state.currentMealItems?.map((item) => guardAbsurdAmount(item)),
+      pendingMeal: state.pendingMeal && pendingItems ? { ...state.pendingMeal, items: pendingItems, totals: sumNutrition(pendingItems) } : state.pendingMeal,
+    },
+  };
 }
