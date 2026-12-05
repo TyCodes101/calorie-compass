@@ -47,7 +47,7 @@ import type { FoodIntelligenceUserData } from '@/lib/food-intelligence/engine';
 import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
-import { normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
+import { detectBrands, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
 import { namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
 import { checkIdentity } from '@/lib/nutrition/trust/identityGate';
 import { normalizeServingUnit as normalizeNutritionServingUnit, scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
@@ -6879,6 +6879,25 @@ const newFoodCueRegex = /\b(?:also|plus|added|had a|had some|ate a|ate some|and 
  * food. Returns how much bigger, and which item they mean (null means the whole plate). Short messages
  * only, with no number and no new food in them, so "a big mac" or "also large fries" never land here.
  */
+// "core power" then "the elite one", or "premier protein" then "the chocolate shake": the answer names
+// a version of the branded item just logged, not a new food.
+const variantRefinementPattern = /^(?:no,?\s+|oh,?\s+)?(?:(?:it was|it's|its|i meant|i had|i got|make it|actually)\s+)?the\s+([a-z0-9' &-]{2,40}?)(?:\s+(?:one|kind|version|flavor|flavour))?\s*[.!]?$/i;
+
+export function findVariantRefinement(message: string, items: ParsedFoodItem[]): { query: string; brand: string; targetIndex: number } | null {
+  const match = message.trim().match(variantRefinementPattern);
+  if (!match || !items.length) return null;
+  const targetIndex = items.length - 1;
+  const target = items[targetIndex]!;
+  const brands = detectBrands(target.food_name);
+  if (!brands.length) return null;
+  // The product line ("Core Power") rather than its parent company ("Fairlife").
+  const brand = brands[brands.length - 1]!.canonical;
+  const brandWords = new Set(normalizeBrandText(brand).trim().split(' '));
+  const refinement = normalizeBrandText(match[1]!).trim().split(' ').filter((word) => word && !brandWords.has(word));
+  if (!refinement.length) return null;
+  return { query: `${brand} ${refinement.join(' ')}`, brand, targetIndex };
+}
+
 function findPortionSizeUpCue(message: string, items: ParsedFoodItem[]): { factor: number; targetIndex: number | null } | null {
   const normalized = stripEmotionalPreface(message).toLowerCase().trim();
   if (!normalized || normalized.split(/\s+/).length > 10 || /\d/.test(normalized) || newFoodCueRegex.test(normalized)) return null;
@@ -11412,6 +11431,47 @@ export async function runMealAssistant(
   }
 
   if (state.currentMealItems.length && !state.saved) {
+    const refinement = findVariantRefinement(workingInput.message, state.currentMealItems);
+    if (refinement) {
+      const target = state.currentMealItems[refinement.targetIndex]!;
+      let lookedUp: ParsedMealResponse | null = null;
+      try {
+        lookedUp = await resolveItemNutrition({
+          item: { name: refinement.query, brand: refinement.brand, quantity: target.quantity, unit: target.unit ?? null, modifiers: [], action: 'replace' },
+          mealType: state.mealType,
+        });
+      } catch {
+        lookedUp = null;
+      }
+      const record = lookedUp?.items.length === 1 && !lookedUp.needs_clarification ? lookedUp.items[0]! : null;
+      // Only a record that is exactly that version replaces the item; otherwise the parser handles the message.
+      const refinementWords = normalizeBrandText(refinement.query).trim().split(' ');
+      const recordWords = new Set(normalizeBrandText(record?.food_name ?? '').trim().split(' '));
+      if (record && record.source_type !== 'AI_ESTIMATE'
+        && checkIdentity({ query: refinement.query, recordName: record.food_name }).verdict === 'exact'
+        && refinementWords.every((word) => recordWords.has(word) || recordWords.has(`${word}s`) || recordWords.has(word.replace(/s$/, '')))) {
+        const nextItems = state.currentMealItems.map((item, index) => (index === refinement.targetIndex ? record : item));
+        const baseState: MealAssistantState = {
+          ...state,
+          currentMealItems: nextItems,
+          currentMealText: buildMealTextFromItems(nextItems),
+          userCorrections: [...state.userCorrections, workingInput.message],
+          confidenceScore: getConfidenceScore(nextItems),
+          pendingClarification: null,
+          pendingClarificationDetails: null,
+          lastAssistantQuestion: null,
+          saved: false,
+        };
+        const nextState = createReadyPendingMeal({ state: baseState, items: nextItems, rawText: baseState.currentMealText, replace: true });
+        return finalizeResponse(buildDirectResponse({
+          intent: 'correction',
+          assistantReply: `Got it, I switched that to ${record.food_name} (${Math.round(record.calories)} calories).`,
+          nextState,
+          message: workingInput.message,
+        }), workingInput, context);
+      }
+    }
+
     const sizeCue = findPortionSizeUpCue(workingInput.message, state.currentMealItems);
     if (sizeCue) {
       const nextItems = state.currentMealItems.map((item, index) => (

@@ -440,3 +440,34 @@ describe('adversarial chat sweep findings', () => {
     expect(pork.confidence_label).not.toBe('Estimated');
   });
 });
+
+describe('a follow-up that names a version of the item just logged', () => {
+  async function refine(message: string, logged: ParsedFoodItem, records: Record<string, ParsedFoodItem>) {
+    const classify = vi.fn(async () => decisionFor([item('protein shake', 1, 'bottle', { grams: 340, calories: 150, protein: 30, carbs: 4, fat: 2.5 })]));
+    const response = await runMealAssistant({
+      message,
+      state: { ...buildQaState(), currentMealItems: [logged], currentMealText: logged.food_name },
+      context: buildQaContext(),
+    }, {
+      classify,
+      resolveItemNutrition: vi.fn(async ({ item: lookup }) => (records[lookup.name] ? buildQaMealResponse([records[lookup.name]!]) : null)),
+      generateAssistantReply: vi.fn(async () => null),
+    });
+    return { items: response.meal.items, classify };
+  }
+
+  it('"core power" then "the elite one" switches to Core Power Elite', async () => {
+    const corePower = createQaItem({ food_name: 'Fairlife Core Power 26g Protein Shake', quantity: 1, unit: 'bottle', calories: 170 });
+    const elite = createQaItem({ food_name: 'Fairlife Core Power Elite 42g Protein Shake', quantity: 1, unit: 'bottle', calories: 230 });
+    const { items } = await refine('the elite one', corePower, { 'Core Power elite': elite });
+    expect(items).toHaveLength(1);
+    expect(items[0]?.food_name).toBe('Fairlife Core Power Elite 42g Protein Shake');
+    expect(items[0]?.calories).toBe(230);
+  });
+
+  it('leaves the message to the parser when no exact version is found', async () => {
+    const corePower = createQaItem({ food_name: 'Fairlife Core Power 26g Protein Shake', quantity: 1, unit: 'bottle', calories: 170 });
+    const { classify } = await refine('the elite one', corePower, { 'Core Power elite': createQaItem({ food_name: 'Fairlife Core Power 26g Protein Shake', quantity: 1, unit: 'bottle', calories: 170 }) });
+    expect(classify).toHaveBeenCalled();
+  });
+});
