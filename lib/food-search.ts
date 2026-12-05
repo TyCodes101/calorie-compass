@@ -493,6 +493,13 @@ function identityMatchScore(query: string, result: FoodSearchResult) {
   return searchScore(query, `${result.name} ${result.brand ?? ''} ${result.restaurant ?? ''}`) ?? 0;
 }
 
+function isExactSearchIdentity(query: string, result: FoodSearchResult) {
+  const rawQuery = normalizeSearchText(query);
+  const name = normalizeSearchText(result.name);
+  const brand = normalizeSearchText(result.brand ?? result.restaurant ?? '');
+  return rawQuery === name || rawQuery === `${brand} ${name}`.trim();
+}
+
 function resultMatchesSavedItem(result: FoodSearchResult, item: ParsedFoodItem) {
   const resultItem = result.items[0];
   if (resultItem?.catalog_food_id && item.catalog_food_id && resultItem.catalog_food_id === item.catalog_food_id) {
@@ -559,13 +566,15 @@ export function rankFoodSearchResultsByUserHistory({
       result,
       index,
       tier: identityTier(query, result),
+      exactIdentity: isExactSearchIdentity(query, result),
       identityScore: identityMatchScore(query, result),
       servingScore: servingCompatibilityScore(query, result),
       servingQualityScore: implicitServingQualityScore(query, result),
       preference: learnedPreferenceScore(result, favoriteMeals, recentMeals),
     }))
     .sort((left, right) =>
-      right.tier - left.tier
+      Number(right.exactIdentity) - Number(left.exactIdentity)
+      || right.tier - left.tier
       || right.servingScore - left.servingScore
       || right.servingQualityScore - left.servingQualityScore
       || right.identityScore - left.identityScore
@@ -1372,7 +1381,9 @@ function swapEditDistance(left: string, right: string) {
 }
 
 function unaskedCrowdProduct(query: string, result: FoodSearchResult) {
-  if (result.sourceLabel !== 'Database match' || detectBrands(query).length) return false;
+  const genericUsdaQuery = result.sourceLabel === 'USDA verified' && result.brand
+    && normalizeSearchText(query).length >= 4 && !namedWordsInQuery(query).length;
+  if ((result.sourceLabel !== 'Database match' && !genericUsdaQuery) || detectBrands(query).length) return false;
   const typed = new Set(normalizeBrandText(query).trim().split(' '));
   const said = (word: string) => typed.has(word) || typed.has(word.replace(/s$/, '')) || [...typed].some((t) => t.length >= 4 && swapEditDistance(t, word) <= 1);
   // Brand words come before the food: the record's brand, and the name's words before the first word typed.

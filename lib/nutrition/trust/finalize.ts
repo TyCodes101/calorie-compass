@@ -64,24 +64,25 @@ export function finalizeAssistantResponse<T extends Pick<MealAssistantResponse, 
 }
 
 export function finalizeSearchResults(results: FoodSearchResult[]): FoodSearchResult[] {
-  return results.map((result) => {
+  return results.flatMap((result) => {
     const original = result.items ?? [];
     const items = original.map((item) => finalizeFoodItem(item));
     const demoted = items.some((item, index) => item !== original[index]);
-    const impossible = !result.estimated && (original.length ? original.some(hasImpossibleMacros)
-      : typeof result.calories === 'number' && hasImpossibleMacros(result));
-    const needsReview = result.needsReview || demoted || impossible;
+    const impossible = items.length ? items.some(hasImpossibleMacros)
+      : typeof result.calories === 'number' && hasImpossibleMacros(result);
+    if (impossible) return [];
+    const needsReview = result.needsReview || demoted;
     const sourceLabel = result.estimated ? 'Estimated' as const
       : needsReview && /\bverified$/i.test(result.sourceLabel) ? 'Database match' as const : result.sourceLabel;
     const changedEnergy = items.some((item, index) => item.calories !== original[index].calories);
-    if (!demoted && sourceLabel === result.sourceLabel && !impossible) return result;
+    if (!demoted && sourceLabel === result.sourceLabel) return result;
     return {
       ...result,
       sourceLabel,
       items,
       calories: changedEnergy ? Math.round(sumNutrition(items).calories) : result.calories,
       needsReview,
-      reason: result.reason ?? (impossible ? impossibleReason : null),
+      reason: result.reason ?? items.find((item) => item.review_status === 'required')?.notes ?? null,
     };
   });
 }

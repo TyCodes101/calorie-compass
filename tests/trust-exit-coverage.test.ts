@@ -67,14 +67,13 @@ describe('finalizeFoodItem', () => {
     expect(finalizeFoodItem(item)).toBe(item);
   });
 
-  it('flags an impossible search result', () => {
-    const [result] = finalizeSearchResults([{
+  it('withholds an impossible search result', () => {
+    const results = finalizeSearchResults([{
       id: 'x', name: 'Funyuns', brand: null, restaurant: null, sourceLabel: 'Brand verified', sourceType: 'GENERIC_REFERENCE',
       sourceName: 'Open Food Facts', providerId: 'open-food-facts', servingQuantity: 1, servingUnit: 'serving',
       calories: 68, protein: 1, carbs: 14, fat: 5, barcode: null, mealType: 'snack', confidenceScore: 0.7, estimated: false,
       needsReview: false, reason: null, sourceReusableMealId: null, items: [],
     }]);
-    expect(result!.needsReview).toBe(true);
-    expect(result!.sourceLabel).toBe('Database match');
+    expect(results).toEqual([]);
   });
 });

@@ -646,7 +646,10 @@ export function gradeSearch(testCase, response) {
     if (not && confidentResult(result) && not.test(resultText(result))) {
       issues.push({ code: 'FALSE_CONFIDENT', detail: `${result.name} (${result.sourceLabel})` });
     }
-    if (impossibleMacros(result)) {
+    const fiber = Array.isArray(result.items) && result.items.length
+      ? result.items.reduce((sum, item) => sum + (Number(item.fiber) || 0), 0)
+      : result.fiber;
+    if (impossibleMacros({ ...result, fiber })) {
       issues.push({ code: 'IMPOSSIBLE_MACROS', detail: `${result.name}: ${result.calories} kcal with ${result.protein}p/${result.carbs}c/${result.fat}f` });
     }
   }

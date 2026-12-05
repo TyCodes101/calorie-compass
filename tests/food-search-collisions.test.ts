@@ -1,12 +1,34 @@
 import { describe, expect, it } from 'vitest';
 
-import { gateFoodSearchResults, hasImpossibleMacros, type FoodSearchResult } from '@/lib/food-search';
+import { gateFoodSearchResults, hasImpossibleMacros, rankFoodSearchResultsByUserHistory, type FoodSearchResult } from '@/lib/food-search';
 
 it.each([
   ['Honey Nut Cheerios Protein', 'Honey Nut Cheerios', 'Cheerios'],
   ['S&W Garbanzos Chick Peas', 'Organic Garbanzos Chick Peas', 'S&W'],
 ])('requires review for a different packaged variant of %s', (query, name, brand) => {
   const results = gateFoodSearchResults([query, name], [record(name, { brand })]);
+  expect(results.every((result) => result.needsReview || result.estimated)).toBe(true);
+});
+
+it('ranks the exact product name above a longer brand and name overlap', () => {
+  const query = 'Pure Pantry Roasted Tomato Sauce';
+  const exact = record(query, { brand: 'Pure Pantry' });
+  const different = record('Pure Pantry Roasted Tomato Sauce with Garlic', { brand: 'Pure Pantry' });
+  const [top] = rankFoodSearchResultsByUserHistory({
+    query,
+    results: [different, exact],
+    favoriteMeals: [],
+    recentMeals: [],
+  });
+  expect(top?.id).toBe(exact.id);
+});
+
+it.each([
+  ['Cinnabon classic roll', 'Roll, sweet, cinnamon bun, frosted', null],
+  ['spagetti', 'TOFU SHIRATAKI SPAGETTI', 'House Foods America Corporation'],
+  ['mike', "MIKE'S POPCORN, CHEESE POPCORN", "Mike's Popcorn, LLC"],
+])('withholds confidence from the unrelated result for %s', (query, name, brand) => {
+  const results = gateFoodSearchResults([query], [record(name, { brand })]);
   expect(results.every((result) => result.needsReview || result.estimated)).toBe(true);
 });
 
