@@ -7405,6 +7405,46 @@ function applySubwayLengthCorrection(items: ParsedFoodItem[], target: SubwayServ
   ];
 }
 
+/** "large fries" then "it was a small actually": only the size changes, on the same item. */
+async function buildSizeOnlyCorrectionReply(
+  input: MealAssistantRunInput,
+  currentItems: ParsedFoodItem[],
+  targetIndex: number,
+  resolveItemNutrition: NutritionResolver,
+): Promise<MealAssistantResponse | null> {
+  const correctedSize = parseSizeOnlyCorrection(input.message);
+  const index = targetIndex >= 0 ? targetIndex : currentItems.length - 1;
+  const targetItem = currentItems[index];
+  if (!correctedSize || !targetItem) return null;
+  const replacementItems = await resolveFoodTextForMealMutation({
+    foodText: withSize(targetItem.food_name, correctedSize),
+    state: input.state,
+    resolveItemNutrition,
+    action: 'replace',
+  });
+  const replacement = replacementItems.length === 1 ? replacementItems[0]! : null;
+  // Only a record that carries the new size; otherwise the usual correction path handles it.
+  const sizeWord = withSize('', correctedSize).trim().split(' ')[0]!;
+  if (!replacement || replacement.calories <= 0 || !new RegExp(`\\b${sizeWord}\\b`, 'i').test(`${replacement.food_name} ${replacement.unit}`)) return null;
+  const nextItems = currentItems.map((item, position) => (position === index ? replacement : item));
+  const nextState: MealAssistantState = {
+    ...input.state,
+    currentMealItems: nextItems,
+    userCorrections: [...input.state.userCorrections, input.message],
+    currentMealText: buildMealTextFromItems(nextItems),
+    confidenceScore: getConfidenceScore(nextItems),
+    saved: false,
+    pendingClarification: null,
+    lastAssistantQuestion: null,
+  };
+  return buildDirectResponse({
+    intent: 'correction',
+    assistantReply: `Got it, I changed that to ${formatParsedItemLabel(replacement)}. About ${Math.round(sumTotals(nextItems).calories)} calories total.`,
+    nextState,
+    message: input.message,
+  });
+}
+
 async function buildAdaptiveMealMutationReply(
   input: MealAssistantRunInput,
   resolveItemNutrition: NutritionResolver,
@@ -7468,39 +7508,8 @@ async function buildAdaptiveMealMutationReply(
     }
   }
 
-  // "large fries" then "it was a small actually": only the size changes, on the same item.
-  const correctedSize = parseSizeOnlyCorrection(input.message);
-  if (correctedSize) {
-    const sizedText = withSize(targetItem.food_name, correctedSize);
-    const replacementItems = await resolveFoodTextForMealMutation({
-      foodText: sizedText,
-      state: input.state,
-      resolveItemNutrition,
-      action: 'replace',
-    });
-    const replacement = replacementItems.length === 1 ? replacementItems[0]! : null;
-    // Only a record that carries the new size; otherwise the usual correction path handles it.
-    const carriesSize = replacement && new RegExp(`\\b${withSize('', correctedSize).trim().split(' ')[0]}\\b`, 'i').test(`${replacement.food_name} ${replacement.unit}`);
-    if (replacement && carriesSize && replacement.calories > 0) {
-      const nextItems = currentItems.map((item, index) => (index === (targetIndex >= 0 ? targetIndex : currentItems.length - 1) ? replacement : item));
-      const nextState: MealAssistantState = {
-        ...input.state,
-        currentMealItems: nextItems,
-        userCorrections: [...input.state.userCorrections, input.message],
-        currentMealText: buildMealTextFromItems(nextItems),
-        confidenceScore: getConfidenceScore(nextItems),
-        saved: false,
-        pendingClarification: null,
-        lastAssistantQuestion: null,
-      };
-      return buildDirectResponse({
-        intent: 'correction',
-        assistantReply: `Got it, I changed that to ${formatParsedItemLabel(replacement)}. About ${Math.round(sumTotals(nextItems).calories)} calories total.`,
-        nextState,
-        message: input.message,
-      });
-    }
-  }
+  const sizeCorrection = await buildSizeOnlyCorrectionReply(input, currentItems, targetIndex, resolveItemNutrition);
+  if (sizeCorrection) return sizeCorrection;
 
   const swapReplacement = parseSwapReplacement(input.message);
   if (swapReplacement) {
@@ -11433,6 +11442,11 @@ export async function runMealAssistant(
         context,
       }), workingInput, context);
     }
+  }
+
+  if (state.currentMealItems.length && !state.saved && parseSizeOnlyCorrection(workingInput.message)) {
+    const sizeCorrection = await buildSizeOnlyCorrectionReply(statefulWorkingInput, state.currentMealItems, state.currentMealItems.length - 1, resolveItemNutrition);
+    if (sizeCorrection) return finalizeResponse(sizeCorrection, workingInput, context);
   }
 
   if (state.currentMealItems.length && !state.saved) {

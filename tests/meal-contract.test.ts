@@ -82,3 +82,14 @@ describe('size-only corrections', () => {
     expect(withSize('French Fries', 'small')).toBe('small French Fries');
   });
 });
+
+describe('size carried on the unit', () => {
+  it('small fries logged as a medium order is Needs Review', () => {
+    const fries = item("McDonald's Fries", { unit: 'medium order', confidence_label: 'Verified', calories: 320 });
+    expect(applyFieldContractToItem(fries, deterministicParse('small fries from mcdonalds')).confidence_label).toBe('Needs Review');
+  });
+  it('medium fries logged as a medium order is untouched', () => {
+    const fries = item("McDonald's Fries", { unit: 'medium order', confidence_label: 'Verified', calories: 320 });
+    expect(applyFieldContractToItem(fries, deterministicParse('medium fries from mcdonalds'))).toBe(fries);
+  });
+});

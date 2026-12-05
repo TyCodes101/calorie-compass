@@ -25,7 +25,8 @@ export function applyFieldContractToItem<T extends ParsedFoodItem>(item: T, irIt
   if (!trustedLabels.has(item.confidence_label ?? '') || item.source_type === 'AI_ESTIMATE') return item;
   const ir = irItemFor(item, irItems);
   if (!ir) return item;
-  const result = checkFields(ir, { name: item.food_name }, { withIdentity: false });
+  // The unit carries the size on restaurant rows ("McDonald's Fries", "medium order").
+  const result = checkFields(ir, { name: `${item.food_name} ${item.unit ?? ''}`.trim() }, { withIdentity: false });
   const values = Object.values(result.verdicts);
   const note = (reason: string | null) => [item.notes, reason].filter(Boolean).join(' ');
   if (values.includes('conflict')) {
