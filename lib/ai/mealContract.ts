@@ -77,3 +77,31 @@ export function applyStatedProteinLine<T extends { name: string; brand?: string 
   if (rest.length) return item;
   return { ...item, name: `${item.name} ${grams}g protein` };
 }
+
+const sizeLabels: Record<string, string> = { kids: 'kids', mini: 'mini', small: 'small', medium: 'medium', large: 'large', extra_large: 'extra large', family: 'family size', tall: 'tall', grande: 'grande', venti: 'venti', trenta: 'trenta' };
+const sizeWordPattern = /\b(?:kids?|mini|fun size|small|medium|regular|large|extra large|xl|family size|tall|grande|venti|trenta)\b/gi;
+const correctionFiller = new Set(['it', 'was', 'that', 'actually', 'no', 'nah', 'meant', 'make', 'change', 'one', 'size', 'instead', 'sorry', 'oh', 'wait', 'oops', 'mine', 'just', 'only', 'mean', 'to', 'is']);
+
+/**
+ * "it was a small actually", "no, a large", "make it a medium": a correction that only changes the
+ * size of the item already logged. Returns the new size, or null when the message names a food or
+ * isn't a correction.
+ */
+export function parseSizeOnlyCorrection(message: string): string | null {
+  const text = message.toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!/^(?:it was|that was|actually|no|nah|i meant|make it|make that|change it to|change that to|oh|wait|oops|sorry)\b/.test(text)) return null;
+  const irItems = deterministicParse(text);
+  if (irItems.length !== 1) return null;
+  const size = irItems[0]!.size?.value;
+  if (!size || !sizeLabels[size]) return null;
+  const others = text.replace(sizeWordPattern, ' ').split(/\s+/).filter((word) => word && !['a', 'an', 'the', 'i'].includes(word));
+  if (others.some((word) => !correctionFiller.has(word))) return null;
+  return size;
+}
+
+/** The logged item's name with its size word set to `size` ("Large French Fries" -> "small French Fries"). */
+export function withSize(foodName: string, size: string) {
+  const label = sizeLabels[size] ?? size;
+  const stripped = foodName.replace(sizeWordPattern, ' ').replace(/\s+/g, ' ').replace(/^[\s,]+|[\s,]+$/g, '');
+  return `${label} ${stripped}`.trim();
+}

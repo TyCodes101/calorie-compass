@@ -59,7 +59,7 @@ import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { gramsNameProteinLine, labelRungs, rungOf } from '@/lib/nutrition/trust/sourceLadder';
-import { applyStatedProteinLine } from '@/lib/ai/mealContract';
+import { applyStatedProteinLine, parseSizeOnlyCorrection, withSize } from '@/lib/ai/mealContract';
 
 const greetingRegex = /^(?:hi|hello|hey|yo|sup|good morning|good afternoon|good evening)\b/i;
 const continuationRegex = /^(?:and|also|plus|with|anyway|wait(?:\s+also)?|i also had|and i had|also add|throw in|add)\b/i;
@@ -7481,6 +7481,40 @@ async function buildAdaptiveMealMutationReply(
       return buildDirectResponse({
         intent: 'correction',
         assistantReply: `Got it, I changed that to a ${subwayServingTarget}. About ${Math.round(sumTotals(nextItems).calories)} calories total.`,
+        nextState,
+        message: input.message,
+      });
+    }
+  }
+
+  // "large fries" then "it was a small actually": only the size changes, on the same item.
+  const correctedSize = parseSizeOnlyCorrection(input.message);
+  if (correctedSize) {
+    const sizedText = withSize(targetItem.food_name, correctedSize);
+    const replacementItems = await resolveFoodTextForMealMutation({
+      foodText: sizedText,
+      state: input.state,
+      resolveItemNutrition,
+      action: 'replace',
+    });
+    const replacement = replacementItems.length === 1 ? replacementItems[0]! : null;
+    // Only a record that carries the new size; otherwise the usual correction path handles it.
+    const carriesSize = replacement && new RegExp(`\\b${withSize('', correctedSize).trim().split(' ')[0]}\\b`, 'i').test(`${replacement.food_name} ${replacement.unit}`);
+    if (replacement && carriesSize && replacement.calories > 0) {
+      const nextItems = currentItems.map((item, index) => (index === (targetIndex >= 0 ? targetIndex : currentItems.length - 1) ? replacement : item));
+      const nextState: MealAssistantState = {
+        ...input.state,
+        currentMealItems: nextItems,
+        userCorrections: [...input.state.userCorrections, input.message],
+        currentMealText: buildMealTextFromItems(nextItems),
+        confidenceScore: getConfidenceScore(nextItems),
+        saved: false,
+        pendingClarification: null,
+        lastAssistantQuestion: null,
+      };
+      return buildDirectResponse({
+        intent: 'correction',
+        assistantReply: `Got it, I changed that to ${formatParsedItemLabel(replacement)}. About ${Math.round(sumTotals(nextItems).calories)} calories total.`,
         nextState,
         message: input.message,
       });

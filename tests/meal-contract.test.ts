@@ -62,3 +62,23 @@ describe('stated protein line', () => {
     expect(r.verdicts.nutrientLine).toBe('match');
   });
 });
+
+import { parseSizeOnlyCorrection, withSize } from '@/lib/ai/mealContract';
+
+describe('size-only corrections', () => {
+  it.each([
+    ['it was a small actually', 'small'],
+    ['no, a large', 'large'],
+    ['make it a medium', 'medium'],
+    ['actually it was a venti', 'venti'],
+  ])('%s -> %s', (text, size) => expect(parseSizeOnlyCorrection(text)).toBe(size));
+
+  it.each(['it was a small coke', 'a large fries', 'small', 'actually make it 2', 'it was medium rare'])('%s is not a size-only correction', (text) => {
+    expect(parseSizeOnlyCorrection(text)).toBeNull();
+  });
+
+  it('swaps the size word in the logged name', () => {
+    expect(withSize("McDonald's Large French Fries", 'small')).toBe("small McDonald's French Fries");
+    expect(withSize('French Fries', 'small')).toBe('small French Fries');
+  });
+});
