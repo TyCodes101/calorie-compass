@@ -50,12 +50,19 @@ export function auditOptions(catalog, now = Date.now()) {
     }];
   }));
   Object.assign(provenance, readJson('data/restaurant-catalog/provenance.json', {}));
+  const corrections = readJson('data/restaurant-catalog/legacy-fixes.json', { entries: [] }).entries;
+  const sourceDrift = Object.fromEntries(
+    corrections.filter(({ outcome, receipt }) => outcome === 'CORRECTED' && receipt)
+      .map(({ rowId, patch }) => [rowId, patch]),
+  );
+  Object.assign(sourceDrift, readJson('data/restaurant-catalog/source-drift.json', {}));
   return {
     now,
     sourceRules,
     provenance,
     signatures: readJson('data/restaurant-catalog/signature-items.json', []),
-    sourceDrift: readJson('data/restaurant-catalog/source-drift.json', {}),
+    estimateOnly: new Set(readJson('data/restaurant-catalog/estimate-only.json', [])),
+    sourceDrift,
   };
 }
 
@@ -115,13 +122,26 @@ function main() {
   const ref = option('--catalog-ref');
   const against = option('--against');
   const catalog = ref ? readGitJson(ref, catalogPath) : readJson(catalogPath);
-  const findings = auditCatalog(catalog, auditOptions(catalog));
+  const options = auditOptions(catalog);
+  const findings = auditCatalog(catalog, options);
   if (args.includes('--init')) {
     if (!ref || existsSync(resolve(root, basePath))) throw new Error('Initialize once from a named catalog commit.');
     writeFileSync(resolve(root, basePath), JSON.stringify(baselineFrom(findings), null, 2) + '\n');
   }
   const baseline = readJson(basePath);
-  const blockers = blockingFindings(findings, baseline, against ? changedRows(catalog, readGitJson(against, catalogPath)) : undefined);
+  const base = against ? readGitJson(against, catalogPath) : null;
+  const blockers = blockingFindings(findings, baseline, base ? changedRows(catalog, base) : undefined);
+  if (base) {
+    const baseFoods = new Map(base.foods.map((row) => [row.id, row]));
+    const servingAndNutrition = ['calories', 'protein', 'carbs', 'fat', 'fiber', 'polyols', 'sugar', 'sodium',
+      'servingGrams', 'servingQuantity', 'servingUnit', 'barcode'];
+    for (const row of catalog.foods.filter(({ id, active }) => active !== false && options.estimateOnly.has(id))) {
+      const previous = baseFoods.get(row.id);
+      if (!previous || servingAndNutrition.some((field) => previous[field] !== row[field])) {
+        blockers.push({ code: 'NO_RECEIPT', rowId: row.id, detail: 'An estimate-only exception cannot add or replace catalog nutrition.' });
+      }
+    }
+  }
   blockers.push(...auditCandidates());
   const prior = against ? readGitJson(against, basePath, true) : null;
   if (prior) {

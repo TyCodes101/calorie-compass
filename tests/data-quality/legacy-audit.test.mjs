@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { reviewLegacy } from '../../scripts/catalog/audit-legacy.mjs';
 
 const values = { calories: 100, protein: 5, carbs: 11, fat: 4, fiber: 1, sugar: 4, sodium: 20 };
-const row = { id: 'test', canonicalName: 'Fixture exact bar', brand: 'Fixture', sourceId: 'brand', ...values };
+const row = { id: 'test', canonicalName: 'Fixture exact bar', brand: 'Fixture', sourceId: 'brand', servingGrams: 60, ...values };
 const catalog = { sources: [{ id: 'brand', sourceType: 'GENERIC_REFERENCE' }], foods: [row] };
 const official = {
   fdcId: 123, description: 'Exact Bar', brandOwner: 'Fixture', portionMatches: true,

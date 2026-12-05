@@ -63,11 +63,13 @@ function findFdcEvidence(row, snapshot) {
   const completed = Object.keys(snapshot?.completed ?? {});
   const searched = row.brand ? completed.includes('branded_food_json')
     : ['foundation_food_json', 'sr_legacy_food_json', 'survey_food_json'].every((key) => completed.includes(key));
-  const qualified = matched.filter((match) => match.portionMatches && match.values && Number.isSafeInteger(match.fdcId));
+  const hasDocumentedServing = Boolean(row.servingGrams || row.servingUnit === 'g' || row.barcode);
+  const qualified = matched.filter((match) => hasDocumentedServing && match.portionMatches && match.values && Number.isSafeInteger(match.fdcId));
   const ids = matched.map(({ fdcId }) => fdcId).filter(Number.isSafeInteger);
   const url = ids.length === 1 ? `https://fdc.nal.usda.gov/food-details/${ids[0]}/nutrients` : fdcIndex;
   if (!searched) return unverified(row, 'NO_ACCESS', url, 'The required USDA publisher archives were unavailable or the audit was still pending.', ids);
   if (!matched.length) return unverified(row, 'NOT_FOUND', fdcIndex, 'No exact description and owner or GTIN pairing in the official snapshot.');
+  if (!hasDocumentedServing) return unverified(row, 'AMBIGUOUS', url, 'The legacy row lacks a serving weight or GTIN. A container or portion name alone cannot establish the same serving.', ids);
   if (qualified.length !== 1 || matched.length !== 1) {
     return unverified(row, 'AMBIGUOUS', url, 'The candidates did not establish one exact product and serving with every required printed nutrient.', ids);
   }

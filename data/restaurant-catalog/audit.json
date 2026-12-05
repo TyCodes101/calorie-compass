@@ -1538,6 +1538,12 @@
       "detail": "Evidence is absent, invalid, or outside the official source allowlist."
     },
     {
+      "rowId": "in_n_out_double_double_protein_style",
+      "code": "SOURCE_DRIFT",
+      "severity": "fail",
+      "detail": "The latest official parse differs from the catalog."
+    },
+    {
       "rowId": "arbys_classic_roast_beef",
       "code": "UNVERIFIED_BADGE",
       "severity": "fail",
@@ -2144,12 +2150,20 @@
       "detail": "Current catalog source can produce a Verified label."
     }
   ],
-  "blockers": [],
+  "blockers": [
+    {
+      "rowId": "in_n_out_double_double_protein_style",
+      "code": "SOURCE_DRIFT",
+      "severity": "fail",
+      "detail": "The latest official parse differs from the catalog."
+    }
+  ],
   "counts": {
     "ALIAS_GENERIC": 64,
     "ALIAS_SHARED": 18,
     "LABEL_MATH_POLYOL_SUSPECT": 1,
     "NO_RECEIPT": 119,
+    "SOURCE_DRIFT": 1,
     "UNVERIFIED_BADGE": 101
   }
 }

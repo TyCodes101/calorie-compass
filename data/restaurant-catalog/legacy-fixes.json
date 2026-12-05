@@ -4,12 +4,33 @@
     "CONFIRMED": 1,
     "CORRECTED": 1,
     "NOT_ON_MENU": 0,
-    "NO_ACCESS": 117,
-    "AMBIGUOUS": 0,
-    "NOT_FOUND": 0
+    "NO_ACCESS": 58,
+    "AMBIGUOUS": 5,
+    "NOT_FOUND": 54
   },
   "usda": {
-    "completed": {},
+    "completed": {
+      "foundation_food_json": {
+        "url": "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_foundation_food_json_2026-10-29.zip",
+        "sha256": "dd414cc9f1a132626bad354ef6655972c78b44aff14f16114dc899708663c579",
+        "recordsScanned": 424
+      },
+      "sr_legacy_food_json": {
+        "url": "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_json_2018-04.zip",
+        "sha256": "0fe8ae486a2c8eb42cb96413f058deb51863a46c8fb8eeb4b1fb45006dd338ef",
+        "recordsScanned": 7793
+      },
+      "survey_food_json": {
+        "url": "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_survey_food_json_2024-10-31.zip",
+        "sha256": "dfb06ae7ddc397ccd570b91c14b75438ab2ba39f64f22d321f61d4a52a77f3eb",
+        "recordsScanned": 5432
+      },
+      "branded_food_json": {
+        "url": "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_branded_food_json_2026-10-29.zip",
+        "sha256": "149e0bce3477e90953d90b65b1af69b16407bfadc86926a9f4e16ba7dc227f4e",
+        "recordsScanned": 434001
+      }
+    },
     "errors": {}
   },
   "entries": [
@@ -352,7 +373,7 @@
     {
       "rowId": "generic_large_egg",
       "name": "Large egg",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 70,
         "protein": 6,
@@ -363,12 +384,12 @@
         "sodium": 70
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "generic_cooked_white_rice",
       "name": "Cooked white rice",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 200,
         "protein": 4,
@@ -379,12 +400,12 @@
         "sodium": 0
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "generic_grilled_chicken_breast",
       "name": "Grilled chicken breast",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 47,
         "protein": 8.8,
@@ -395,12 +416,12 @@
         "sodium": 25
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "generic_cooked_pasta",
       "name": "Cooked pasta",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 220,
         "protein": 8,
@@ -411,12 +432,12 @@
         "sodium": 1
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "generic_oats",
       "name": "Dry oats",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 150,
         "protein": 5,
@@ -427,12 +448,12 @@
         "sodium": 0
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "generic_oatmeal_cooked",
       "name": "Oatmeal, cooked with water",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 166,
         "protein": 5.9,
@@ -443,12 +464,12 @@
         "sodium": 9
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "generic_banana",
       "name": "Banana",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 105,
         "protein": 1.3,
@@ -459,12 +480,12 @@
         "sodium": 1
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "generic_apple",
       "name": "Apple",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 95,
         "protein": 0.5,
@@ -475,12 +496,12 @@
         "sodium": 2
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "generic_corn_on_the_cob",
       "name": "Corn on the cob",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 90,
         "protein": 3,
@@ -491,12 +512,12 @@
         "sodium": 15
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "generic_butter",
       "name": "Butter",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 102,
         "protein": 0,
@@ -507,12 +528,12 @@
         "sodium": 91
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "generic_rice_cake",
       "name": "Rice cake",
-      "outcome": "NO_ACCESS",
+      "outcome": "AMBIGUOUS",
       "before": {
         "calories": 35,
         "protein": 0.7,
@@ -522,13 +543,16 @@
         "sugar": 0,
         "sodium": 15
       },
-      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "sourceUrl": "https://fdc.nal.usda.gov/food-details/2708162/nutrients",
+      "reason": "The legacy row lacks a serving weight or GTIN. A container or portion name alone cannot establish the same serving.",
+      "possibleIds": [
+        2708162
+      ]
     },
     {
       "rowId": "generic_bagel",
       "name": "Bagel",
-      "outcome": "NO_ACCESS",
+      "outcome": "AMBIGUOUS",
       "before": {
         "calories": 250,
         "protein": 9,
@@ -538,13 +562,16 @@
         "sugar": 6,
         "sodium": 450
       },
-      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "sourceUrl": "https://fdc.nal.usda.gov/food-details/2707684/nutrients",
+      "reason": "The legacy row lacks a serving weight or GTIN. A container or portion name alone cannot establish the same serving.",
+      "possibleIds": [
+        2707684
+      ]
     },
     {
       "rowId": "generic_protein_bar",
       "name": "Protein bar",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 200,
         "protein": 20,
@@ -555,12 +582,12 @@
         "sodium": 210
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "generic_greek_yogurt",
       "name": "Greek yogurt",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 100,
         "protein": 17,
@@ -571,12 +598,12 @@
         "sodium": 65
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "generic_whey_protein",
       "name": "Whey protein",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 120,
         "protein": 24,
@@ -587,12 +614,12 @@
         "sodium": 120
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "generic_almond_milk",
       "name": "Unsweetened almond milk",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 30,
         "protein": 1,
@@ -603,12 +630,12 @@
         "sodium": 170
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "generic_bread",
       "name": "Bread",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 90,
         "protein": 3,
@@ -619,12 +646,12 @@
         "sodium": 160
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "generic_cheese",
       "name": "Cheese",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 80,
         "protein": 5,
@@ -635,7 +662,7 @@
         "sodium": 180
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "chickfila_waffle_fries_large",
@@ -912,7 +939,7 @@
     {
       "rowId": "fairlife_protein_shake",
       "name": "Fairlife Nutrition Plan Shake",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 150,
         "protein": 30,
@@ -923,12 +950,12 @@
         "sodium": 190
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "corepower_protein_shake",
       "name": "Fairlife Core Power 26g Protein Shake",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 170,
         "protein": 26,
@@ -939,12 +966,12 @@
         "sodium": 250
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "premier_protein_shake",
       "name": "Premier Protein Shake",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 160,
         "protein": 30,
@@ -955,12 +982,12 @@
         "sodium": 230
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "snickers_minis",
       "name": "Snickers Minis Chocolate Candy Bar",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 43.33,
         "protein": 0.67,
@@ -971,12 +998,12 @@
         "sodium": 21.67
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "quest_cookies_cream",
       "name": "Quest Cookies & Cream Protein Bar",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 190,
         "protein": 21,
@@ -987,12 +1014,12 @@
         "sodium": 290
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "premier_protein_chocolate",
       "name": "Premier Protein Chocolate Shake",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 160,
         "protein": 30,
@@ -1003,12 +1030,12 @@
         "sodium": 230
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "quest_protein_bar",
       "name": "Quest Protein Bar",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 200,
         "protein": 20,
@@ -1019,12 +1046,12 @@
         "sodium": 210
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "quest_chocolate_chip_cookie",
       "name": "Quest Chocolate Chip Cookie",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 250,
         "protein": 15,
@@ -1035,12 +1062,12 @@
         "sodium": 220
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "gatorade_bottle",
       "name": "Gatorade",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 140,
         "protein": 0,
@@ -1051,12 +1078,12 @@
         "sodium": 270
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "celsius_energy_drink",
       "name": "Celsius Energy Drink",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 10,
         "protein": 0,
@@ -1067,12 +1094,12 @@
         "sodium": 10
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "coke_zero_can",
       "name": "Coke Zero",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 0,
         "protein": 0,
@@ -1083,12 +1110,12 @@
         "sodium": 40
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "diet_coke_can",
       "name": "Diet Coke",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 0,
         "protein": 0,
@@ -1099,12 +1126,12 @@
         "sodium": 40
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "oikos_triple_zero_yogurt",
       "name": "Oikos Triple Zero Greek Yogurt",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 90,
         "protein": 15,
@@ -1115,12 +1142,12 @@
         "sodium": 65
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "quaker_rice_cakes",
       "name": "Quaker Rice Cakes",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 35,
         "protein": 1,
@@ -1131,12 +1158,12 @@
         "sodium": 15
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "quaker_white_cheddar_rice_cakes",
       "name": "Quaker White Cheddar Rice Cakes",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 55,
         "protein": 1,
@@ -1147,12 +1174,12 @@
         "sodium": 180
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "traderjoes_zero_sugar_sour_gummy_worms",
       "name": "Trader Joe's Zero Sugar Sour Gummy Worms",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 120,
         "protein": 0,
@@ -1163,12 +1190,12 @@
         "sodium": 15
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "corepower_elite_42g",
       "name": "Fairlife Core Power Elite 42g Protein Shake",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 230,
         "protein": 42,
@@ -1179,7 +1206,7 @@
         "sodium": 260
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "tacobell_spicy_potato_soft_taco",
@@ -1440,7 +1467,7 @@
     {
       "rowId": "quest_bbq_protein_chips",
       "name": "Quest BBQ Protein Chips",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 140,
         "protein": 19,
@@ -1451,12 +1478,12 @@
         "sodium": 340
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "quest_nacho_cheese_protein_chips",
       "name": "Quest Nacho Cheese Protein Chips",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 140,
         "protein": 18,
@@ -1467,12 +1494,12 @@
         "sodium": 350
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "cheetos_flamin_hot_crunchy",
       "name": "Cheetos Crunchy Flamin' Hot",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 170,
         "protein": 2,
@@ -1483,12 +1510,12 @@
         "sodium": 250
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "lays_classic_potato_chips",
       "name": "Lay's Classic Potato Chips",
-      "outcome": "NO_ACCESS",
+      "outcome": "AMBIGUOUS",
       "before": {
         "calories": 160,
         "protein": 2,
@@ -1499,12 +1526,16 @@
         "sodium": 140
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "The legacy row lacks a serving weight or GTIN. A container or portion name alone cannot establish the same serving.",
+      "possibleIds": [
+        1633665,
+        2562690
+      ]
     },
     {
       "rowId": "oreo_cookies",
       "name": "Oreo Cookies",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 160,
         "protein": 1,
@@ -1515,12 +1546,12 @@
         "sodium": 130
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "david_sunflower_seeds",
       "name": "David Sunflower Seeds",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 190,
         "protein": 7,
@@ -1531,12 +1562,12 @@
         "sodium": 1860
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "chobani_strawberry_greek_yogurt",
       "name": "Chobani Greek Yogurt Strawberry",
-      "outcome": "NO_ACCESS",
+      "outcome": "AMBIGUOUS",
       "before": {
         "calories": 120,
         "protein": 11,
@@ -1546,13 +1577,16 @@
         "sugar": 15,
         "sodium": 65
       },
-      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "sourceUrl": "https://fdc.nal.usda.gov/food-details/2105448/nutrients",
+      "reason": "The legacy row lacks a serving weight or GTIN. A container or portion name alone cannot establish the same serving.",
+      "possibleIds": [
+        2105448
+      ]
     },
     {
       "rowId": "kodiak_protein_pancake_mix",
       "name": "Kodiak Cakes Protein Pancake Mix",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 190,
         "protein": 14,
@@ -1563,12 +1597,12 @@
         "sodium": 380
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "dr_pepper_zero",
       "name": "Dr Pepper Zero",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 0,
         "protein": 0,
@@ -1579,12 +1613,12 @@
         "sodium": 55
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "doritos_nacho_cheese",
       "name": "Doritos Nacho Cheese",
-      "outcome": "NO_ACCESS",
+      "outcome": "AMBIGUOUS",
       "before": {
         "calories": 150,
         "protein": 2,
@@ -1594,13 +1628,16 @@
         "sugar": 1,
         "sodium": 210
       },
-      "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "sourceUrl": "https://fdc.nal.usda.gov/food-details/1608162/nutrients",
+      "reason": "The legacy row lacks a serving weight or GTIN. A container or portion name alone cannot establish the same serving.",
+      "possibleIds": [
+        1608162
+      ]
     },
     {
       "rowId": "goldfish_crackers",
       "name": "Goldfish Crackers",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 140,
         "protein": 3,
@@ -1611,12 +1648,12 @@
         "sodium": 250
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "barebells_protein_bar",
       "name": "Barebells Protein Bar",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 200,
         "protein": 20,
@@ -1627,12 +1664,12 @@
         "sodium": 200
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "legendary_protein_pastry",
       "name": "Legendary Foods Protein Pastry",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 180,
         "protein": 20,
@@ -1643,12 +1680,12 @@
         "sodium": 380
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "pure_protein_bar",
       "name": "Pure Protein Bar",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 200,
         "protein": 20,
@@ -1659,12 +1696,12 @@
         "sodium": 180
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "nature_valley_granola_bar",
       "name": "Nature Valley Granola Bar",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 190,
         "protein": 4,
@@ -1675,12 +1712,12 @@
         "sodium": 140
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "poptarts_frosted_strawberry",
       "name": "Pop-Tarts Frosted Strawberry",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 190,
         "protein": 2,
@@ -1691,12 +1728,12 @@
         "sodium": 170
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "cheezit_original",
       "name": "Cheez-It Original",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 150,
         "protein": 3,
@@ -1707,12 +1744,12 @@
         "sodium": 230
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "clif_bar_chocolate_chip",
       "name": "Clif Bar Chocolate Chip",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 250,
         "protein": 10,
@@ -1723,12 +1760,12 @@
         "sodium": 190
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "rxbar_chocolate_sea_salt",
       "name": "RXBAR Chocolate Sea Salt",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 210,
         "protein": 12,
@@ -1739,12 +1776,12 @@
         "sodium": 310
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "muscle_milk_protein_shake",
       "name": "Muscle Milk Protein Shake",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 160,
         "protein": 25,
@@ -1755,12 +1792,12 @@
         "sodium": 200
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "ensure_max_protein",
       "name": "Ensure Max Protein Shake",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 150,
         "protein": 30,
@@ -1771,12 +1808,12 @@
         "sodium": 330
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "ensure_original",
       "name": "Ensure Original Nutrition Shake",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 220,
         "protein": 9,
@@ -1787,7 +1824,7 @@
         "sodium": 200
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "cinnabon_classic_roll",
@@ -1976,7 +2013,7 @@
     {
       "rowId": "kind_dark_chocolate_nuts_sea_salt",
       "name": "KIND Dark Chocolate Nuts & Sea Salt Bar",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 190,
         "protein": 6,
@@ -1987,12 +2024,12 @@
         "sodium": 140
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     },
     {
       "rowId": "cracker_jack_original_bag",
       "name": "Cracker Jack Original Caramel Coated Popcorn & Peanuts",
-      "outcome": "NO_ACCESS",
+      "outcome": "NOT_FOUND",
       "before": {
         "calories": 120,
         "protein": 2,
@@ -2003,7 +2040,7 @@
         "sodium": 70
       },
       "sourceUrl": "https://fdc.nal.usda.gov/download-datasets/",
-      "reason": "The required USDA publisher archives were unavailable or the audit was still pending."
+      "reason": "No exact description and owner or GTIN pairing in the official snapshot."
     }
   ]
 }

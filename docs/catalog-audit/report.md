@@ -74,7 +74,7 @@ Replayed the In-N-Out extracted text from workflow run 47555133247. With that ru
 
 ## Data-quality findings
 
-Audited 119 catalog rows. 0 blocking findings.
+Audited 119 catalog rows. 1 blocking findings.
 
 | Check | Rows |
 |---|---:|
@@ -82,4 +82,5 @@ Audited 119 catalog rows. 0 blocking findings.
 | `ALIAS_SHARED` | 18 |
 | `LABEL_MATH_POLYOL_SUSPECT` | 1 |
 | `NO_RECEIPT` | 119 |
+| `SOURCE_DRIFT` | 1 |
 | `UNVERIFIED_BADGE` | 101 |
