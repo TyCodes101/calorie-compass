@@ -461,7 +461,10 @@ export function brandConflict(query: string, record: { name: string; brand?: str
   const recordText = [record.brand, record.restaurant, record.name].filter(Boolean).join(' ');
   const named = detectBrands(query);
   if (!named.length) return { kind: 'none' as const, named: null, other: null };
-  const carried = named.find((entry) => recordHasBrand(entry, recordText));
+  // "Clif Builders" contains "clif", but it is its own product line, not a Clif Bar.
+  const recordBrands = detectBrands(recordText);
+  const longerRecordBrand = recordBrands.some((entry) => !named.includes(entry));
+  const carried = named.find((entry) => recordHasBrand(entry, recordText) && (recordBrands.includes(entry) || !longerRecordBrand));
   if (carried) return { kind: 'match' as const, named: carried.canonical, other: null };
   const other = detectBrands(recordText).find((entry) => !named.includes(entry));
   if (other || record.brand || record.restaurant) {

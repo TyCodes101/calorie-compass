@@ -8,7 +8,6 @@ import type { FavoriteMealSummary } from '@/lib/reusable-meals';
 import {
   getCatalogFoods,
   getNutritionSourceById,
-  makeEstimatedItem,
   scaleCatalogFood,
   type CatalogFoodRecord,
 } from '@/lib/nutrition/catalog';
@@ -1408,6 +1407,14 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
         continue;
       }
       if (words.length >= 3 && hits.length / words.length > 0.5) coverage = 'partial';
+    }
+    // "corona beer" with no Corona record: a generic "Beer" that covers the words besides the brand is
+    // offered, flagged as a general food below, rather than leaving the list empty.
+    const namedGeneric = genericForNamedBrand.get(result);
+    if (coverage !== 'full' && namedGeneric) {
+      const brandWords = new Set(tokens(namedGeneric));
+      const leftover = tokens(queries[0]!).filter((word) => !brandWords.has(word));
+      if (leftover.length && leftover.every((word) => looselyCovers(word, candidateTokens, candidateCompact))) coverage = 'full';
     }
     if (coverage === 'none') continue;
 
