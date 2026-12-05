@@ -1,4 +1,5 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
+import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 
 /**
  * Foods a person corrected after logging. When they edit a logged food (calories, macros, or which
@@ -73,6 +74,35 @@ function unitKey(unit: string | null | undefined) {
   return singular((unit ?? '').trim().toLowerCase());
 }
 
+function headWord(key: string) {
+  return key.split(' ').at(-1) ?? '';
+}
+
+/**
+ * Whether the name the app logged should also point at the corrected food. Only when the correction
+ * keeps the same kind of food ("smoothie" -> "green protein smoothie"). When the app named a different
+ * food altogether ("milkshake" -> "protein shake", "grilled chicken breast" -> "chicken caesar wrap"),
+ * the app misheard: remembering the old name would log the wrong food every time someone means it.
+ */
+export function shouldRememberUnderLoggedName(loggedKey: string, correctedKey: string) {
+  if (!loggedKey || !correctedKey) return false;
+  return loggedKey === correctedKey || headWord(loggedKey) === headWord(correctedKey);
+}
+
+const maxRememberedCalories = 5_000;
+
+/**
+ * Numbers a remembered food must pass before it is saved or reused: real calories, macros that can
+ * add up to them, and a believable single portion. A typo ("38000") is logged once, not remembered.
+ */
+export function isPlausibleLearnedFood(food: Pick<LearnedFood, 'quantity' | 'calories' | 'protein' | 'carbs' | 'fat' | 'fiber'>) {
+  const values = [food.quantity, food.calories, food.protein, food.carbs, food.fat, food.fiber];
+  if (!values.every((value) => Number.isFinite(value) && value >= 0)) return false;
+  if (!(food.quantity > 0) || food.calories > maxRememberedCalories) return false;
+  if (food.calories === 0 && food.protein + food.carbs + food.fat > 5) return false;
+  return !hasImpossibleMacros(food);
+}
+
 type ComparableItem = Pick<ParsedFoodItem, 'food_name' | 'quantity' | 'unit' | 'calories' | 'protein' | 'carbs' | 'fat'>;
 
 function perUnitCalories(item: ComparableItem) {
@@ -136,8 +166,14 @@ export function learnedFoodsFromMealEdit(before: ParsedFoodItem[], after: Parsed
       sodium: roundOne(item.sodium ?? 0),
     };
 
-    // Remember it under the name the app logged ("smoothie") and under the name they gave it.
-    for (const key of [learnedFoodMatchKey(previous.food_name), learnedFoodMatchKey(item.food_name)]) {
+    if (!isPlausibleLearnedFood(remembered)) return;
+
+    // Remember it under the name they gave it, and under the name the app logged ("smoothie") when the
+    // correction is the same kind of food.
+    const loggedKey = learnedFoodMatchKey(previous.food_name);
+    const correctedKey = learnedFoodMatchKey(item.food_name);
+    const keys = shouldRememberUnderLoggedName(loggedKey, correctedKey) ? [loggedKey, correctedKey] : [correctedKey];
+    for (const key of keys) {
       if (key && !learned.has(key)) learned.set(key, { matchKey: key, ...remembered });
     }
   });
@@ -151,7 +187,8 @@ export function findLearnedFood(item: LearnedFoodLookupItem, learnedFoods: Learn
   if (item.brand?.trim()) return null;
   const key = learnedFoodMatchKey(item.name);
   if (!key) return null;
-  return learnedFoods.find((food) => food.matchKey === key) ?? null;
+  // Rows saved before the plausibility check existed are skipped here, so the normal lookup runs.
+  return learnedFoods.find((food) => food.matchKey === key && isPlausibleLearnedFood(food)) ?? null;
 }
 
 /** How many of the remembered portions this mention is, or null when the amounts can't be compared. */
