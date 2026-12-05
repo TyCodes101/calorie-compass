@@ -1,19 +1,23 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import type { FoodSearchResult } from '@/lib/food-search';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
+import { guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityGuard';
 
 /**
  * The last check before food leaves the server, on every route that returns it. It can only demote
  * a label or add a reason, never promote one:
  * - numbers that can't come from their own macros are never Verified or Matched;
- * - an AI estimate is always labeled Estimated.
+ * - an AI estimate is always labeled Estimated;
+ * - an amount nobody said (over 3,000 kcal, 2,000 g or 24 servings) goes back to one serving, Needs Review.
  */
 const impossibleReason = "These label numbers don't add up. Check them before saving.";
 const estimateLabels = new Set(['ai_estimate', 'generic_estimate']);
 
 type LabeledItem = Pick<ParsedFoodItem, 'calories' | 'protein' | 'carbs' | 'fat' | 'confidence_label' | 'source_type' | 'match_type' | 'review_status' | 'notes'>;
 
-export function finalizeFoodItem<T extends LabeledItem>(item: T): T {
+export function finalizeFoodItem<T extends LabeledItem>(input: T): T {
+  const item = guardAbsurdAmount(input);
+  if (item !== input) return item;
   const isEstimate = item.source_type === 'AI_ESTIMATE' || estimateLabels.has(item.match_type ?? '');
   if (isEstimate && item.confidence_label !== 'Estimated' && item.confidence_label !== 'Needs Review') {
     return { ...item, confidence_label: 'Estimated' };
@@ -29,8 +33,43 @@ export function finalizeFoodItem<T extends LabeledItem>(item: T): T {
   return item;
 }
 
-export function finalizeMealResponse<T extends { items: LabeledItem[] }>(meal: T): T {
-  return { ...meal, items: meal.items.map((item) => finalizeFoodItem(item)) };
+type Totals = { calories: number; protein: number; carbs: number; fat: number; fiber: number; sugar: number; sodium: number };
+
+function sumTotals(items: Array<LabeledItem & Partial<Pick<ParsedFoodItem, 'fiber' | 'sugar' | 'sodium'>>>): Totals {
+  const add = (key: keyof Totals) => Math.round(items.reduce((sum, item) => sum + Number(item[key] ?? 0), 0) * 10) / 10;
+  return { calories: Math.round(add('calories')), protein: add('protein'), carbs: add('carbs'), fat: add('fat'), fiber: add('fiber'), sugar: add('sugar'), sodium: Math.round(add('sodium')) };
+}
+
+export function finalizeMealResponse<T extends { items: LabeledItem[]; totals?: Totals }>(meal: T): T {
+  const items = meal.items.map((item) => finalizeFoodItem(item));
+  // Totals follow the items only when the absurdity guard changed an amount.
+  const amountsChanged = items.some((item, index) => item.calories !== meal.items[index]!.calories);
+  return { ...meal, items, ...(amountsChanged && meal.totals ? { totals: sumTotals(items) } : {}) };
+}
+
+/**
+ * Runs the absurdity guard over everything a meal-assistant reply carries (the meal, the pending
+ * meal and the items kept for follow-ups), before the implausible-amount check writes its reply.
+ */
+export function guardAssistantAmounts<T extends {
+  meal: { items: ParsedFoodItem[]; totals: Totals };
+  next_state: { currentMealItems?: ParsedFoodItem[] | null; pendingMeal?: { items?: ParsedFoodItem[] | null; totals?: Totals } | null };
+}>(response: T): T {
+  const meal = finalizeMealResponse(response.meal);
+  if (meal.items.every((item, index) => item === response.meal.items[index])) return response;
+  const state = response.next_state;
+  const pending = state.pendingMeal?.items
+    ? { ...state.pendingMeal, items: state.pendingMeal.items.map((item) => guardAbsurdAmount(item)), ...(state.pendingMeal.totals ? { totals: sumTotals(state.pendingMeal.items.map((item) => guardAbsurdAmount(item))) } : {}) }
+    : state.pendingMeal;
+  return {
+    ...response,
+    meal,
+    next_state: {
+      ...state,
+      ...(state.currentMealItems ? { currentMealItems: state.currentMealItems.map((item) => guardAbsurdAmount(item)) } : {}),
+      ...(pending ? { pendingMeal: pending } : {}),
+    },
+  };
 }
 
 export function finalizeSearchResults(results: FoodSearchResult[]): FoodSearchResult[] {
