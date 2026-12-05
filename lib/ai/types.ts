@@ -36,6 +36,7 @@ export const parsedFoodItemSchema = z.object({
   is_trusted: z.boolean().optional(),
   source_type: z.enum(['OFFICIAL_RESTAURANT', 'GENERIC_REFERENCE', 'AI_ESTIMATE']).nullable().optional(),
   source_name: z.string().nullable().optional(),
+  source_brand: z.string().nullable().optional(),
   confidence_label: verificationLabelSchema.nullable().optional(),
   match_type: z.enum(['exact_barcode', 'exact_branded', 'exact_restaurant', 'fuzzy_branded', 'fuzzy_restaurant', 'verified_database', 'generic_estimate', 'ai_estimate', 'unknown']).nullable().optional(),
   matched_query: z.string().nullable().optional(),

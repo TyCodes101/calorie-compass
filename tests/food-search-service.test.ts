@@ -78,6 +78,38 @@ describe('LLM-assisted food search service', () => {
     resetFoodSearchCaches();
   });
 
+  it('gates unrelated candidates even when the ranking model asks for clarification', async () => {
+    const rankCandidates = vi.fn(async () => ({
+      orderedCandidateIds: [],
+      bestCandidateId: null,
+      confidence: 0.5,
+      reason: null,
+      shouldAskClarification: true,
+      clarificationQuestion: 'Did you mean the candy?',
+    }));
+    const provider: NutritionLookupProvider = {
+      id: 'usda-fdc',
+      lookup: vi.fn(async () => null),
+      searchCandidates: vi.fn(async () => [
+        mealResponse(providerItem({ food_name: 'Milk, malted', provider_used: 'usda-fdc' }), 0.8),
+        mealResponse(providerItem({ food_name: 'Milk, malted, dry mix', provider_used: 'usda-fdc' }), 0.8),
+      ]),
+    };
+    const result = await buildFoodSearchResponse({
+      query: 'whoppers malted milk balls', customFoods: [], favoriteMeals: [], recentMeals: [],
+    }, {
+      catalogFoods: [],
+      providers: [provider],
+      ai: {
+        rankCandidates,
+        resolveQuery: async () => resolverOutput({ normalizedQuery: 'malted milk', category: 'branded' }),
+      },
+    });
+    expect(rankCandidates).toHaveBeenCalled();
+    expect(result.clarificationQuestion).toBe('Did you mean the candy?');
+    expect(result.results.every((candidate) => candidate.needsReview || candidate.estimated)).toBe(true);
+  });
+
   it('skips the OpenAI resolver when local catalog has a high-confidence exact match', async () => {
     const ai: FoodSearchAiClient = {
       resolveQuery: vi.fn(),
@@ -178,6 +210,7 @@ describe('LLM-assisted food search service', () => {
           carbs: 0,
           fat: 0,
           source_name: 'Coca-Cola nutrition reference',
+          source_brand: 'Coca-Cola',
           provider_used: 'brand-provider',
         }), 0.96);
       }),
@@ -197,6 +230,7 @@ describe('LLM-assisted food search service', () => {
       sourceLabel: 'Brand verified',
       needsReview: false,
       sourceName: 'Coca-Cola nutrition reference',
+      brand: 'Coca-Cola',
       providerId: 'brand-provider',
     });
   });

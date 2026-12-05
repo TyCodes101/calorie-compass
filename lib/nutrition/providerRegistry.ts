@@ -19,8 +19,8 @@ export const defaultNutritionProviders: NutritionLookupProvider[] = [
 ];
 
 export const defaultBarcodeProviders: NutritionLookupProvider[] = [
-  openFoodFactsProvider,
   usdaProvider,
   fatSecretProvider,
+  openFoodFactsProvider,
   calorieApiProvider,
 ];

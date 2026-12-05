@@ -1,9 +1,58 @@
 import { describe, expect, it } from 'vitest';
 
-import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
-import { checkIdentity } from '@/lib/nutrition/trust/identityGate';
+import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
+import { brandLexicon, detectBrands } from '@/lib/nutrition/trust/brandLexicon';
+import { brandConflict, checkIdentity } from '@/lib/nutrition/trust/identityGate';
 
 const names = (text: string) => detectBrands(text).map((entry) => entry.canonical);
+
+it.each([
+  ['m&ms', 'mms', "M&M's"],
+  ["m & m's", 'mms', "M&M's"],
+  ['m and ms', 'mms', "M&M's"],
+  ['pay day bar', 'payday', 'Payday'],
+  ['reeses cups', 'reeses', "Reese's"],
+  ['bk whopper', 'burger king', 'Burger King'],
+  ['starbux pink drink', 'starbucks', 'Starbucks'],
+  ['sbux frapp', 'frappuccino', 'Starbucks'],
+  ['tacobell crunchwrap', 'taco bell', 'Taco Bell'],
+  ['chikfila nugs', 'nuggets', 'Chick-fil-A'],
+  ['dq blizzard', 'dairy queen', 'Dairy Queen'],
+  ['kk glazed donut', 'krispy kreme', 'Krispy Kreme'],
+  ['hashbrown mcdonalds', 'hash brown', "McDonald's"],
+  ['oj', 'orange juice', null],
+  ['pbj', 'peanut butter and jelly sandwich', null],
+  ['choc milk', 'chocolate milk', null],
+  ['big mak', 'big mac', "McDonald's"],
+  ['spagetti', 'spaghetti', null],
+  ['brekfast burito', 'breakfast burrito', null],
+  ['a&w root beer', 'a&w', 'A&W'],
+  ['h-e-b soda', 'h e b', 'H-E-B'],
+])('normalizes %s before provider lookup', (query, identity, brandHint) => {
+  const result = normalizeFoodQuery(query);
+  expect(result.searchText).toContain(identity);
+  expect(result.brandHint).toBe(brandHint);
+});
+
+it.each(['mike', 'jack', 'kk', 'canes'])('does not assign a brand to %s alone', (query) => {
+  expect(normalizeFoodQuery(query).brandHint).toBeNull();
+});
+
+it.each(brandLexicon)('passes $canonical to providers through its full name or longest alias', (brand) => {
+  const term = brand.matchCanonical === false
+    ? brand.aliases.reduce((longest, alias) => alias.length > longest.length ? alias : longest, '')
+    : brand.canonical;
+  expect(normalizeFoodQuery(term).brandHint).toBe(brand.canonical);
+});
+
+it('uses declared brand provenance and recognizes a named Fairlife product line', () => {
+  expect(brandConflict('Peter Pan peanut butter', {
+    name: 'Peter Pan creamy peanut butter', brand: 'Jif',
+  }).kind).toBe('different');
+  expect(brandConflict('Core Power Elite', {
+    name: 'Fairlife Core Power Elite 42 g Protein Shake', brand: 'Fairlife',
+  }).kind).toBe('match');
+});
 
 describe('brand detection is whole words only', () => {
   it.each([
@@ -18,11 +67,12 @@ describe('brand detection is whole words only', () => {
     ['papa murphys pizza', ["Papa Murphy's"]],
     ['prime hydration drink', ['Prime']],
     ['white claw', ['White Claw']],
+    ['one bar birthday cake', ['ONE']],
   ])('%s', (text, expected) => {
     expect(names(text)).toEqual(expected);
   });
 
-  it.each(['mike', 'jack', 'white bread', 'prime rib', 'ghost pepper wings', 'chipotle mayo', 'candy canes', 'monster cookie', 'kind of hungry'])(
+  it.each(['mike', 'jack', 'white bread', 'prime rib', 'ghost pepper wings', 'chipotle mayo', 'candy canes', 'monster cookie', 'kind of hungry', 'one bar of chocolate'])(
     'finds no brand in "%s"',
     (text) => {
       expect(names(text)).toEqual([]);

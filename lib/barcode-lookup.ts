@@ -5,6 +5,7 @@ import type { ParsedMealResponse } from '@/lib/ai/types';
 import type { NutritionLookupProvider } from '@/lib/nutrition/types';
 import type { MealTypeValue } from '@/lib/ai/orchestrate';
 import { normalizeBarcode } from '@/lib/nutrition/barcode';
+import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 
 export { normalizeBarcode } from '@/lib/nutrition/barcode';
 
@@ -116,7 +117,9 @@ export async function lookupBarcodeWithProviders(
       return null;
     }
   }));
-  const result = results.find((candidate): candidate is FoodSearchResult => Boolean(candidate));
+  const plausible = results.filter((candidate): candidate is FoodSearchResult =>
+    candidate !== null && !candidate.items.some(hasImpossibleMacros));
+  const result = plausible.find((candidate) => !candidate.needsReview && !candidate.estimated) ?? plausible[0];
 
   return result ? { found: true, result } : { found: false, result: null };
 }

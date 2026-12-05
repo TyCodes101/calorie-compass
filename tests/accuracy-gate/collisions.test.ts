@@ -15,7 +15,12 @@ type CollisionCase = {
   source: string;
 };
 
-const corpus = JSON.parse(readFileSync(join(__dirname, '../fixtures/corpus/collisions.json'), 'utf8')) as CollisionCase[];
+const corpus: CollisionCase[] = JSON.parse(readFileSync(join(__dirname, '../fixtures/corpus/collisions.json'), 'utf8'));
+corpus.push(
+  { id: 'FUZZY_IDENTITY-elote', query: 'elote', record: { name: 'Fairlife Core Power Elite 42g Protein Shake', brand: 'Fairlife' }, expect: 'drop', source: 'PR #96 live sweep' },
+  { id: 'FUZZY_IDENTITY-poke', query: 'poke bowl', record: { name: 'Burrito bowl, NFS', brand: null }, expect: 'drop', source: 'PR #96 live sweep' },
+  { id: 'FUZZY_IDENTITY-kind', query: 'kind bar', record: { name: 'Burger King Candy Bar Dessert', brand: 'Burger King' }, expect: 'drop', source: 'short dictionary word collision' },
+);
 const knownGaps = new Set<string>(
   (JSON.parse(readFileSync(join(__dirname, 'known-gaps.json'), 'utf8')) as Array<{ id: string }>).map((gap) => gap.id),
 );

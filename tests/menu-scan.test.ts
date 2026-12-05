@@ -106,6 +106,8 @@ describe('menu nutrition', () => {
     expect(findOfficialDish('Spicy Deluxe Crispy Chicken Sandwich', 'Chick-fil-A')).toBeNull();
     // Size matters: plain "fries" data must not stand in for large fries.
     expect(findOfficialDish('Large Fries', "McDonald's")).toBeNull();
+    expect(findOfficialDish('12 count grilled nuggets', 'Chick-fil-A')).toBeNull();
+    expect(findOfficialDish('12 count nuggets', 'Chick-fil-A')?.calories).toBe(380);
   });
 
   it('labels official dishes Verified and everything else as a rounded estimate with a range', () => {
@@ -140,6 +142,13 @@ describe('menu nutrition', () => {
   it('uses the user hint when the menu does not show a name', () => {
     const menu = parseMenuModelOutput(menuJson([dish('Big Mac', 560, 24, 44, 31)]));
     expect(resolveMenuNutrition(menu, 'mcdonalds').chain).toBe("McDonald's");
+  });
+
+  it('withholds official nutrition when the photo and selected chain disagree', () => {
+    const menu = parseMenuModelOutput(menuJson([dish('Big Mac', 560, 24, 44, 31)], "McDonald's"));
+    const result = resolveMenuNutrition(menu, 'Chick-fil-A');
+    expect(result.chain).toBeNull();
+    expect(result.dishes[0]).toMatchObject({ source: 'estimate', confidenceLabel: 'Estimated' });
   });
 });
 
