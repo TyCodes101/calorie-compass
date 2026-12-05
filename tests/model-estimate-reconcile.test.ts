@@ -364,3 +364,34 @@ describe('the database supplies the numbers, the parser supplies the amount', ()
     expect(logged.calories).toBe(560);
   });
 });
+
+describe('search again by the USDA-style name before estimating', () => {
+  const withDatabaseName = (base: MealAssistantItem, databaseName: string): MealAssistantItem => ({ ...base, databaseName });
+
+  it('finds the USDA row by its database name when the plain name finds nothing', async () => {
+    const [logged] = await logWith('roast chicken breast', [
+      withDatabaseName(item('roast chicken breast', 1, 'breast', { grams: 140, calories: 230, protein: 43, carbs: 0, fat: 5 }), 'Chicken, breast, roasted, skin not eaten'),
+    ], { 'Chicken, breast, roasted, skin not eaten': createQaItem({ food_name: 'Chicken, breast, roasted, skin not eaten', quantity: 1, unit: 'breast', calories: 231, protein: 43, carbs: 0, fat: 5 }) });
+
+    expect(logged.food_name).toBe('Chicken, breast, roasted, skin not eaten');
+    expect(logged.confidence_label).not.toBe('Estimated');
+    expect(logged.notes).toMatch(/Matched as/);
+  });
+
+  it('never takes a record by the database name that is a different food from what was said', async () => {
+    const [logged] = await logWith('hard boiled egg', [
+      withDatabaseName(item('hard boiled egg', 1, 'egg', { grams: 50, calories: 78, protein: 6.3, carbs: 0.6, fat: 5.3 }), 'Potato, boiled'),
+    ], { 'Potato, boiled': createQaItem({ food_name: 'Potato, boiled', quantity: 1, unit: 'potato', calories: 80 }) });
+
+    expect(logged.confidence_label).toBe('Estimated');
+    expect(logged.food_name).toMatch(/egg/i);
+  });
+
+  it('skips the second search for a branded item', async () => {
+    const [logged] = await logWith('a clif bar', [
+      withDatabaseName(item('chocolate chip bar', 1, 'bar', { grams: 68, calories: 250, protein: 10, carbs: 44, fat: 5 }, 'Clif'), 'Snacks, granola bar'),
+    ], { 'Snacks, granola bar': createQaItem({ food_name: 'Snacks, granola bar', quantity: 1, unit: 'bar', calories: 250 }) });
+
+    expect(logged.confidence_label).toBe('Estimated');
+  });
+});

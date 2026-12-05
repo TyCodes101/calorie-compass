@@ -10585,15 +10585,27 @@ async function resolveAssistantItemsWithClarification(
         response.items.map((resolvedItem) => repairResolvedNutritionItem(item, resolvedItem)),
       );
       if (resolvedItemsViolateGuardrails(item, repairedItems)) {
-        const fallback = buildGuardrailFallbackEstimate(item);
-        if (fallback) {
-          resolved.push(fallback);
-        }
+        const second = await searchByDatabaseName(item, mealType, resolveItemNutrition);
+        const fallback = second ? null : buildGuardrailFallbackEstimate(item);
+        if (second) resolved.push(...second);
+        else if (fallback) resolved.push(fallback);
         continue;
       }
 
+      if (repairedItems.every((repairedItem) => repairedItem.source_type === 'AI_ESTIMATE')) {
+        const second = await searchByDatabaseName(item, mealType, resolveItemNutrition);
+        if (second) {
+          resolved.push(...second);
+          continue;
+        }
+      }
       resolved.push(...repairedItems);
     } else if (options.forceFoodItems || item.estimate) {
+      const second = await searchByDatabaseName(item, mealType, resolveItemNutrition);
+      if (second) {
+        resolved.push(...second);
+        continue;
+      }
       const fallback = buildGuardrailFallbackEstimate(item);
       if (fallback) {
         resolved.push(fallback);
@@ -10613,6 +10625,44 @@ async function resolveAssistantItemsWithClarification(
     }),
     clarificationQuestion: null,
   };
+}
+
+/**
+ * One more database search before an estimate is logged, by the name USDA would use ("Soup, tomato,
+ * canned, prepared with water"). The record must pass the same identity and portion checks against
+ * that name; only a database record is returned, never another estimate.
+ */
+async function searchByDatabaseName(
+  item: MealAssistantItem,
+  mealType: MealAssistantState['mealType'],
+  resolveItemNutrition: NutritionResolver,
+): Promise<ParsedFoodItem[] | null> {
+  const databaseName = item.databaseName?.trim();
+  if (!databaseName || item.brand?.trim() || !item.estimate) return null;
+  if (normalizeFoodText(databaseName) === normalizeFoodText(item.name)) return null;
+  const byDatabaseName: MealAssistantItem = { ...item, name: databaseName, databaseName: null };
+  let response: ParsedMealResponse | null = null;
+  try {
+    response = await resolveItemNutrition({ item: removeInternalGuardrailModifiers(byDatabaseName), mealType });
+  } catch {
+    return null;
+  }
+  if (!response?.items.length || response.needs_clarification) return null;
+  const repaired = reconcileWithModelEstimate(
+    byDatabaseName,
+    response.items.map((resolvedItem) => repairResolvedNutritionItem(byDatabaseName, resolvedItem)),
+  );
+  if (resolvedItemsViolateGuardrails(byDatabaseName, repaired)) return null;
+  if (repaired.some((repairedItem) => repairedItem.source_type === 'AI_ESTIMATE')) return null;
+  // The record must also be the food the person named, not only the food the parser's name describes.
+  const named = [item.brand ?? '', removeInternalGuardrailModifiers(item).name].filter(Boolean).join(' ');
+  if (repaired.some((repairedItem) => checkIdentity({ query: named, recordName: repairedItem.food_name }).verdict !== 'exact'
+    || recordHeadIsDifferentFood(named, repairedItem.food_name))) return null;
+  return repaired.map((repairedItem) => ({
+    ...repairedItem,
+    matched_query: buildItemLookupText(item),
+    notes: [repairedItem.notes, `Matched as "${databaseName}".`].filter(Boolean).join(' '),
+  }));
 }
 
 async function resolveAssistantItems(

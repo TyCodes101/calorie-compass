@@ -196,6 +196,8 @@ type QueryShape = {
   stems: Set<string>;
 };
 
+const usdaNotPhrases = new Set(['eaten', 'included', 'drained', 'specified', 'further', 'added', 'prepared', 'reconstituted', 'fortified', 'enriched']);
+
 function parseQuery(query: string): QueryShape {
   const tokens = tokenize(query);
   const negated: string[] = [];
@@ -207,7 +209,8 @@ function parseQuery(query: string): QueryShape {
       index += 1;
       continue;
     }
-    if (token === 'not' && tokens[index + 1]) {
+    // USDA names say "skin not eaten" and "not further specified": a description, not "no eaten".
+    if (token === 'not' && tokens[index + 1] && !usdaNotPhrases.has(tokens[index + 1]!)) {
       negated.push(stem(tokens[index + 1]));
       index += 1;
       continue;

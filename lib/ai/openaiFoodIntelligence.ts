@@ -335,6 +335,9 @@ function normalizeFoodIntelligenceOutput(value: unknown) {
 const foodIntelligenceItemSchema = z.object({
   rawText: boundedString(MAX_RAW_TEXT_LENGTH),
   canonicalName: boundedString(MAX_NAME_LENGTH),
+  // A USDA FoodData Central style name ("Chicken, breast, roasted, skin not eaten") for a second
+  // database search before any estimate is logged.
+  databaseName: nullableBoundedString(MAX_NAME_LENGTH).optional(),
   normalizedName: boundedString(MAX_NAME_LENGTH),
   brandOrRestaurant: nullableBoundedString(MAX_NAME_LENGTH),
   restaurant: nullableBoundedString(MAX_NAME_LENGTH),
@@ -416,6 +419,7 @@ export const foodIntelligenceSystemPrompt = [
   'Log food instead of asking whenever the food itself is identifiable. Use the most common version and a normal portion: a glass is 8 fl oz, a can of soda is 12 fl oz, a slice of bread is about 28 g, a handful of nuts is about 1 oz, a scoop of ice cream is about 1/2 cup, a restaurant item is its standard menu size.',
   'Do not ask about brand, flavor, size, cheese type, bread type, or preparation for a common food. Pick the usual default and let the user correct it.',
   'Ask a clarification question only when the food cannot be identified at all, such as a bowl, a sandwich, a salad, some food, or dinner with no other words.',
+  'databaseName: for a generic or homemade food, the name USDA FoodData Central would use, main food first and comma separated (e.g. "Chicken, breast, roasted, skin not eaten", "Soup, tomato, canned, prepared with water", "Pizza, cheese, regular crust"). Null for a brand or restaurant item.',
   'portionEstimate is required for every food item: the weight in grams of the whole portion the user described (all units together, e.g. 2 slices of bread is about 56 g), and your best kcal, proteinG, carbsG and fatG (grams) for that whole portion. Use standard reference values (USDA or the official menu). The app uses it to scale database records and to reject a record that is the wrong food or portion, so be accurate. Also give kcalPerUnit: the kcal of ONE of the units the user named (one slice, one taco, one packet, one bottle) from the same reference, or null when the unit is a weight or volume (g, oz, cup, tbsp, ml).',
   'If nutrition is not source-backed, mark intent so the existing resolver can create a reviewable estimate.',
   'For restaurant foods, prefer natural serving defaults such as 1 burger, 1 sandwich, 1 taco, 1 burrito, 1 bowl, 1 footlong, 1 6-inch sub, or 1 drink. Do not default obvious restaurant items to 100g.',
@@ -477,6 +481,7 @@ const responseJsonSchema = {
           required: [
             'rawText',
             'canonicalName',
+            'databaseName',
             'restaurant',
             'brand',
             'category',
@@ -493,6 +498,7 @@ const responseJsonSchema = {
           properties: {
             rawText: { type: 'string', maxLength: MAX_RAW_TEXT_LENGTH },
             canonicalName: { type: 'string', maxLength: MAX_NAME_LENGTH },
+            databaseName: { type: ['string', 'null'], maxLength: MAX_NAME_LENGTH },
             restaurant: { type: ['string', 'null'], maxLength: MAX_NAME_LENGTH },
             brand: { type: ['string', 'null'], maxLength: MAX_NAME_LENGTH },
             category: { type: ['string', 'null'], maxLength: MAX_NAME_LENGTH },
@@ -825,6 +831,7 @@ export function mapFoodIntelligenceToMealAssistantDecision(
       ?? null,
     modifiers: buildModifierTexts(item),
     action: itemAction,
+    databaseName: item.databaseName?.trim() || null,
     estimate: toItemEstimate(
       item.portionEstimate,
       item.quantity?.amount ?? item.servingDefault.amount ?? 1,

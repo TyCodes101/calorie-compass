@@ -70,4 +70,10 @@ describe('checkIdentity', () => {
     expect(checkIdentity({ query: 'coke', recordName: 'Diet Coke', recordBrand: 'Coca-Cola' }).verdict).toBe('conflict');
     expect(checkIdentity({ query: 'white rice', recordName: 'Rice, white, raw' }).verdict).toBe('conflict');
   });
+
+  it('reads USDA "skin not eaten" as a description, not "no eaten"', () => {
+    const record = 'Chicken, breast, roasted, skin not eaten';
+    expect(checkIdentity({ query: record, recordName: record }).verdict).toBe('exact');
+    expect(checkIdentity({ query: 'chicken breast no skin', recordName: 'Chicken, breast, roasted, skin eaten' }).verdict).toBe('conflict');
+  });
 });
