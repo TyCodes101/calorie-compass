@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
+import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
+import { brandLexicon, detectBrands } from '@/lib/nutrition/trust/brandLexicon';
 import { brandConflict, checkIdentity } from '@/lib/nutrition/trust/identityGate';
 
 const names = (text: string) => detectBrands(text).map((entry) => entry.canonical);
+
+it.each(brandLexicon)('passes $canonical to providers through its full name or longest alias', (brand) => {
+  const term = brand.matchCanonical === false
+    ? brand.aliases.reduce((longest, alias) => alias.length > longest.length ? alias : longest, '')
+    : brand.canonical;
+  expect(normalizeFoodQuery(term).brandHint).toBe(brand.canonical);
+});
 
 it('uses declared brand provenance and recognizes a named Fairlife product line', () => {
   expect(brandConflict('Peter Pan peanut butter', {

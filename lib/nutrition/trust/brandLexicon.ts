@@ -13,6 +13,7 @@ export type BrandEntry = {
   canonical: string;
   aliases: string[];
   kind: BrandKind;
+  naturalUnit?: 'bar' | 'pack';
   /** Words that are part of this product's own name, not a diet variant ("Michelob Ultra ... Light Beer"). */
   ownVariantWords?: string[];
   /** False when the canonical name alone is an ordinary word ("prime" rib, "ghost" pepper, "chipotle" mayo). */
@@ -35,7 +36,7 @@ const entries: BrandEntry[] = [
   { canonical: "Jersey Mike's", aliases: ['jersey mikes', 'jersey mike'], kind: 'restaurant' },
   { canonical: "Jimmy John's", aliases: ['jimmy johns', 'jimmy john'], kind: 'restaurant' },
   { canonical: 'Subway', aliases: ['subway'], kind: 'restaurant' },
-  { canonical: 'Chipotle', aliases: ['chipotle mexican grill'], kind: 'restaurant', matchCanonical: false },
+  { canonical: 'Chipotle', aliases: ['chipotle mexican grill', 'chipotle bowl', 'chipotle burrito', 'chipotle chicken bowl', 'from chipotle'], kind: 'restaurant', matchCanonical: false },
   { canonical: 'Panera', aliases: ['panera', 'panera bread'], kind: 'restaurant' },
   { canonical: 'Panda Express', aliases: ['panda express'], kind: 'restaurant' },
   { canonical: 'KFC', aliases: ['kfc', 'kentucky fried chicken'], kind: 'restaurant' },
@@ -63,6 +64,8 @@ const entries: BrandEntry[] = [
   { canonical: "Famous Dave's", aliases: ['famous daves'], kind: 'restaurant' },
   { canonical: "Dave's Hot Chicken", aliases: ['daves hot chicken'], kind: 'restaurant' },
   { canonical: 'CAVA', aliases: ['cava'], kind: 'restaurant' },
+  { canonical: 'Qdoba', aliases: ['qdoba'], kind: 'restaurant' },
+  { canonical: 'Texas Roadhouse', aliases: ['texas roadhouse'], kind: 'restaurant' },
   { canonical: 'Sweetgreen', aliases: ['sweetgreen', 'sweet green'], kind: 'restaurant' },
   { canonical: "Culver's", aliases: ['culvers'], kind: 'restaurant' },
   { canonical: 'Sonic', aliases: ['sonic drive in'], kind: 'restaurant', matchCanonical: false },
@@ -83,11 +86,15 @@ const entries: BrandEntry[] = [
   { canonical: 'Hot Tamales', aliases: ['hot tamales'], kind: 'candy' },
   { canonical: "Reese's", aliases: ['reeses', 'reese'], kind: 'candy' },
   { canonical: 'KitKat', aliases: ['kit kat', 'kitkat'], kind: 'candy' },
-  { canonical: 'Snickers', aliases: ['snickers', 'snicker'], kind: 'candy' },
-  { canonical: "M&M's", aliases: ['mms', 'm and ms', 'm and m'], kind: 'candy' },
-  { canonical: 'Skittles', aliases: ['skittles', 'skittle'], kind: 'candy' },
+  { canonical: 'Snickers', aliases: ['snickers', 'snicker'], kind: 'candy', naturalUnit: 'bar' },
+  { canonical: "M&M's", aliases: ['mms', 'm and ms', 'm and m'], kind: 'candy', naturalUnit: 'pack' },
+  { canonical: 'Skittles', aliases: ['skittles', 'skittle'], kind: 'candy', naturalUnit: 'pack' },
   { canonical: 'Little Debbie', aliases: ['little debbie', 'little debbies'], kind: 'packaged' },
   { canonical: 'Hostess', aliases: ['hostess'], kind: 'packaged' },
+  { canonical: 'Kodiak', aliases: ['kodiak', 'kodiak cakes'], kind: 'packaged' },
+  { canonical: "GT's", aliases: ['gts', 'gt s'], kind: 'beverage' },
+  { canonical: 'LesserEvil', aliases: ['lesserevil', 'lesser evil'], kind: 'packaged' },
+  { canonical: "Ben & Jerry's", aliases: ['ben and jerrys', 'ben jerrys'], kind: 'packaged' },
   { canonical: 'Goldfish', aliases: ['goldfish', 'gold fish'], kind: 'packaged' },
   { canonical: 'Cheez-It', aliases: ['cheez it', 'cheezit', 'cheez its', 'cheezits'], kind: 'packaged' },
   { canonical: 'Doritos', aliases: ['doritos', 'dorito'], kind: 'packaged' },
@@ -112,7 +119,7 @@ const entries: BrandEntry[] = [
   { canonical: 'Fairlife', aliases: ['fairlife', 'fair life'], kind: 'beverage' },
   { canonical: 'Core Power', aliases: ['core power', 'corepower'], kind: 'beverage' },
   { canonical: 'Premier Protein', aliases: ['premier protein', 'premier'], kind: 'beverage' },
-  { canonical: 'Muscle Milk', aliases: ['muscle milk'], kind: 'beverage' },
+  { canonical: 'Muscle Milk', aliases: ['muscle milk', 'musclemilk'], kind: 'beverage' },
   { canonical: 'OWYN', aliases: ['owyn'], kind: 'beverage' },
   { canonical: 'Orgain', aliases: ['orgain'], kind: 'beverage' },
   { canonical: 'Iconic', aliases: ['iconic protein', 'iconic'], kind: 'beverage' },

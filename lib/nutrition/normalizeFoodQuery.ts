@@ -1,4 +1,5 @@
 import { normalizeQuantityNotation } from '@/lib/nutrition/quantityText';
+import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
 import type { NormalizedFoodQuery } from '@/lib/nutrition/types';
 
 const quantityWords: Record<string, number> = {
@@ -12,58 +13,6 @@ const quantityWords: Record<string, number> = {
   five: 5,
   six: 6,
 };
-
-const brandHints: Array<{ pattern: RegExp; brand: string; naturalUnit?: string }> = [
-  { pattern: /\barby'?s\b|\barbys\b|\barby\b/, brand: "Arby's" },
-  { pattern: /\bmcdonalds\b/, brand: "McDonald's" },
-  { pattern: /\bmcd\b/, brand: "McDonald's" },
-  { pattern: /\bburger king\b|\bburgerking\b/, brand: 'Burger King' },
-  { pattern: /\btaco bell\b/, brand: 'Taco Bell' },
-  { pattern: /\bchipotle\b/, brand: 'Chipotle' },
-  { pattern: /\bchick fil a\b|\bchic fil a\b|\bchickfila\b|\bchicfila\b/, brand: 'Chick-fil-A' },
-  { pattern: /\bsubway\b/, brand: 'Subway' },
-  { pattern: /\bwhite castle\b|\bwhitecastle\b/, brand: 'White Castle' },
-  { pattern: /\blittle caesars\b/, brand: 'Little Caesars' },
-  { pattern: /\bstarbucks\b/, brand: 'Starbucks' },
-  { pattern: /\bwendys\b|\bwendy s\b/, brand: "Wendy's" },
-  { pattern: /\bdunkin\b/, brand: 'Dunkin' },
-  { pattern: /\bpanda express\b/, brand: 'Panda Express' },
-  { pattern: /\bqdoba\b/, brand: 'Qdoba' },
-  { pattern: /\bfive guys\b|\bfiveguys\b/, brand: 'Five Guys' },
-  { pattern: /\bculver'?s\b|\bculvers\b/, brand: "Culver's" },
-  { pattern: /\bpanera\b/, brand: 'Panera' },
-  { pattern: /\bpopeyes\b/, brand: 'Popeyes' },
-  { pattern: /\bkfc\b/, brand: 'KFC' },
-  { pattern: /\bdomino'?s\b|\bdominos\b/, brand: "Domino's" },
-  { pattern: /\bpizza hut\b|\bpizzahut\b/, brand: 'Pizza Hut' },
-  { pattern: /\braising cane'?s\b|\braising canes\b/, brand: "Raising Cane's" },
-  { pattern: /\bjersey mike'?s\b|\bjersey mikes\b/, brand: "Jersey Mike's" },
-  { pattern: /\btexas roadhouse\b/, brand: 'Texas Roadhouse' },
-  { pattern: /\bfairlife\b/, brand: 'Fairlife' },
-  { pattern: /\bcore power\b/, brand: 'Core Power' },
-  { pattern: /\bquest\b/, brand: 'Quest' },
-  { pattern: /\bpremier protein\b/, brand: 'Premier Protein' },
-  { pattern: /\bquaker(?: oats)?\b/, brand: 'Quaker' },
-  { pattern: /\btrader joe'?s\b|\btrader joes\b/, brand: "Trader Joe's" },
-  { pattern: /\bchobani\b/, brand: 'Chobani' },
-  { pattern: /\bkodiak\b/, brand: 'Kodiak' },
-  { pattern: /\bgatorade\b/, brand: 'Gatorade' },
-  { pattern: /\bnature valley\b/, brand: 'Nature Valley' },
-  { pattern: /\bmuscle milk\b|\bmusclemilk\b/, brand: 'Muscle Milk' },
-  { pattern: /\bbarebells?\b/, brand: 'Barebells' },
-  { pattern: /\bgt'?s\b|\bgt s\b/, brand: "GT's" },
-  { pattern: /\blesser\s*evil\b/, brand: 'LesserEvil' },
-  { pattern: /\bdavid\b/, brand: 'David' },
-  { pattern: /\bdoritos\b/, brand: 'Doritos' },
-  { pattern: /\bcheetos\b|\bcheeots\b/, brand: 'Cheetos' },
-  { pattern: /\bcoca cola\b|\bdiet coke\b|\bcoke zero\b|\bcoke\b/, brand: 'Coca-Cola' },
-  { pattern: /\bgoldfish\b|\bgold fish\b/, brand: 'Goldfish' },
-  { pattern: /\bcheez it\b|\bcheezit\b/, brand: 'Cheez-It' },
-  { pattern: /\bskittles?\b/, brand: 'Skittles', naturalUnit: 'pack' },
-  { pattern: /\bsnickers?\b/, brand: 'Snickers', naturalUnit: 'bar' },
-  { pattern: /\bmms?\b|\bm and ms?\b/, brand: "M&M's", naturalUnit: 'pack' },
-  { pattern: /\bben\s*(?:and|&)\s*jerrys\b|\bben jerrys\b/, brand: "Ben & Jerry's" },
-];
 
 // Note: keep ingredient words (ex: butter, oil, cream, jelly, ranch) out of this list,
 // otherwise we can accidentally drop meaningful add-ons like "baked potato with butter".
@@ -265,11 +214,11 @@ function singularize(text: string) {
 }
 
 function detectBrandHint(text: string) {
-  return brandHints.find((entry) => entry.pattern.test(text))?.brand ?? null;
+  return detectBrands(text)[0]?.canonical ?? null;
 }
 
 function detectBrandNaturalUnit(text: string) {
-  return brandHints.find((entry) => entry.pattern.test(text))?.naturalUnit ?? null;
+  return detectBrands(text).find((entry) => entry.naturalUnit)?.naturalUnit ?? null;
 }
 
 function buildBrandedPackagedSearch(text: string) {

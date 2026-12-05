@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { usdaProvider } from '@/lib/nutrition/providers/usda';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
+import { resetProviderCaches } from '@/lib/nutrition/providers/providerCache';
 
 const brandedFood = {
   fdcId: 123,
@@ -43,6 +44,20 @@ afterEach(() => {
 });
 
 describe('USDA serving normalization', () => {
+  it.each(['Heath bar', 'KIND bar', 'OWYN protein shake', 'Ghost energy drink'])('includes label rows on the first USDA request for %s', async (query) => {
+    resetProviderCaches();
+    vi.stubEnv('USDA_FDC_API_KEY', 'usda-test-key');
+    const hint = normalizeFoodQuery(query);
+    const candidate = { ...brandedFood, description: query, brandOwner: hint.brandHint };
+    const fetchMock = vi.fn(async (_input: string, _options: RequestInit) => Response.json({ foods: [burritoBowlFood, candidate] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const results = await usdaProvider.searchCandidates!({ text: query, mealType: 'snack', normalizedQuery: hint });
+    const request = fetchMock.mock.calls[0]!;
+    const dataTypes = request[1]?.body ? JSON.parse(String(request[1].body)).dataType : new URL(String(request[0])).searchParams.getAll('dataType');
+    expect(dataTypes).toContain('Branded');
+    expect(results[0]?.items[0]?.source_brand).toBe(hint.brandHint);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
   it('uses Foundation Foods energy in kcal and scales it once for a weighed portion', async () => {
     vi.stubEnv('USDA_FDC_API_KEY', 'usda-test-key');
     const food = { fdcId: 777, description: 'Chicken breast, cooked, roasted', dataType: 'Foundation', foodNutrients: [

@@ -4,6 +4,8 @@ import { recordServingScaling } from '@/lib/ai/foodPipelineTrace';
 import { computeServingScaleFactor, scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
 import { normalizeBarcode } from '@/lib/nutrition/barcode';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
+import { detectBrands, recordHasBrand } from '@/lib/nutrition/trust/brandLexicon';
+import { namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
 import type { NutritionLookupProvider } from '@/lib/nutrition/types';
 
 type UsdaFood = {
@@ -368,7 +370,9 @@ function scoreUsdaFood(food: UsdaFood, searchText: string, brandHint: string | n
 
   if (brandHint) {
     const normalizedHint = normalizeText(brandHint);
-    if (normalizedBrand.includes(normalizedHint) || normalizedDescription.includes(normalizedHint)) score += 40;
+    const brand = detectBrands(requestedText).find((entry) => entry.canonical === brandHint);
+    if (normalizedBrand.includes(normalizedHint) || normalizedDescription.includes(normalizedHint)
+      || (brand && recordHasBrand(brand, `${food.brandOwner ?? ''} ${food.description ?? ''}`))) score += 52;
     else if (normalizedBrand) score -= 10;
   } else {
     score += isBranded ? -36 : 14;
@@ -534,7 +538,8 @@ function buildUsdaResponse(
 
 async function searchUsdaCandidates(normalizedQuery: ReturnType<typeof normalizeFoodQuery>) {
   if (!getUsdaApiKey()) return [];
-  const dataTypes = normalizedQuery.brandHint ? allUsdaDataTypes : genericUsdaDataTypes;
+  const named = Boolean(normalizedQuery.brandHint) || namedWordsInQuery(normalizedQuery.searchText).length > 0;
+  const dataTypes = named ? allUsdaDataTypes : genericUsdaDataTypes;
   const primaryFoods = await searchUsdaFoods(normalizedQuery.searchText, dataTypes);
   const scoredPrimary = primaryFoods
     .map((food) => ({
@@ -542,8 +547,8 @@ async function searchUsdaCandidates(normalizedQuery: ReturnType<typeof normalize
       score: scoreUsdaFood(food, normalizedQuery.searchText, normalizedQuery.brandHint, normalizedQuery.unitHint, normalizedQuery.normalizedText || normalizedQuery.searchText),
     }))
     .filter((candidate) => candidate.score >= 44);
-  const fallbackFoods = !scoredPrimary.length && !normalizedQuery.brandHint
-    ? await searchUsdaFoods(normalizedQuery.searchText, allUsdaDataTypes)
+  const fallbackFoods = named && !scoredPrimary.some(({ food }) => food.dataType === 'Branded' || food.brandOwner)
+    ? await searchUsdaFoods(normalizedQuery.searchText, ['Branded'])
     : [];
   return [...scoredPrimary, ...fallbackFoods.map((food) => ({
     food,

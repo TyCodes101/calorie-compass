@@ -412,6 +412,8 @@ const brandAliases: Record<string, string[]> = {
 };
 
 function conflictsWithExplicitBrand(query: string, result: FoodSearchResult, resolvedBrand?: string | null) {
+  const typedBrand = brandConflict(query, result);
+  if (typedBrand.kind !== 'none') return typedBrand.kind === 'different';
   const requestedBrand = normalizeFoodQuery(query).brandHint ?? resolvedBrand;
   if (!requestedBrand) return false;
 
