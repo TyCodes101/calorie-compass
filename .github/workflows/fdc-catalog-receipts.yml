@@ -1,0 +1,47 @@
+name: Legacy FoodData Central Receipts
+
+on:
+  push:
+    branches: [codex/catalog-receipts]
+    paths:
+      - 'scripts/catalog/fdc-snapshot.py'
+  workflow_dispatch:
+    inputs:
+      catalog_ref:
+        description: Commit holding the catalog to audit
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chain-catalog-ingest
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install the streaming JSON reader
+        run: python -m pip install ijson
+      - name: Scan the public USDA archives
+        env:
+          CATALOG_REF: ${{ inputs.catalog_ref || '25e24f80937634de71d8e189c2bc620012241796' }}
+        run: |
+          [[ "$CATALOG_REF" =~ ^[a-f0-9]{40}$ ]]
+          git fetch --no-tags origin "$CATALOG_REF"
+          mkdir -p tmp/fdc
+          git show 'FETCH_HEAD:data/nutrition-catalog.json' > tmp/fdc-input.json
+          python scripts/catalog/fdc-snapshot.py --catalog tmp/fdc-input.json --out tmp/fdc/results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fdc-catalog-receipts
+          path: tmp/fdc/results.json
+          retention-days: 14

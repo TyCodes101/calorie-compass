@@ -1,0 +1,50 @@
+name: Chain Catalog Ingest
+
+on:
+  push:
+    paths:
+      - 'data/restaurant-catalog/sources.json'
+      - 'scripts/restaurant-ingest/batch.mjs'
+      - 'scripts/restaurant-ingest/adapters/**'
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Comma-separated allowlisted source IDs
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chain-catalog-ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install parsers
+        run: |
+          npm ci --ignore-scripts
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils
+      - name: Parse allowlisted chain documents
+        env:
+          REQUESTED_CHAINS: ${{ inputs.only }}
+        run: |
+          if [ -n "$REQUESTED_CHAINS" ]; then
+            node scripts/restaurant-ingest/batch.mjs "--only=$REQUESTED_CHAINS"
+          else
+            node scripts/restaurant-ingest/batch.mjs
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chain-catalog-candidates
+          path: tmp/chain-catalog/
+          retention-days: 14
