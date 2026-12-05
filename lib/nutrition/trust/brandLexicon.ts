@@ -128,7 +128,7 @@ const entries: BrandEntry[] = [
   // Protein bars, shakes and powders
   { canonical: 'Fairlife', aliases: ['fairlife', 'fair life'], kind: 'beverage' },
   { canonical: 'Core Power', aliases: ['core power', 'corepower'], kind: 'beverage' },
-  { canonical: 'Premier Protein', aliases: ['premier protein', 'premier'], kind: 'beverage' },
+  { canonical: 'Premier Protein', aliases: ['premier protein', 'premier nutrition', 'premier'], kind: 'beverage' },
   { canonical: 'Muscle Milk', aliases: ['muscle milk', 'musclemilk'], kind: 'beverage' },
   { canonical: 'OWYN', aliases: ['owyn'], kind: 'beverage' },
   { canonical: 'Orgain', aliases: ['orgain'], kind: 'beverage' },
@@ -257,6 +257,9 @@ export function recordHasBrand(entry: BrandEntry, recordText: string) {
   const compact = haystack.replace(/\s+/g, '');
   const target = compiled.find((candidate) => candidate.canonical === entry.canonical);
   // A record's own brand field can use the bare name ("KIND", "Ghost") even when a query can't.
-  const phrases = [normalizeBrandText(entry.canonical).trim(), ...(target?.phrases ?? [])];
+  const canonical = normalizeBrandText(entry.canonical).trim();
+  const firstWord = canonical.split(' ')[0];
+  if (canonical === 'clif bar' && /\bclif\b[^\n]*\benergy bars?\b/.test(haystack)) return true;
+  const phrases = [canonical, ...(target?.phrases ?? []).filter((phrase) => phrase !== firstWord || phrase === canonical)];
   return phrases.some((phrase) => haystack.includes(` ${phrase} `) || (phrase.length >= 5 && compact.includes(phrase.replace(/\s+/g, ''))));
 }

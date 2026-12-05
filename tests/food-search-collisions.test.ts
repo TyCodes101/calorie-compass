@@ -2,6 +2,39 @@ import { describe, expect, it } from 'vitest';
 
 import { gateFoodSearchResults, hasImpossibleMacros, rankFoodSearchResultsByUserHistory, type FoodSearchResult } from '@/lib/food-search';
 
+import { brandLexicon, normalizeBrandText, recordHasBrand } from '@/lib/nutrition/trust/brandLexicon';
+
+it.each([
+  ["chick fil a sauce", "Chick-fil-A Chicken Sandwich", "Chick-fil-A"],
+  ["big mac sauce", "McDonald's Big Mac", "McDonald's"],
+  ["ranch", "Ranch Chicken Salad", null],
+  ["buffalo sauce", "Buffalo Wings", null],
+  ["polynesian sauce", "Chick-fil-A Chicken Sandwich", "Chick-fil-A"],
+  ["premier protein shake", "PREMIER WHITE MORSELS", "Nestlé"],
+  ["premier protein bar", "PREMIER WHITE BAKING BAR", "Nestlé"],
+  ["snickers bar", "Snickers Minis Chocolate Candy Bar", "Snickers"],
+  ["reese's cup", "Reese's Minis Peanut Butter Cups", "Reese's"],
+  ["reese's cup", "Reese's Big Cup", "Reese's"],
+  ["kit kat", "Kit Kat King Size", "KitKat"],
+])('excludes the conflicting food for %s even when a rewrite repeats it', (query, name, brand) => {
+  expect(gateFoodSearchResults([query, name], [record(name, { brand })])).toEqual([]);
+});
+
+it('preserves the requested sauce and full-phrase nutrition brand', () => {
+  const sauce = record("McDonald's Big Mac Sauce", { brand: "McDonald's" });
+  const shake = record('Premier Nutrition Cafe Latte High Protein Shake', { brand: 'Premier Nutrition' });
+  expect(gateFoodSearchResults(['big mac sauce'], [sauce])[0]?.needsReview).toBe(false);
+  expect(gateFoodSearchResults(['premier protein cafe latte'], [shake])[0]?.needsReview).toBe(false);
+});
+
+it('does not accept a multi-word brand from its first word alone', () => {
+  for (const entry of brandLexicon) {
+    const parts = normalizeBrandText(entry.canonical).trim().split(' ');
+    if (parts.length < 2) continue;
+    expect(recordHasBrand(entry, entry.canonical), entry.canonical).toBe(true);
+    expect(recordHasBrand(entry, parts[0]!), entry.canonical).toBe(false);
+  }
+});
 it.each([
   ['Honey Nut Cheerios Protein', 'Honey Nut Cheerios', 'Cheerios'],
   ['S&W Garbanzos Chick Peas', 'Organic Garbanzos Chick Peas', 'S&W'],

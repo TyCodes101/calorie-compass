@@ -85,6 +85,7 @@ function normalizeUnit(unit: string | null | undefined) {
   if (['cup', 'cups'].includes(normalized)) return 'cup';
   if (['tbsp', 'tablespoon', 'tablespoons'].includes(normalized)) return 'tbsp';
   if (['tsp', 'teaspoon', 'teaspoons'].includes(normalized)) return 'tsp';
+  if (['ml', 'mlt', 'milliliter', 'milliliters', 'millilitre', 'millilitres'].includes(normalized)) return 'ml';
   return normalized;
 }
 
@@ -125,7 +126,7 @@ function scoreIdentityConstraints(queryTokens: string[], descriptionTokens: stri
   return score;
 }
 
-const naturalServingPattern = /(?:^|\b)(\d+(?:\.\d+)?)\s*(?:large\s+|medium\s+|small\s+)?(bar|bottle|can|slice|piece|cake|egg|sandwich|burger|burrito|taco|bowl|cup|tbsp|tablespoon|tsp|teaspoon|package|pack|bag)s?\b/i;
+const naturalServingPattern = /(?:^|\b)(\d+(?:\.\d+)?)\s*(?:large\s+|medium\s+|small\s+)?(bar|bottle|shake|can|slice|piece|cake|egg|sandwich|burger|burrito|taco|bowl|cup|tbsp|tablespoon|tsp|teaspoon|package|pack|bag)s?\b/i;
 
 type NaturalServing = { quantity: number; unit: string; weightGrams: number | null };
 
@@ -324,6 +325,17 @@ function pickServingQuantity(food: UsdaFood, preferredUnits: PreferredUnits = []
   return food.servingSize && Number.isFinite(food.servingSize) ? food.servingSize : 1;
 }
 
+function brandedVolumeServing(food: UsdaFood, requestedUnit: string | null | undefined) {
+  if (!/branded/i.test(food.dataType ?? '') || normalizeUnit(food.servingSizeUnit) !== 'ml') return null;
+  const volume = Number(food.servingSize);
+  if (!Number.isFinite(volume) || volume <= 0) return null;
+  const household = (food.householdServingFullText?.trim() ?? '').match(naturalServingPattern);
+  if (normalizeUnit(requestedUnit) === 'ml' || !household) {
+    return { volume, quantity: 100, unit: 'ml', scale: 1 };
+  }
+  return { volume, quantity: Number(household[1]), unit: normalizeUnit(household[2]) ?? 'serving', scale: volume / 100 };
+}
+
 function nutrientScaleForServing(food: UsdaFood, preferredUnits: PreferredUnits = []) {
   const servingWeight = getServingWeightGrams(food, preferredUnits);
   if (/branded/i.test(food.dataType ?? '')) {
@@ -514,7 +526,15 @@ function buildUsdaResponse(
   const servingReviewReason = unresolvedServing
     ? `A whole ${unresolvedServing.dishUnit} cannot be verified from this USDA record; it only supplies a ${pickServingQuantity(bestMatch, preferredUnits)} ${unresolvedServing.selectedUnit} measure. Review or adjust the portion before saving.`
     : null;
-  const nutrientScale = nutrientScaleForServing(bestMatch, preferredUnits);
+  const liquid = brandedVolumeServing(bestMatch, normalizedQuery.quantityUnit);
+  // FDC branded nutrients use a 100 g or 100 mL basis matching the publisher's serving unit.
+  if (liquid && liquid.volume >= 300 && liquid.volume <= 350
+    && /\bprotein\b/i.test(bestMatch.description ?? '') && /\bshake\b/i.test(bestMatch.description ?? '')
+    && calories * liquid.volume / 100 < 100) return null;
+  const nutrientScale = liquid?.scale ?? nutrientScaleForServing(bestMatch, preferredUnits);
+  const servingQuantity = liquid?.quantity ?? pickServingQuantity(bestMatch, preferredUnits);
+  const servingUnit = liquid?.unit ?? pickServingText(bestMatch, preferredUnits);
+  const servingGrams = liquid ? null : getServingWeightGrams(bestMatch, preferredUnits);
   const nutrient = (names: string[], numbers: string[] = []) => (
     findUsdaNutrient(bestMatch, names, numbers) * nutrientScale
   );
@@ -522,8 +542,8 @@ function buildUsdaResponse(
     food_name: bestMatch.brandOwner
       ? `${bestMatch.brandOwner} ${bestMatch.description ?? ''}`.trim()
       : bestMatch.description?.trim() || normalizedQuery.matchedQuery,
-    quantity: pickServingQuantity(bestMatch, preferredUnits),
-    unit: pickServingText(bestMatch, preferredUnits),
+    quantity: servingQuantity,
+    unit: servingUnit,
     calories: calories * nutrientScale,
     protein: nutrient(['Protein'], ['1003']),
     carbs: nutrient(['Carbohydrate, by difference'], ['1005']),
@@ -547,16 +567,16 @@ function buildUsdaResponse(
     catalog_food_id: null,
     providerCandidateId: bestMatch.fdcId ? `usda:${bestMatch.fdcId}` : `usda:${normalizedQuery.matchedQuery}`,
     sourceId: bestMatch.gtinUpc ?? (bestMatch.fdcId ? String(bestMatch.fdcId) : null),
-    normalizedGrams: getServingWeightGrams(bestMatch, preferredUnits),
+    normalizedGrams: servingGrams,
     review_status: unresolvedServing ? 'required' as const : null,
   };
 
   const scaleRequest = {
     requestedQuantity: normalizedQuery.quantity,
     requestedUnit: normalizedQuery.quantityUnit,
-    providerServingQuantity: pickServingQuantity(bestMatch, preferredUnits),
-    providerServingUnit: pickServingText(bestMatch, preferredUnits),
-    providerServingWeightGrams: getServingWeightGrams(bestMatch, preferredUnits),
+    providerServingQuantity: servingQuantity,
+    providerServingUnit: servingUnit,
+    providerServingWeightGrams: servingGrams,
   };
   const scale = computeServingScaleFactor(scaleRequest);
   if (!scale) return null;

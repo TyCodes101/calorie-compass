@@ -1445,6 +1445,26 @@ function missingNamedWords(query: string, candidateText: string, realWords?: Rea
   });
 }
 
+const portionFormats = /\b(?:minis?|fun size|king size|bites|shar(?:e|ing) size|big cup)\b/g;
+const condiment = /\b(sauce|dressing|dip|seasoning|syrup)s?\b/;
+
+function explicitCondiment(text: string) {
+  const requested = text.split(/\b(?:with|without|no|hold the|minus)\b/)[0] ?? '';
+  return requested.match(condiment)?.[1] ?? (requested.trim() === 'ranch' ? 'ranch' : null);
+}
+
+function contradictsNamedForm(typed: string, candidate: string, packaged: boolean) {
+  const requestedCondiment = explicitCondiment(typed);
+  const candidateCondiment = explicitCondiment(candidate);
+  if (requestedCondiment === 'ranch' && !/\b(?:sauce|dip|dressing)\b/.test(candidate.split(/\bwith\b/)[0] ?? '')) return true;
+  if (requestedCondiment && requestedCondiment !== 'ranch' && requestedCondiment !== candidateCondiment) return true;
+  if (!packaged) return false;
+  const formats = (text: string) => [...text.matchAll(portionFormats)]
+    .map(([word]) => word === 'minis' ? 'mini' : word === 'sharing size' ? 'share size' : word);
+  const requested = formats(typed);
+  return formats(candidate).some((format) => !requested.includes(format));
+}
+
 export function gateFoodSearchResults(phrasings: string[], results: FoodSearchResult[]) {
   let queries = [...new Set(phrasings.map((phrase) => phrase.trim()).filter((phrase) => phrase.length >= 2))];
   if (!queries.length || !results.length || /^\d{8,14}$/.test(queries[0] ?? '')) return results;
@@ -1480,6 +1500,7 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
       kept.push(result);
       continue;
     }
+    if (contradictsNamedForm(typedName, candidateName, Boolean(result.brand && !result.restaurant))) continue;
     // "mike and ikes" names the candy: Jersey Mike's is a different brand, never a match.
     const namedBrand = brandConflict(queries[0]!, result);
     if (namedBrand.kind === 'different') continue;
