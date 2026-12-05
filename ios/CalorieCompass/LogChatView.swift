@@ -317,6 +317,7 @@ struct LogChatView: View {
     @State private var isSavingMeal = false
     @State private var isDeletingRecentSavedMeal = false
     @State private var recentSavedMeal: RecentSavedMealSnapshot?
+    @State private var foodReportMeal: RecentSavedMealSnapshot?
     @State private var saveError: String? = nil
     @State private var saveAttempt: (signature: String, key: String)?
     @State private var composerHeight: CGFloat = 0
@@ -397,10 +398,10 @@ struct LogChatView: View {
                                 }
                             }
                             if let meal = recentSavedMeal,
-                               let mealID = meal.id, !mealID.hasPrefix("local-"),
-                               meal.items.contains(where: { $0.used_ai_fallback == true || $0.match_type == "ai_estimate" }) {
-                                Link("Report a problem with this estimate", destination: AppConfig.estimateReportURL(mealID: mealID))
+                               let mealID = meal.id, !mealID.hasPrefix("local-"), !meal.items.isEmpty {
+                                Button("Report a wrong food") { foodReportMeal = meal }
                                     .font(.caption)
+                                    .frame(minHeight: 44)
                             }
                             if let error, !showReviewCard || saveError == nil {
                                 InlineRecoveryCard(message: error, retry: retryFailedMessage)
@@ -454,6 +455,12 @@ struct LogChatView: View {
                 guard let text = notification.object as? String else { return }
                 inputText = text
                 mealInputFocused = true
+            }
+            .sheet(isPresented: Binding(get: { foodReportMeal != nil }, set: { if !$0 { foodReportMeal = nil } })) {
+                if let meal = foodReportMeal, let mealID = meal.id {
+                    FoodReportSheet(mealID: mealID, items: meal.items) { foodReportMeal = nil }
+                        .presentationDetents([.medium, .large])
+                }
             }
             .alert("Save as my meal", isPresented: $showSaveRecipe) {
                 TextField("Number of servings", text: $recipeServings)

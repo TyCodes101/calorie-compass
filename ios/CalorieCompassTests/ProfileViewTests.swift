@@ -112,6 +112,18 @@ final class UsageEventTests: XCTestCase {
         XCTAssertFalse(eligible(days, recovering: true))
         XCTAssertFalse(eligible(days, corrected: true))
     }
+    func testFoodReportFieldsMatchTheServerShape() {
+        XCTAssertEqual(FoodReportFields.foodKey("Chick-fil-A® Spicy  Deluxe!"), "chick fil a spicy deluxe")
+        XCTAssertLessThanOrEqual(FoodReportFields.foodKey(String(repeating: "pad thai ", count: 30)).count, 80)
+        var item = MealRequestItem(food_name: "Big Mac", quantity: 1, unit: "sandwich", calories: 590, protein: 25, carbs: 46, fat: 34,
+                                   fiber: 3, sugar: 9, sodium: 1050, notes: nil, source_type: "OFFICIAL_RESTAURANT", source_name: "McDonald's", confidence_label: "Verified")
+        XCTAssertEqual(FoodReportFields.label(item), "verified")
+        XCTAssertEqual(FoodReportFields.rung(item), "restaurant_official")
+        item.source_type = "AI_ESTIMATE"
+        XCTAssertEqual(FoodReportFields.label(item), "estimate")
+        XCTAssertEqual(FoodReportFields.rung(item), "ai_estimate")
+        XCTAssertEqual(UsageEvent.foodReported.rawValue, "food_reported")
+    }
     func testQueueCapsAndBatchesAndDropsOldestInOrder() {
         var queue = UsageEventQueue()
         for index in 0..<210 {

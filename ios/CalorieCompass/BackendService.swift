@@ -3,6 +3,7 @@
 //
 // Handles API calls for meal assistant, meals, dashboard, profile, and native meal management.
 //
+import CryptoKit
 import Foundation
 
 struct MealAssistantTranscriptMessage: Codable, Equatable {
@@ -1780,6 +1781,35 @@ class BackendService {
         } catch {
             return false
         }
+    }
+
+    /// A "wrong food" report is something the person chose to send, so it goes straight out rather
+    /// than through the opt-in usage queue. Only a hash of what they searched leaves the device.
+    static func sendFoodReport(item: MealRequestItem, reason: FoodReportReason, note: String) async -> Bool {
+        let installID = await MainActor.run { Telemetry.shared.reportInstallID }
+        let query = (item.original_user_text ?? item.matched_query ?? item.food_name).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let digest = SHA256.hash(data: Data("macromesh-food-report-v1:\(query)".utf8))
+        let queryHash = digest.prefix(8).map { String(format: "%02x", $0) }.joined()
+        let foodKey = FoodReportFields.foodKey(item.food_name)
+        let path = FoodReportFields.path(item)
+        var props: [String: UsageProperty] = [
+            "path": .text(path),
+            "reason": .text(reason.rawValue),
+            "label": .text(FoodReportFields.label(item)),
+            "rung": .text(FoodReportFields.rung(item)),
+            "queryHash": .text(queryHash),
+            "foodKey": .text(foodKey),
+        ]
+        if let sourceType = item.source_type { props["sourceType"] = .text(sourceType) }
+        let sent = await sendUsageEvents(UsageEventBatch(installId: installID, events: [UsageEventPayload(.foodReported, props: props)]))
+        let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard sent, !trimmedNote.isEmpty, var request = request(path: "api/food-reports", method: "POST", includeNativeSession: false) else { return sent }
+        request.httpShouldHandleCookies = false
+        request.timeoutInterval = 8
+        let body: [String: String] = ["installId": installID, "path": path, "reason": reason.rawValue, "foodKey": foodKey, "note": String(trimmedNote.prefix(200))]
+        request.httpBody = try? JSONEncoder().encode(body)
+        _ = try? await URLSession.shared.data(for: request)
+        return sent
     }
 
     static func saveProfile(_ profile: ProfileData, completion: @escaping (Result<ProfileData, Error>) -> Void) {

@@ -1,3 +1,5 @@
+import { foodKey as normalizeFoodKey } from '@/lib/nutrition/trust/feedback';
+
 /**
  * Weekly accuracy digest: groups production food reports and corrections by food and source rung,
  * ranks them by how often and how far off they were, and drafts regression cases for a person or
@@ -67,7 +69,7 @@ export function buildFeedbackDigest(events: FeedbackEvent[], options: { from: Da
     }
     if (event.name !== 'food_reported' && event.name !== 'meal_corrected') continue;
     const isReport = event.name === 'food_reported';
-    const foodKey = text(isReport ? event.props.foodKey : event.props.foodKeyBefore);
+    const foodKey = normalizeFoodKey(text(isReport ? event.props.foodKey : event.props.foodKeyBefore));
     if (!foodKey) continue;
     const rung = text(event.props.rung) || 'unknown';
     const label = text(event.props.label) || 'unknown';
@@ -92,7 +94,7 @@ export function buildFeedbackDigest(events: FeedbackEvent[], options: { from: Da
         // A verified number corrected by more than 20% is a lead on a wrong record, not a portion nudge.
         if (label === 'verified' && before > 0 && Math.abs(after - before) / before > 0.2) group.critical = true;
       }
-      const target = text(event.props.foodKeyAfter);
+      const target = normalizeFoodKey(text(event.props.foodKeyAfter));
       if (target && target !== foodKey) group.targets.add(target);
       if (label === 'verified' && text(event.props.kind) === 'food') group.critical = true;
     }
