@@ -60,6 +60,7 @@ import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { gramsNameProteinLine, labelRungs, rungOf } from '@/lib/nutrition/trust/sourceLadder';
+import { applyStatedProteinLine } from '@/lib/ai/mealContract';
 
 const greetingRegex = /^(?:hi|hello|hey|yo|sup|good morning|good afternoon|good evening)\b/i;
 const continuationRegex = /^(?:and|also|plus|with|anyway|wait(?:\s+also)?|i also had|and i had|also add|throw in|add)\b/i;
@@ -10557,6 +10558,19 @@ async function resolveAssistantItemsWithClarification(
 
   const prepared = prepareItemsForLookup(safeItems, message, resolveItemNutrition.learnedFoods);
   safeItems = prepared.items;
+  // A stated protein line ("the 42 gram fairlife") names the product before lookup.
+  const lined = safeItems.map((item) => applyStatedProteinLine(item, message));
+  if (lined.some((item, index) => item !== safeItems[index])) {
+    lined.forEach((item, index) => {
+      const original = safeItems[index]!;
+      if (item === original) return;
+      const learned = prepared.learned.get(original);
+      if (learned) prepared.learned.set(item, learned);
+      const note = prepared.notes.get(original);
+      if (note) prepared.notes.set(item, note);
+    });
+    safeItems = lined;
+  }
 
   // Look every item up concurrently, then apply the same per-item rules in the original order.
   const responses = await mapInOrderWithConcurrency(safeItems, ITEM_LOOKUP_CONCURRENCY, async (item) => {

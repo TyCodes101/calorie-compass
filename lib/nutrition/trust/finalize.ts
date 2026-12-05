@@ -20,8 +20,8 @@ const personalLabels = new Set(['Custom', 'Recent', 'Favorite']);
 type LabeledItem = Pick<ParsedFoodItem, 'calories' | 'protein' | 'carbs' | 'fat' | 'confidence_label' | 'source_type' | 'match_type' | 'review_status' | 'notes'>
   & Partial<Pick<ParsedFoodItem, 'fiber' | 'sugar' | 'sodium' | 'nutrition_basis' | 'is_trusted'>>;
 
-export function finalizeFoodItem<T extends LabeledItem>(input: T): T {
-  const item = guardAbsurdAmount(input);
+export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string | null): T {
+  const item = guardAbsurdAmount(input, said);
   if (item !== input) return item;
   const isEstimate = item.source_type === 'AI_ESTIMATE' || estimateLabels.has(item.match_type ?? '');
   if (isEstimate && hasImpossibleMacros(item)) {
@@ -50,21 +50,21 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T): T {
   return item;
 }
 
-export function finalizeMealResponse<T extends { items: LabeledItem[]; totals?: ReturnType<typeof sumNutrition> }>(meal: T): T {
-  const items = meal.items.map((item) => finalizeFoodItem(item));
+export function finalizeMealResponse<T extends { items: LabeledItem[]; totals?: ReturnType<typeof sumNutrition> }>(meal: T, said?: string | null): T {
+  const items = meal.items.map((item) => finalizeFoodItem(item, said));
   const changedEnergy = items.some((item, index) => item.calories !== meal.items[index].calories);
   return { ...meal, items, ...(meal.totals && changedEnergy ? { totals: sumNutrition(items) } : {}) };
 }
 
-export function finalizeAssistantResponse<T extends Pick<MealAssistantResponse, 'meal' | 'next_state'>>(response: T): T {
+export function finalizeAssistantResponse<T extends Pick<MealAssistantResponse, 'meal' | 'next_state'>>(response: T, said?: string | null): T {
   const state = response.next_state;
   return {
     ...response,
-    meal: finalizeMealResponse(response.meal),
+    meal: finalizeMealResponse(response.meal, said),
     next_state: {
       ...state,
-      currentMealItems: state.currentMealItems?.map((item) => finalizeFoodItem(item)),
-      pendingMeal: state.pendingMeal ? finalizeMealResponse(state.pendingMeal) : state.pendingMeal,
+      currentMealItems: state.currentMealItems?.map((item) => finalizeFoodItem(item, said)),
+      pendingMeal: state.pendingMeal ? finalizeMealResponse(state.pendingMeal, said) : state.pendingMeal,
     },
   };
 }
@@ -97,20 +97,22 @@ export function finalizeSearchResults(results: FoodSearchResult[]): FoodSearchRe
 }
 
 /**
+ * `said` is the person's own words (this message and earlier user turns), the only text that can
+ * allow a large amount.
  * Runs only the absurdity guard over everything a meal-assistant reply carries (the meal, the
  * pending meal and the items kept for follow-ups), before the implausible-amount check writes its reply.
  */
-export function guardAssistantAmounts<T extends Pick<MealAssistantResponse, 'meal' | 'next_state'>>(response: T): T {
-  const items = response.meal.items.map((item) => guardAbsurdAmount(item));
+export function guardAssistantAmounts<T extends Pick<MealAssistantResponse, 'meal' | 'next_state'>>(response: T, said?: string | null): T {
+  const items = response.meal.items.map((item) => guardAbsurdAmount(item, said));
   if (items.every((item, index) => item === response.meal.items[index])) return response;
   const state = response.next_state;
-  const pendingItems = state.pendingMeal?.items?.map((item) => guardAbsurdAmount(item));
+  const pendingItems = state.pendingMeal?.items?.map((item) => guardAbsurdAmount(item, said));
   return {
     ...response,
     meal: { ...response.meal, items, totals: sumNutrition(items) },
     next_state: {
       ...state,
-      currentMealItems: state.currentMealItems?.map((item) => guardAbsurdAmount(item)),
+      currentMealItems: state.currentMealItems?.map((item) => guardAbsurdAmount(item, said)),
       pendingMeal: state.pendingMeal && pendingItems ? { ...state.pendingMeal, items: pendingItems, totals: sumNutrition(pendingItems) } : state.pendingMeal,
     },
   };

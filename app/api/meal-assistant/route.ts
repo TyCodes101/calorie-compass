@@ -137,8 +137,10 @@ export async function POST(request: Request) {
         elapsedMs: trace.openaiIntent.durationMs, outcome: trace.openaiIntent.succeeded ? 'success' : 'failed' });
     }
     const environment = getFoodPipelineEnvironmentStatus();
-    const screened = flagImplausibleAmounts(guardAssistantAmounts(applyMealContract(screenAssistantAdvice(response), message)));
-    const screenedResponse = finalizeAssistantResponse(screened);
+    // Only the person's own words can allow a large amount: this message and their earlier turns.
+    const said = [message, ...(conversationHistory ?? []).filter((entry) => entry.role === 'user').map((entry) => entry.text)].join(', ');
+    const screened = flagImplausibleAmounts(guardAssistantAmounts(applyMealContract(screenAssistantAdvice(response), message), said));
+    const screenedResponse = finalizeAssistantResponse(screened, said);
     const responseBody = environment.foodPipelineDebug && environment.nodeEnv !== 'production'
       ? { ...screenedResponse, pipeline_debug: sanitizedFoodPipelineTrace(trace) }
       : screenedResponse;
