@@ -33,19 +33,22 @@ function nameText(item: MealAssistantItem) {
   return [item.name, ...(item.modifiers ?? [])].join(' ').toLowerCase();
 }
 
+// How the person named the topping: null when not named with "with", else the lead-in words ("some ", "extra ").
+function namedLeadIn(text: string, topping: Topping): string | null {
+  for (const match of text.matchAll(leadIn)) {
+    const after = text.slice((match.index ?? 0) + match[0].length);
+    if (!new RegExp(`^${topping.word.source}\\b`).test(after)) continue;
+    if (negated.test(text.slice(0, match.index ?? 0))) continue;
+    return match[0].replace(/^with\s+/, '');
+  }
+  return null;
+}
+
 export function findMissingNamedToppings(message: string, items: MealAssistantItem[]): MealAssistantItem[] {
   const text = message.toLowerCase();
   const added: MealAssistantItem[] = [];
   for (const topping of toppings) {
-    let named = false;
-    for (const match of text.matchAll(leadIn)) {
-      const after = text.slice((match.index ?? 0) + match[0].length);
-      if (!new RegExp(`^${topping.word.source}\\b`).test(after)) continue;
-      if (negated.test(text.slice(0, match.index ?? 0))) continue;
-      named = true;
-      break;
-    }
-    if (!named) continue;
+    if (namedLeadIn(text, topping) === null) continue;
     const covered = items.some((item) => item.action !== 'remove' && new RegExp(`\\b${topping.word.source}`).test(nameText(item)));
     if (covered) continue;
     added.push({
@@ -59,4 +62,30 @@ export function findMissingNamedToppings(message: string, items: MealAssistantIt
     });
   }
   return added;
+}
+
+/**
+ * "pancakes with syrup" names no amount, so the parser guesses one, and its guess swings from run to run
+ * (3 tbsp one time, 90 g the next). A topping named with a plain "with" and no amount gets the normal
+ * amount when the parser's guess is well above it. "with extra syrup" or "with lots of syrup" keeps the guess.
+ */
+export function standardizeNamedToppingPortions(message: string, items: MealAssistantItem[]): MealAssistantItem[] {
+  const text = message.toLowerCase();
+  let changed = false;
+  const result = items.map((item) => {
+    if (item.action !== 'add' || !item.estimate) return item;
+    const topping = toppings.find((entry) => new RegExp(`\\b${entry.word.source}`).test(nameText(item)));
+    if (!topping) return item;
+    const lead = namedLeadIn(text, topping);
+    if (lead === null || !/^(?:some\s+)?$/.test(lead)) return item;
+    if (!(item.estimate.grams && item.estimate.grams > topping.grams * 1.5)) return item;
+    changed = true;
+    return {
+      ...item,
+      quantity: topping.quantity,
+      unit: topping.unit,
+      estimate: { ...item.estimate, grams: topping.grams, calories: topping.calories, protein: topping.protein, carbs: topping.carbs, fat: topping.fat },
+    };
+  });
+  return changed ? result : items;
 }

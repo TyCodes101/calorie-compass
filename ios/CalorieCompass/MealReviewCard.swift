@@ -382,6 +382,8 @@ struct FoodTrustBadge: View {
 struct MealReviewCard: View {
     static let reviewTitle = "Review meal"
     @Binding var items: [MealItem]
+    /// Opens Food Search for the item so a wrong food is one tap to replace, not a delete and retype.
+    var onFindExact: ((MealItem) -> Void)? = nil
 
     private var totalCalories: Double { items.reduce(0) { $0 + $1.calories } }
     private var totalProtein: Double { items.reduce(0) { $0 + $1.protein } }
@@ -415,9 +417,9 @@ struct MealReviewCard: View {
             }
 
             ForEach($items) { $item in
-                MealReviewItemRow(item: $item) { id in
+                MealReviewItemRow(item: $item, onRemove: { id in
                     items.removeAll { $0.id == id }
-                }
+                }, onFindExact: onFindExact.map { handler in { handler(item) } })
             }
 
             Text(items.isEmpty ? "No items left in this draft." : "\(trustedCount) of \(items.count) items matched with high-confidence or trusted nutrition data.")
@@ -431,6 +433,7 @@ struct MealReviewCard: View {
 private struct MealReviewItemRow: View {
     @Binding var item: MealItem
     let onRemove: (MealItem.ID) -> Void
+    var onFindExact: (() -> Void)? = nil
 
     private var trust: FoodTrustPresentation {
         FoodTrustPresentation.build(
@@ -479,6 +482,13 @@ private struct MealReviewItemRow: View {
                     .foregroundStyle(MacroMeshTokens.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("\(trust.badge). \(trust.explanation)")
+                if let onFindExact {
+                    Button("Not right? Pick the exact food", action: onFindExact)
+                        .font(MacroMeshTokens.TypeStyle.footnote.weight(.semibold))
+                        .foregroundStyle(MacroMeshTokens.accent)
+                        .frame(minHeight: 44)
+                        .accessibilityHint("Searches for \(item.name) so you can replace it")
+                }
                 if trust.tone == .review, let notes = item.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
                     Text(notes)
                         .font(MacroMeshTokens.TypeStyle.footnote)

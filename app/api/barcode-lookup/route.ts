@@ -4,6 +4,7 @@ import { normalizeBarcode } from '@/lib/barcode-lookup';
 import { getCustomFoods } from '@/lib/custom-foods';
 import { lookupBarcodeFoodIntelligence } from '@/lib/food-intelligence/engine';
 import { apiFailure } from '@/lib/observability/log';
+import { finalizeSearchResults } from '@/lib/nutrition/trust/finalize';
 import { guardRoute } from '@/lib/rate-limit/route';
 
 export async function GET(request: Request) {
@@ -17,9 +18,10 @@ export async function GET(request: Request) {
   }
 
   try {
-    return NextResponse.json(await lookupBarcodeFoodIntelligence(barcode, {
+    const lookup = await lookupBarcodeFoodIntelligence(barcode, {
       customFoods: await getCustomFoods(),
-    }));
+    });
+    return NextResponse.json(lookup.result ? { ...lookup, result: finalizeSearchResults([lookup.result])[0] } : lookup);
   } catch {
     return apiFailure('/api/barcode-lookup');
   }

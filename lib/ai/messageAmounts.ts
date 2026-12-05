@@ -1,5 +1,6 @@
 // Small, deterministic fixes to a chat message before the meal pipeline reads it.
 
+import { expandPortionWords } from '@/lib/nutrition/trust/portionWords';
 import { getCatalogFoods } from '@/lib/nutrition/catalog';
 
 // Food emoji and the words they stand for. Counts use the unit people mean
@@ -129,7 +130,7 @@ function expandBareProductName(message: string) {
 }
 
 export function expandFoodShorthand(message: string) {
-  let expanded = message;
+  let expanded = expandPortionWords(message);
   for (const [pattern, phrase] of foodShorthand) expanded = expanded.replace(pattern, phrase);
   return expandBareProductName(expanded);
 }

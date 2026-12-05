@@ -18,6 +18,7 @@ enum UsageEvent: String, Codable {
     case reminderToggled = "reminder_toggled", reminderOpened = "reminder_opened"
     case appleSignIn = "signed_in_with_apple", accountDeleted = "account_deleted", guestDeleted = "guest_data_deleted"
     case reviewPrompt = "review_prompt_requested"
+    case foodReported = "food_reported"
 }
 
 enum UsageProperty: Codable {
@@ -162,6 +163,9 @@ final class Telemetry {
             !ProcessInfo.processInfo.arguments.contains("--macromesh-ui-testing") &&
             (!ProcessInfo.processInfo.arguments.contains("--macromesh-onboarding-testing") || OnboardingSimulation.defaults != nil)
     }
+
+    /// The install ID a deliberate "wrong food" report is sent with, even when usage stats are off.
+    var reportInstallID: String { installID }
 
     private var installID: String {
         if let id = defaults.string(forKey: Self.installKey), UUID(uuidString: id) != nil { return id }

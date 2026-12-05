@@ -263,3 +263,180 @@ describe('large but real gram amounts', () => {
     expect(logged.calories).toBeLessThan(7400);
   });
 });
+
+describe('label numbers beat AI estimates (source ladder)', () => {
+  const elite = (quantity = 1, unit = 'bottle', scale = 1) => ({
+    ...createQaItem({
+      food_name: 'Fairlife Core Power Elite 42g Protein Shake',
+      quantity,
+      unit,
+      calories: 230 * scale,
+      protein: 42 * scale,
+      carbs: 6 * scale,
+      fat: 3.5 * scale,
+      source_type: 'GENERIC_REFERENCE',
+    }),
+    confidence_label: 'Verified' as const,
+    match_type: 'exact_branded' as const,
+    nutrition_basis: {
+      type: 'per_unit' as const,
+      provider_quantity: 1,
+      provider_unit: 'bottle',
+      provider_weight_grams: 414,
+      scale_factor: scale,
+      base_nutrition: { calories: 230, protein: 42, carbs: 6, fat: 3.5, fiber: 0, sugar: 2, sodium: 290 },
+    },
+  });
+
+  it('keeps Fairlife Elite at 230 kcal against an impossible 150 kcal estimate', async () => {
+    const [logged] = await logWith('core power elite', [
+      item('Core Power Elite', 1, 'bottle', { grams: 414, calories: 150, protein: 42, carbs: 6, fat: 3 }, 'Fairlife'),
+    ], { 'Core Power Elite': elite() });
+    expect(logged.calories).toBe(230);
+    expect(logged.confidence_label).not.toBe('Estimated');
+  });
+
+  it('keeps an exact branded record when the estimate disagrees, and flags the amount', async () => {
+    const [logged] = await logWith('core power elite', [
+      item('Core Power Elite', 1, 'bottle', { grams: 414, calories: 120, protein: 20, carbs: 6, fat: 1 }, 'Fairlife'),
+    ], { 'Core Power Elite': elite() });
+    expect(logged.calories).toBe(230);
+    expect(logged.review_status).toBe('recommended');
+  });
+
+  it('reads "42 gram" as the protein line, not 42 g of shake', async () => {
+    const [logged] = await logWith('the 42 gram fairlife shake', [
+      item('Core Power Elite', 42, 'g', { grams: 42, calories: 25, protein: 4, carbs: 1, fat: 0.3 }, 'Fairlife'),
+    ], { 'Core Power Elite': elite(42, 'g', 42 / 414) });
+    expect(logged.calories).toBe(230);
+    expect(logged.protein).toBe(42);
+    expect(logged.unit).toBe('bottle');
+  });
+
+  it('still swaps a generic record that does not fit for an estimate', async () => {
+    const [logged] = await logWith('2 slices of white bread', [
+      item('white bread', 2, 'slice', { grams: 56, calories: 150, protein: 5, carbs: 28, fat: 2 }),
+    ], { 'white bread': createQaItem({ food_name: 'Bread, white', quantity: 2, unit: 'slice', calories: 53 }) });
+    expect(logged.confidence_label).toBe('Estimated');
+  });
+});
+
+describe('a record far off at the parser weight is not logged', () => {
+  const perServingWithGrams = (name: string, grams: number, base: { calories: number; protein: number; carbs: number; fat: number }) => ({
+    ...createQaItem({ food_name: name, quantity: 1, unit: 'serving', ...base }),
+    nutrition_basis: {
+      type: 'per_serving' as const,
+      provider_quantity: 1,
+      provider_unit: 'serving',
+      provider_weight_grams: grams,
+      scale_factor: 1,
+      base_nutrition: { ...base, fiber: 0, sugar: 0, sodium: 0 },
+    },
+  });
+
+  it('still uses the estimate when the record is more than twice off at the same weight (wrong density)', async () => {
+    const [logged] = await logWith('a cup of granola', [
+      item('granola', 1, 'cup', { grams: 120, calories: 560, protein: 14, carbs: 72, fat: 24 }),
+    ], { granola: perServingWithGrams('Granola, low calorie puffs', 120, { calories: 160, protein: 4, carbs: 30, fat: 2 }) });
+
+    expect(logged.confidence_label).toBe('Estimated');
+    expect(logged.calories).toBe(560);
+  });
+});
+
+describe('search again by the USDA-style name before estimating', () => {
+  const withDatabaseName = (base: MealAssistantItem, databaseName: string): MealAssistantItem => ({ ...base, databaseName });
+
+  it('finds the USDA row by its database name when the plain name finds nothing', async () => {
+    const [logged] = await logWith('roast chicken breast', [
+      withDatabaseName(item('roast chicken breast', 1, 'breast', { grams: 140, calories: 230, protein: 43, carbs: 0, fat: 5 }), 'Chicken, breast, roasted, skin not eaten'),
+    ], { 'Chicken, breast, roasted, skin not eaten': createQaItem({ food_name: 'Chicken, breast, roasted, skin not eaten', quantity: 1, unit: 'breast', calories: 231, protein: 43, carbs: 0, fat: 5 }) });
+
+    expect(logged.food_name).toBe('Chicken, breast, roasted, skin not eaten');
+    expect(logged.confidence_label).not.toBe('Estimated');
+    expect(logged.notes).toMatch(/Matched as/);
+  });
+
+  it('never takes a record by the database name that is a different food from what was said', async () => {
+    const [logged] = await logWith('hard boiled egg', [
+      withDatabaseName(item('hard boiled egg', 1, 'egg', { grams: 50, calories: 78, protein: 6.3, carbs: 0.6, fat: 5.3 }), 'Potato, boiled'),
+    ], { 'Potato, boiled': createQaItem({ food_name: 'Potato, boiled', quantity: 1, unit: 'potato', calories: 80 }) });
+
+    expect(logged.confidence_label).toBe('Estimated');
+    expect(logged.food_name).toMatch(/egg/i);
+  });
+
+  it('skips the second search for a branded item', async () => {
+    const [logged] = await logWith('a clif bar', [
+      withDatabaseName(item('chocolate chip bar', 1, 'bar', { grams: 68, calories: 250, protein: 10, carbs: 44, fat: 5 }, 'Clif'), 'Snacks, granola bar'),
+    ], { 'Snacks, granola bar': createQaItem({ food_name: 'Snacks, granola bar', quantity: 1, unit: 'bar', calories: 250 }) });
+
+    expect(logged.confidence_label).toBe('Estimated');
+  });
+});
+
+describe('fifth live run findings', () => {
+  it('never logs baby food for "baby carrots"', async () => {
+    const [logged] = await logWith('handful of baby carrots', [
+      item('baby carrots', 1, 'handful', { grams: 85, calories: 30, protein: 0.5, carbs: 7, fat: 0.1 }),
+    ], { 'baby carrots': createQaItem({ food_name: 'Baby Toddler carrots, Stage 1', quantity: 1, unit: 'tbsp', calories: 4 }) });
+
+    expect(logged.food_name).not.toMatch(/toddler|stage/i);
+    expect(logged.calories).toBe(30);
+  });
+
+  it('never logs a crowd-sourced brand for a food named without one', async () => {
+    const record = { ...createQaItem({ food_name: "Kwality Wall's Vanilla Ice Cream", quantity: 1, unit: 'scoop', calories: 135 }), provider_used: 'open-food-facts' };
+    const [logged] = await logWith('scoop of vanilla ice cream', [
+      item('vanilla ice cream', 1, 'scoop', { grams: 66, calories: 137, protein: 2.3, carbs: 16, fat: 7 }),
+    ], { 'vanilla ice cream': record });
+
+    expect(logged.food_name).not.toMatch(/kwality/i);
+    expect(logged.confidence_label).toBe('Estimated');
+  });
+
+  it('never logs an unstated fat level as a match ("greek yogurt" is not whole milk)', async () => {
+    const [logged] = await logWith('greek yogurt', [
+      item('greek yogurt', 1, 'cup', { grams: 245, calories: 220, protein: 20, carbs: 9, fat: 11 }),
+    ], { 'greek yogurt': createQaItem({ food_name: 'Yogurt, Greek, whole milk, plain', quantity: 1, unit: 'cup', calories: 230 }) });
+
+    expect(logged.confidence_label).toBe('Estimated');
+  });
+
+  it('still matches a fat level the person named', async () => {
+    const [logged] = await logWith('nonfat greek yogurt', [
+      item('nonfat greek yogurt', 1, 'cup', { grams: 245, calories: 135, protein: 24, carbs: 9, fat: 0.5 }),
+    ], { 'nonfat greek yogurt': createQaItem({ food_name: 'Yogurt, Greek, plain, nonfat', quantity: 1, unit: 'cup', calories: 133 }) });
+
+    expect(logged.confidence_label).not.toBe('Estimated');
+    expect(logged.calories).toBe(133);
+  });
+
+  it('a database name that adds a fat level is not a match for the food the person named', async () => {
+    const [logged] = await logWith('greek yogurt with blueberries', [
+      { ...item('greek yogurt', 1, 'cup', { grams: 245, calories: 220, protein: 20, carbs: 9, fat: 11 }), databaseName: 'Yogurt, Greek, whole milk, plain' },
+    ], { 'Yogurt, Greek, whole milk, plain': createQaItem({ food_name: 'Yogurt, Greek, whole milk, plain', quantity: 1, unit: 'cup', calories: 230 }) });
+
+    expect(logged.confidence_label).toBe('Estimated');
+  });
+
+});
+
+describe('adversarial chat sweep findings', () => {
+  it.each([
+    ['a mini snickers', item('snickers', 1, 'mini', { grams: 9, calories: 42, protein: 0.6, carbs: 5, fat: 2 }, 'Snickers'), 'Snickers Bar', 250],
+    ['12 chick fil a nuggets', item('chick-fil-a nuggets', 12, 'count', { grams: 170, calories: 380, protein: 40, carbs: 16, fat: 17 }, 'Chick-fil-A'), 'Chick-fil-A Grilled Nuggets 8 Count', 130],
+    ['2 strips of bacon', item('bacon', 2, 'strip', { grams: 16, calories: 87, protein: 6, carbs: 0, fat: 7 }), 'Beef, bacon, cooked', 72],
+    ['quest cookies and cream bar', item('quest cookies and cream protein bar', 1, 'bar', { grams: 60, calories: 190, protein: 21, carbs: 22, fat: 8 }, 'Quest'), 'Quest Chocolate Chip Cookie', 250],
+  ])('"%s" never logs %s', async (message, parsed, recordName, kcal) => {
+    const [logged] = await logWith(message, [parsed], { [parsed.name]: createQaItem({ food_name: recordName as string, quantity: 1, unit: 'serving', calories: kcal as number }) });
+    expect(logged.food_name).not.toBe(recordName);
+    expect(logged.confidence_label).toBe('Estimated');
+  });
+
+  it('still matches pork bacon and the flavor the person named', async () => {
+    const bacon = item('bacon', 2, 'strip', { grams: 16, calories: 87, protein: 6, carbs: 0, fat: 7 });
+    const [pork] = await logWith('2 strips of bacon', [bacon], { [bacon.name]: createQaItem({ food_name: 'Pork, cured, bacon, cooked', quantity: 2, unit: 'strip', calories: 86 }) });
+    expect(pork.confidence_label).not.toBe('Estimated');
+  });
+});

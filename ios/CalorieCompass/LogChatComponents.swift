@@ -241,3 +241,128 @@ struct NutritionDisclaimerView: View {
             .accessibilityLabel("Nutrition estimates are approximate and not medical advice. Review before saving.")
     }
 }
+
+/// "Report a wrong food": reason chips, an optional note and Send. The report carries the food's
+/// normalized name and where its numbers came from, never the message the person typed.
+struct FoodReportSheet: View {
+    let mealID: String
+    let items: [MealRequestItem]
+    let onDone: () -> Void
+
+    @State private var selectedIndex = 0
+    @State private var reason: FoodReportReason?
+    @State private var note = ""
+    @State private var isSending = false
+    @State private var sendFailed = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: MacroMeshTokens.Space.md) {
+                    if items.count > 1 {
+                        Picker("Food", selection: $selectedIndex) {
+                            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                                Text(item.food_name).tag(index)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                    } else if let item = items.first {
+                        Text(item.food_name).font(.headline)
+                    }
+                    Text("What's wrong?")
+                        .font(.subheadline.weight(.semibold))
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: MacroMeshTokens.Space.xs)], spacing: MacroMeshTokens.Space.xs) {
+                        ForEach(FoodReportReason.allCases) { option in
+                            Button(option.title) { reason = option }
+                                .buttonStyle(LogToolButtonStyle(prominent: reason == option))
+                                .accessibilityAddTraits(reason == option ? .isSelected : [])
+                        }
+                    }
+                    TextField(logTitle: "Add a note (optional)", text: $note)
+                        .textFieldStyle(LogToolTextFieldStyle())
+                        .onChange(of: note) { _, value in
+                            if value.count > 200 { note = String(value.prefix(200)) }
+                        }
+                    if sendFailed {
+                        Text("Couldn't send the report. Check your connection and try again, or email it instead.")
+                            .font(.caption)
+                            .foregroundStyle(MacroMeshTokens.textSecondary)
+                        Link("Email the report", destination: AppConfig.estimateReportURL(mealID: mealID))
+                            .font(.caption)
+                    }
+                    Button(isSending ? "Sending…" : "Send report", action: send)
+                        .buttonStyle(LogToolButtonStyle.primary)
+                        .disabled(reason == nil || isSending || items.isEmpty)
+                }
+                .padding(MacroMeshTokens.Space.md)
+            }
+            .logToolSheetChrome("Report a wrong food")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", action: onDone)
+                }
+            }
+        }
+    }
+
+    private func send() {
+        guard let reason, items.indices.contains(selectedIndex) else { return }
+        let item = items[selectedIndex]
+        isSending = true
+        sendFailed = false
+        Task {
+            let sent = await BackendService.sendFoodReport(item: item, reason: reason, note: note)
+            await MainActor.run {
+                isSending = false
+                if sent { onDone() } else { sendFailed = true }
+            }
+        }
+    }
+}
+
+enum FoodReportReason: String, CaseIterable, Identifiable {
+    case wrongFood = "wrong_food", wrongCalories = "wrong_calories", wrongPortion = "wrong_portion", missingFood = "missing_food", other
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .wrongFood: "Wrong food"
+        case .wrongCalories: "Wrong calories"
+        case .wrongPortion: "Wrong amount"
+        case .missingFood: "Missing a food"
+        case .other: "Something else"
+        }
+    }
+}
+
+enum FoodReportFields {
+    /// Lowercase letters, digits and single spaces, at most 80 characters: the server's foodKey shape.
+    static func foodKey(_ name: String) -> String {
+        let mapped = name.lowercased().map { ($0.isASCII && ($0.isLetter || $0.isNumber)) ? $0 : " " }
+        return String(mapped).split(separator: " ").joined(separator: " ").prefix(80).trimmingCharacters(in: .whitespaces)
+    }
+
+    static func label(_ item: MealRequestItem) -> String {
+        if item.source_type == "AI_ESTIMATE" || item.used_ai_fallback == true || item.match_type == "ai_estimate" { return "estimate" }
+        if item.review_status == "required" || item.confidence_label == "Needs Review" { return "review" }
+        return item.source_type == nil ? "review" : "verified"
+    }
+
+    static func rung(_ item: MealRequestItem) -> String {
+        let name = (item.source_name ?? "").lowercased()
+        if name.contains("correction") || name.contains("learned") { return "user_correction" }
+        if name.contains("barcode") { return "barcode" }
+        if label(item) == "estimate" { return "ai_estimate" }
+        if item.source_type == "OFFICIAL_RESTAURANT" { return "restaurant_official" }
+        if name.contains("usda") { return "usda_generic" }
+        if name.contains("open food facts") || name.contains("fatsecret") { return "provider_generic" }
+        return item.source_type == "GENERIC_REFERENCE" ? "catalog_verified" : "unknown"
+    }
+
+    static func path(_ item: MealRequestItem) -> String {
+        let name = (item.source_name ?? "").lowercased()
+        if name.contains("barcode") { return "barcode" }
+        return item.match_type == "search" ? "search" : "chat"
+    }
+}

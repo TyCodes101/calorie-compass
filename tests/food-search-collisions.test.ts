@@ -105,13 +105,22 @@ describe('food search name collisions', () => {
     expect(gateFoodSearchResults(['chkfla nggts', 'Chick-fil-A nuggets'], [nuggets])).toHaveLength(1);
   });
 
-  it('flags a record that only matches a rewritten query when others match what was typed', () => {
+  it('drops another brand when the person named one, even if a rewrite matches it', () => {
     const jif = record('Jif Creamy Peanut Butter', { brand: 'Jif' });
     const peterPan = record('Peter Pan Creamy Peanut Butter', { brand: 'Peter Pan' });
     const results = gateFoodSearchResults(['peter pan peanut butter', 'peanut butter'], [jif, peterPan]);
     expect(results.map((result) => [result.name, result.needsReview])).toEqual([
       ['Peter Pan Creamy Peanut Butter', false],
-      ['Jif Creamy Peanut Butter', true],
+    ]);
+  });
+
+  it('flags a record that only matches a rewritten query when others match what was typed', () => {
+    const generic = record('Peanut butter, smooth');
+    const store = record('Simply Nature Creamy Peanut Butter', { brand: 'Simply Nature' });
+    const results = gateFoodSearchResults(['simply nature peanut butter', 'peanut butter'], [generic, store]);
+    expect(results.map((result) => [result.name, result.needsReview])).toEqual([
+      ['Simply Nature Creamy Peanut Butter', false],
+      ['Peanut butter, smooth', true],
     ]);
   });
 

@@ -1,4 +1,5 @@
 import { normalizeQuantityNotation } from '@/lib/nutrition/quantityText';
+import { detectBrands, normalizeBrandText, recordHasBrand, type BrandEntry, type BrandKind } from '@/lib/nutrition/trust/brandLexicon';
 
 /**
  * Food identity firewall.
@@ -195,6 +196,8 @@ type QueryShape = {
   stems: Set<string>;
 };
 
+const usdaNotPhrases = new Set(['eaten', 'included', 'drained', 'specified', 'further', 'added', 'prepared', 'reconstituted', 'fortified', 'enriched']);
+
 function parseQuery(query: string): QueryShape {
   const tokens = tokenize(query);
   const negated: string[] = [];
@@ -206,7 +209,8 @@ function parseQuery(query: string): QueryShape {
       index += 1;
       continue;
     }
-    if (token === 'not' && tokens[index + 1]) {
+    // USDA names say "skin not eaten" and "not further specified": a description, not "no eaten".
+    if (token === 'not' && tokens[index + 1] && !usdaNotPhrases.has(tokens[index + 1]!)) {
       negated.push(stem(tokens[index + 1]));
       index += 1;
       continue;
@@ -325,6 +329,12 @@ export function foodIdentityViolations(query: string, candidateName: string, can
     }
   }
 
+  // Baby food ("Baby Toddler carrots, Stage 1") is never "baby carrots" unless the person said so.
+  if (!queryHas('toddler', 'infant', 'babyfood', 'stage') && !/\bbaby food\b/.test(normalizeIdentityText(query))
+    && (/\b(?:toddler|infant|babyfood|baby food)\b/.test(candidateText) || /\bstage [1-4]\b/.test(candidateText))) {
+    violations.push({ code: 'ID', detail: 'record is baby food' });
+  }
+
   // 4. Preparation: raw/dry records for foods normally eaten cooked, and conflicting cooking methods.
   const asksUncooked = queryHas(...uncookedMarkers);
   if (!asksUncooked && shape.tokens.some((token) => preparationSensitive.has(token) || preparationSensitive.has(stem(token)))) {
@@ -414,4 +424,102 @@ const reasonCopy: Record<IdentityFailureCode, string> = {
 export function identityReviewReason(violations: IdentityViolation[]) {
   const first = violations[0];
   return first ? reasonCopy[first.code] : null;
+}
+
+export type IdentityVerdict = 'exact' | 'compatible' | 'conflict';
+
+export type IdentityCheck = {
+  verdict: IdentityVerdict;
+  violations: IdentityViolation[];
+  /** The brand the person named that this record carries, if any. */
+  matchedBrand: string | null;
+};
+
+const verdictRank: Record<IdentityVerdict, number> = { exact: 0, compatible: 1, conflict: 2 };
+
+/**
+ * One identity verdict for a record against what the person typed, used by search and chat.
+ *
+ * - conflict: a different food, brand, variant, preparation, or a dropped "no ..." modifier.
+ * - compatible: plausibly the food, but not provably this exact item (a generic record for a
+ *   branded query, or a record that misses one of the words).
+ * - exact: brand agrees, every word is covered, nothing conflicts. Only exact may earn a verified label.
+ *
+ * When a resolver or normalizer rewrote the query, the record is checked against both the typed
+ * text and the rewrite and keeps the stricter verdict: "Peter Pan peanut butter" rewritten to
+ * "peanut butter" can't vouch for Jif.
+ */
+export function checkIdentity(input: {
+  query: string;
+  resolvedQuery?: string | null;
+  recordName: string;
+  recordBrand?: string | null;
+  recordRestaurant?: string | null;
+}): IdentityCheck {
+  const phrasings = [input.query, input.resolvedQuery].filter((phrase): phrase is string => Boolean(phrase?.trim()));
+  let strictest: IdentityCheck | null = null;
+  for (const phrase of phrasings) {
+    const result = checkOnePhrasing(phrase, input.query, input);
+    if (!strictest || verdictRank[result.verdict] > verdictRank[strictest.verdict]) strictest = result;
+  }
+  return strictest ?? { verdict: 'compatible', violations: [], matchedBrand: null };
+}
+
+/** The brand rule alone: the person named a brand and this record is someone else's. */
+export function brandConflict(query: string, record: { name: string; brand?: string | null; restaurant?: string | null }) {
+  const recordText = [record.brand, record.restaurant, record.name].filter(Boolean).join(' ');
+  const named = detectBrands(query);
+  if (!named.length) return { kind: 'none' as const, named: null, other: null };
+  // "Clif Builders" contains "clif", but it is its own product line, not a Clif Bar.
+  const recordBrands = detectBrands(recordText);
+  const longerRecordBrand = recordBrands.some((entry) => !named.includes(entry));
+  const carried = named.find((entry) => recordHasBrand(entry, recordText) && (recordBrands.includes(entry) || !longerRecordBrand));
+  if (carried) return { kind: 'match' as const, named: carried.canonical, other: null };
+  const other = detectBrands(recordText).find((entry) => !named.includes(entry));
+  if (other || record.brand || record.restaurant) {
+    return { kind: 'different' as const, named: named[0]!.canonical, other: other?.canonical ?? record.brand ?? record.restaurant ?? null };
+  }
+  return { kind: 'generic' as const, named: named[0]!.canonical, other: null };
+}
+
+function checkOnePhrasing(phrase: string, typed: string, record: { recordName: string; recordBrand?: string | null; recordRestaurant?: string | null }): IdentityCheck {
+  const brandField = record.recordBrand ?? record.recordRestaurant ?? null;
+  const brand = brandConflict(typed, { name: record.recordName, brand: record.recordBrand, restaurant: record.recordRestaurant });
+  const namedEntries = detectBrands(typed);
+  const ownWords = new Set(namedEntries.flatMap((entry) => entry.ownVariantWords ?? []));
+  const violations = foodIdentityViolations(phrase, record.recordName, brandField)
+    // "Michelob Ultra ... Light Beer": light is the product's own name, not a diet version.
+    .filter((violation) => !(violation.code === 'VAR' && [...ownWords].some((word) => violation.detail.includes(` ${word} `))))
+    // A brand the person named covers the record's brand words; the brand rule below decides.
+    .filter((violation) => !(violation.code === 'BRAND' && brand.kind === 'match'))
+    .filter((violation) => !(violation.code === 'ID' && brand.kind === 'match' && namedBrandCoversWord(namedEntries, violation.detail)))
+    // "mike and ikes" is candy and "core power elite" is a shake: the brand implies the form.
+    .filter((violation) => !(violation.code === 'ID' && brand.kind === 'match' && brandImpliesForm(namedEntries, violation.detail)))
+    .filter((violation) => !(violation.code === 'ID' && brand.kind === 'match' && violation.detail === 'record names a more specific product'));
+  if (brand.kind === 'different') violations.push({ code: 'BRAND', detail: `you named ${brand.named}, record is ${brand.other ?? 'another brand'}` });
+  if (brand.kind === 'generic') violations.push({ code: 'BRAND', detail: `you named ${brand.named}, record is generic` });
+
+  const hard = violations.filter((violation) => violation.code !== 'BRAND' || brand.kind === 'different');
+  const conflict = hard.some((violation) => ['BRAND', 'VAR', 'PREP', 'MOD'].includes(violation.code)
+    || (violation.code === 'ID' && !violation.detail.startsWith('record does not mention')));
+  const verdict: IdentityVerdict = conflict ? 'conflict' : violations.length ? 'compatible' : 'exact';
+  return { verdict, violations: dedupeViolations(violations), matchedBrand: brand.kind === 'match' ? brand.named : null };
+}
+
+const formsByBrandKind: Record<BrandKind, string[]> = {
+  candy: ['candy', 'bar', 'bars', 'bites', 'cups', 'cup', 'chocolate', 'covered', 'mix'],
+  beverage: ['shake', 'drink', 'milk', 'water', 'tea', 'coffee', 'juice', 'lemonade', 'powder', 'mix', 'smoothie'],
+  packaged: ['bar', 'bars', 'chips', 'crisps', 'cookie', 'cookies', 'cereal', 'bites', 'mix', 'powder', 'shake', 'spread', 'sticks'],
+  restaurant: [],
+};
+
+function brandImpliesForm(entries: BrandEntry[], detail: string) {
+  const word = detail.match(/record is "([^"]+)" form/)?.[1];
+  return Boolean(word && entries.some((entry) => formsByBrandKind[entry.kind].includes(word)));
+}
+
+function namedBrandCoversWord(entries: BrandEntry[], detail: string) {
+  const word = detail.match(/"([^"]+)"/)?.[1];
+  if (!word) return false;
+  return entries.some((entry) => [entry.canonical, ...entry.aliases].some((alias) => normalizeBrandText(alias).includes(` ${word} `)));
 }

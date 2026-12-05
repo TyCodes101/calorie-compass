@@ -1,0 +1,194 @@
+import { getCatalogFoods } from '@/lib/nutrition/catalog';
+import { brandLexicon, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
+
+/**
+ * Spelling and slang correction for Food Search, against a vocabulary of food words: the verified
+ * catalog's names and aliases, the brand lexicon, and common foods. A word is corrected only when it
+ * isn't already a vocabulary word and exactly one vocabulary word is closest ("spagetti" ->
+ * spaghetti, "samon" -> salmon, "brocoli" -> broccoli).
+ */
+const commonFoods = `
+apple apples applesauce apricot artichoke arugula asparagus avocado bacon bagel baguette banana bananas
+barbecue barley basil bean beans beef beer beet berries biscuit biscuits blackberries blueberries bologna
+bratwurst bread breadsticks breakfast brisket broccoli brownie brownies brussels burger burrito burritos
+butter buttermilk cabbage caesar cake calamari cantaloupe caramel carrot carrots cashews casserole
+cauliflower celery cereal cheddar cheese cheeseburger cheesecake cherries chicken chickpeas chili chips
+chocolate chorizo chowder cinnamon clams coconut coffee coleslaw cookie cookies corn cornbread couscous
+crab crackers cranberries cream creamer croissant croutons cucumber cupcake curry custard dates donut
+donuts doughnut dressing dumplings edamame eggplant eggs egg enchilada enchiladas espresso fajita fajitas
+falafel fettuccine fish flatbread fries frosting fruit garlic gelato gnocchi granola grapefruit grapes
+gravy guacamole gumbo gyro halibut ham hamburger hashbrown hashbrowns hazelnut hummus jalapeno jambalaya
+jelly jerky juice kale ketchup kielbasa kiwi lasagna latte lemonade lemon lentils lettuce lime linguine
+lobster macaroni mango margarita marinara mayonnaise meatballs meatloaf melon milk milkshake muffin
+mushrooms mustard nachos noodles nuggets oatmeal oats olive olives omelet omelette onion onions orange
+pancake pancakes papaya parmesan pasta peach peaches peanut peanuts pear pears peas pecan pepperoni
+peppers pesto pickle pickles pie pineapple pistachio pita pizza plantain popcorn pork potato potatoes
+pretzel pretzels prosciutto protein pudding pumpkin quesadilla quesadillas quiche quinoa raisins ramen
+ranch raspberries ravioli rice risotto salad salami salmon salsa sandwich sardines sausage scallops
+scrambled shrimp smoothie soda sorbet soup sourdough spaghetti spinach squash steak stew strawberries
+strawberry sushi syrup taco tacos tamale tangerine tea teriyaki tilapia toast tofu tomato tomatoes
+tortilla tortillas tuna turkey vanilla vegetables waffle waffles walnuts watermelon wings wrap yogurt
+zucchini sandwich sandwiches burrito bowl breakfast
+`;
+
+/** Slang and shorthand that no edit distance finds. */
+const slang: Record<string, string> = {
+  za: 'pizza',
+  'choc milk': 'chocolate milk',
+  choc: 'chocolate',
+  avo: 'avocado',
+  boba: 'bubble tea',
+  nugs: 'nuggets',
+  nuggies: 'nuggets',
+  chkn: 'chicken',
+  brekfast: 'breakfast',
+  sammich: 'sandwich',
+  sammy: 'sandwich',
+  quesadila: 'quesadilla',
+  guac: 'guacamole',
+  marg: 'margarita',
+  frapp: 'frappuccino',
+  frappe: 'frappuccino',
+};
+
+let vocabulary: Set<string> | null = null;
+
+function words(text: string) {
+  return normalizeBrandText(text).trim().split(' ').filter((word) => word.length > 1);
+}
+
+function getVocabulary() {
+  if (vocabulary) return vocabulary;
+  const all = new Set(words(commonFoods));
+  for (const food of getCatalogFoods()) {
+    for (const word of words([food.canonicalName, food.brand ?? '', ...food.aliases].join(' '))) all.add(word);
+  }
+  for (const entry of brandLexicon) {
+    for (const word of words([entry.canonical, ...entry.aliases].join(' '))) all.add(word);
+  }
+  vocabulary = all;
+  return all;
+}
+
+function editDistance(a: string, b: string, limit: number) {
+  if (Math.abs(a.length - b.length) > limit) return limit + 1;
+  let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i += 1) {
+    const current = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      current[j] = Math.min(previous[j]! + 1, current[j - 1]! + 1, previous[j - 1]! + cost);
+      best = Math.min(best, current[j]!);
+    }
+    if (best > limit) return limit + 1;
+    previous = current;
+  }
+  return previous[b.length]!;
+}
+
+/** Returns the corrected query, or null when nothing needed fixing. */
+export function correctFoodQuery(query: string, realWords?: ReadonlySet<string>): string | null {
+  const vocab = getVocabulary();
+  let text = normalizeBrandText(query).trim();
+  let changed = false;
+  for (const [from, to] of Object.entries(slang).sort((left, right) => right[0].length - left[0].length)) {
+    const pattern = new RegExp(`(^| )${from}( |$)`, 'g');
+    if (pattern.test(text)) {
+      text = text.replace(pattern, `$1${to}$2`);
+      changed = true;
+    }
+  }
+  const corrected = text.split(' ').map((word) => {
+    // A word that appears in a real product ("Silk", "Milka", "Malk") is a name, not a typo of "milk".
+    if (word.length < 4 || /\d/.test(word) || vocab.has(word) || vocab.has(word.replace(/s$/, '')) || realWords?.has(word)) return word;
+    const limit = word.length >= 8 ? 2 : 1;
+    let best: string | null = null;
+    let bestDistance = limit + 1;
+    let tie = false;
+    for (const candidate of vocab) {
+      if (candidate.length < 4) continue;
+      const distance = editDistance(word, candidate, limit);
+      if (distance < bestDistance) {
+        best = candidate;
+        bestDistance = distance;
+        tie = false;
+      } else if (distance === bestDistance && candidate !== best) {
+        tie = true;
+      }
+    }
+    if (!best || bestDistance > limit || tie) return word;
+    changed = true;
+    return best;
+  });
+  return changed ? corrected.join(' ') : null;
+}
+
+/** Words that describe a food rather than name a brand or product line. */
+const descriptors = `
+organic natural unsweetened sweetened salted unsalted lightly sea salt low fat free reduced sodium sugar
+zero diet light lite whole grain grains wheat white brown dark creamy crunchy smooth chunky plain greek
+style frozen fresh raw roasted toasted grilled fried baked steamed boiled cooked uncooked dried pure
+unfiltered pasture raised cage grade large medium small jumbo extra virgin spicy mild hot sweet sour honey
+red green yellow black blue mini minis bites bite cups cup slices slice sliced shredded chopped mixed mix
+blend variety double triple deluxe supreme classic original traditional homestyle homemade instant quick
+cut steel rolled thin thick crust stuffed filled covered coated flavored flavor flavour cheddar mozzarella
+swiss american provolone pepper jack sauce dip spread bar bars drink shake snack snacks protein chewy
+crispy crisps cracker sticks stick nut nuts almond almonds cashew seeds seed flax chia oat sesame
+energy sparkling water iced cold brew decaf vanilla caramel mocha fudge cookie dough peanut butter jelly
+chip chips tortilla corn meal flour sugar cane turbinado maple apple cherry berry mint lemon lime
+grape fruit vegetable veggie beef pork turkey chicken bean beans rice pasta noodle noodles soup stock
+broth lean ground skinless boneless breast thigh wing wings fillet filet strips tenders patty patties
+sliced deli smoked cured uncured hickory mesquite barbecue bbq buffalo ranch honey mustard garlic herb
+italian mexican asian thai japanese chinese indian french vanilla bean family size party pack value
+`;
+const units = `oz fl ml liter litre g gram grams kg lb lbs pound cup cups tbsp tsp tablespoon teaspoon serving
+servings piece pieces can cans bottle bottles bag bags box boxes packet packets pack packs count ct each`;
+
+const unitWords = new Set(units.split(/\s+/).filter(Boolean));
+let foodWordSet: Set<string> | null = null;
+
+function getFoodWords() {
+  if (foodWordSet) return foodWordSet;
+  const all = new Set([...words(commonFoods), ...words(descriptors), ...words(units)]);
+  // Generic catalog foods only: a branded record's words are product names, not food words.
+  for (const food of getCatalogFoods()) {
+    if (food.brand) continue;
+    for (const word of words([food.canonicalName, ...food.aliases].join(' '))) all.add(word);
+  }
+  foodWordSet = all;
+  return all;
+}
+
+/** True when a word names a kind of food, a description or an amount, not a brand. */
+export function isFoodWord(word: string) {
+  const foods = getFoodWords();
+  const root = word.length > 3 ? word.replace(/(?:es|s)$/, '') : word;
+  return foods.has(word) || foods.has(root) || foods.has(word.replace(/s$/, ''));
+}
+
+/**
+ * The words in a query that look like a brand or product name: not food words, amounts or fillers,
+ * and not a typo of a food word ("chiken"). "365 peanut butter" -> ["365"], "Galil rice cakes" ->
+ * ["galil"], "Fit & Active rice cakes" -> ["fit", "active"].
+ */
+export function namedWordsInQuery(query: string, realWords?: ReadonlySet<string>): string[] {
+  const tokens = normalizeBrandText(query).trim().split(' ').filter(Boolean);
+  return tokens.filter((word, index) => {
+    if (/^\d+(?:\.\d+)?$/.test(word)) {
+      // "365" or "7" alone can be a product name; a count or weight is followed by a unit or is small.
+      const next = tokens[index + 1] ?? '';
+      return word.length >= 3 && !unitWords.has(next) && !/^(?:calorie|calories|kcal|cal|mg|percent)$/.test(next);
+    }
+    // "peanut butter cup" and "fruit cup" end in a food, not an amount: "1 cup" or "a cup of" is an amount.
+    if ((word === 'cup' || word === 'cups') && index === tokens.length - 1 && index > 0
+      && !/^(?:\d+(?:\.\d+)?|a|one|two|three|half|1\/2)$/.test(tokens[index - 1]!)) return true;
+    if (word.length < 2 || isFoodWord(word)) return false;
+    if (['and', 'with', 'the', 'of', 'in', 'for', 'one', 'my', 'some', 'by', 'to', 'on', 'or', 'no', 'not', 'without'].includes(word)) return false;
+    const corrected = correctFoodQuery(word, realWords);
+    // "nutter butter": a "typo" of a word the person also typed correctly is a name, not a typo.
+    if (corrected && corrected.split(' ').some((part) => part !== word && tokens.includes(part))) return true;
+    if (corrected && corrected.split(' ').every((part) => isFoodWord(part))) return false;
+    return true;
+  });
+}

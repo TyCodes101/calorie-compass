@@ -52,6 +52,8 @@ export const mealAssistantItemSchema = z.object({
   unit: z.string().nullable(),
   modifiers: z.array(z.string()).default([]),
   action: mealAssistantItemActionSchema,
+  // A USDA-style name for one more database search before an estimate is logged.
+  databaseName: z.string().nullable().optional(),
   // The parser's own estimate for the portion the person described. Used to scale weight-based records and to
   // catch database records that are the wrong food or portion; never shown as source-backed nutrition.
   estimate: z.object({

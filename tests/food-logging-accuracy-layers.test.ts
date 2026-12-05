@@ -12,7 +12,7 @@ import {
   type LearnedFood,
 } from '@/lib/nutrition/learnedFoods';
 import { applyStandardPortion } from '@/lib/nutrition/standardPortions';
-import { findMissingNamedToppings } from '@/lib/nutrition/namedToppings';
+import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib/nutrition/namedToppings';
 
 import { buildQaContext, buildQaMealResponse, buildQaState, createQaItem } from './utils/assistantQaHarness';
 
@@ -230,5 +230,16 @@ describe('named toppings', () => {
     expect(findMissingNamedToppings('toast with no butter', [item('toast', 1, 'slice', null)])).toHaveLength(0);
     expect(findMissingNamedToppings('toast with peanut butter', [item('toast', 1, 'slice', null)])).toHaveLength(0);
     expect(findMissingNamedToppings('a dinner roll with butter', [item('dinner roll', 1, null, null)]).map((added) => added.name)).toEqual(['butter']);
+  });
+
+  it('gives syrup named without an amount the normal amount, whatever the parser guessed', () => {
+    const guessed = item('syrup', 90, 'g', { grams: 90, calories: 239, protein: 0, carbs: 60, fat: 0 });
+    const [syrup] = standardizeNamedToppingPortions('3 pancakes with syrup', [guessed]);
+    expect(syrup.quantity).toBe(2);
+    expect(syrup.unit).toBe('tbsp');
+    expect(syrup.estimate?.calories).toBe(104);
+    // An amount the person gave, or "extra", keeps the parser's reading.
+    expect(standardizeNamedToppingPortions('3 pancakes with extra syrup', [guessed])[0]).toBe(guessed);
+    expect(standardizeNamedToppingPortions('pancakes and 90 g of syrup', [guessed])[0]).toBe(guessed);
   });
 });

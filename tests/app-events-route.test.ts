@@ -55,6 +55,29 @@ describe('launch event ingestion', () => {
     }] });
   });
 
+  it('accepts food feedback with only normalized names and calories to the nearest 10', async () => {
+    const { POST } = await import('@/app/api/events/route');
+    mocks.createMany.mockResolvedValue({ count: 2 });
+    await POST(request([
+      makeEvent('food_reported', {
+        path: 'chat', reason: 'wrong_food', label: 'verified', rung: 'restaurant_official', sourceType: 'OFFICIAL_RESTAURANT',
+        queryHash: '0123456789abcdef', foodKey: 'jersey mike turkey sub', message: 'I said mike and ikes',
+      }),
+      makeEvent('meal_corrected', {
+        kind: 'portion', path: 'search', label: 'estimate', rung: 'ai_estimate', kcalBefore: 347, kcalAfter: 512.4,
+        foodKeyBefore: 'Pad Thai', foodKeyAfter: 'pad thai',
+      }),
+      makeEvent('meal_corrected', { kind: 'delete' }),
+    ]));
+    const rows = mocks.createMany.mock.calls[0]![0].data;
+    expect(rows[0].props).toEqual({
+      path: 'chat', reason: 'wrong_food', label: 'verified', rung: 'restaurant_official', sourceType: 'OFFICIAL_RESTAURANT',
+      queryHash: '0123456789abcdef', foodKey: 'jersey mike turkey sub',
+    });
+    expect(rows[1].props).toEqual({ kind: 'portion', path: 'search', label: 'estimate', rung: 'ai_estimate', kcalBefore: 350, kcalAfter: 510, foodKeyAfter: 'pad thai' });
+    expect(rows[2].props).toEqual({ kind: 'delete' });
+  });
+
   it('clamps client time and only keeps local dates near the clamped event', async () => {
     const { POST } = await import('@/app/api/events/route');
     await POST(request([{ ...makeEvent('app_open', { sessionMode: 'guest' }, '2000-01-01T00:00:00.000Z'), localDay: '2000-01-01' }]));

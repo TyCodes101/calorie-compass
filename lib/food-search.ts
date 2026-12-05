@@ -8,7 +8,6 @@ import type { FavoriteMealSummary } from '@/lib/reusable-meals';
 import {
   getCatalogFoods,
   getNutritionSourceById,
-  makeEstimatedItem,
   scaleCatalogFood,
   type CatalogFoodRecord,
 } from '@/lib/nutrition/catalog';
@@ -17,7 +16,10 @@ import { defaultNutritionProviders } from '@/lib/nutrition/providerRegistry';
 import { NutritionProviderError } from '@/lib/nutrition/providers/providerHttp';
 import { isCountableServingUnit, normalizeServingUnit } from '@/lib/nutrition/scaling';
 import type { NormalizedFoodQuery, NutritionLookupProvider } from '@/lib/nutrition/types';
-import { foodIdentityViolations, identityReviewReason, type IdentityViolation } from '@/lib/nutrition/trust/identityGate';
+import { brandConflict, foodIdentityViolations, identityReviewReason, type IdentityViolation } from '@/lib/nutrition/trust/identityGate';
+import { brandLexicon, detectBrands, normalizeBrandText, recordHasBrand } from '@/lib/nutrition/trust/brandLexicon';
+import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
+import { correctFoodQuery, namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
 
 export type FoodSearchSourceLabel =
   | 'Brand verified'
@@ -68,6 +70,8 @@ export type FoodSearchResponse = {
   usedResolver: boolean;
   usedRanking: boolean;
   cache: FoodSearchCacheState;
+  /** Shown when nothing matched: an honest empty state instead of placeholder numbers. */
+  emptyMessage?: string | null;
 };
 
 export type FoodSearchProviderDiagnostic = {
@@ -971,6 +975,8 @@ function searchQueries(originalQuery: string, resolver: FoodSearchResolverOutput
     deterministic.searchText,
     deterministic.matchedQuery,
     useCompactVariant ? compact : null,
+    // "spagetti" -> spaghetti, "chkn tenders" -> chicken tenders: before any AI.
+    correctFoodQuery(originalQuery),
     resolver?.normalizedQuery,
     ...(resolver?.aliases ?? []),
   ]
@@ -1302,15 +1308,7 @@ export function enforceFoodIdentity(query: string, results: FoodSearchResult[]) 
 }
 
 /** Calories that can't come from the record's own macros (Funyuns: 68 kcal with 14 g carbs and 5 g fat). */
-export function hasImpossibleMacros(row: { calories: number; protein: number; carbs: number; fat: number }) {
-  const kcal = Number(row.calories) || 0;
-  const protein = Number(row.protein) || 0;
-  const macroKcal = 4 * protein + 4 * (Number(row.carbs) || 0) + 9 * (Number(row.fat) || 0);
-  if (macroKcal < 40) return false;
-  // Fiber and sugar alcohols pull honest labels ~15-20% under 4/4/9; never below 80%, and protein
-  // alone can never exceed the total.
-  return kcal + 10 < macroKcal * 0.8 || 4 * protein > kcal + 5;
-}
+export { hasImpossibleMacros };
 
 function fuzzyContains(haystack: string, needle: string) {
   // Short needles hide inside unrelated words ("ikes" in "jerseymikes"), so only long ones count.
@@ -1354,18 +1352,105 @@ const looseCoverageFillers = new Set([
  * - A record whose label math is impossible is marked for review.
  * The last word may be half typed, so it counts as covered by any record word it starts.
  */
+/**
+ * Words in what the person typed that name a brand or product line and that the record doesn't
+ * carry. Matching is strict (plural, a joined spelling, or the half-typed last word); a typo only
+ * passes when it is a typo of a brand the lexicon knows and the record carries ("mcdonlads").
+ */
+/** Edit distance where swapping two neighboring letters ("cheeots", "coek") counts as one edit. */
+function swapEditDistance(left: string, right: string) {
+  const rows = Array.from({ length: left.length + 1 }, (_, i) => Array.from({ length: right.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
+  for (let i = 1; i <= left.length; i += 1) {
+    for (let j = 1; j <= right.length; j += 1) {
+      const cost = left[i - 1] === right[j - 1] ? 0 : 1;
+      rows[i]![j] = Math.min(rows[i - 1]![j]! + 1, rows[i]![j - 1]! + 1, rows[i - 1]![j - 1]! + cost);
+      if (i > 1 && j > 1 && left[i - 1] === right[j - 2] && left[i - 2] === right[j - 1]) rows[i]![j] = Math.min(rows[i]![j]!, rows[i - 2]![j - 2]! + 1);
+    }
+  }
+  return rows[left.length]![right.length]!;
+}
+
+function unaskedCrowdProduct(query: string, result: FoodSearchResult) {
+  // Crowd-sourced records, and USDA branded records (they carry a brand owner), are one company's product.
+  const usdaBranded = Boolean(result.brand) && (result.providerId ?? '').includes('usda');
+  if ((result.sourceLabel !== 'Database match' && !usdaBranded) || detectBrands(query).length) return false;
+  const typed = new Set(normalizeBrandText(query).trim().split(' '));
+  const typedWords = normalizeBrandText(query).trim().split(' ');
+  const lastTyped = typedWords[typedWords.length - 1] ?? '';
+  const said = (word: string) => typed.has(word) || typed.has(word.replace(/s$/, ''))
+    || [...typed].some((t) => t.length >= 4 && swapEditDistance(t, word) <= 1)
+    // "Mc" is McDonald's half typed.
+    || (lastTyped.length >= 2 && word.startsWith(lastTyped));
+  // Brand words come before the food: the record's brand, and the name's words before the first word typed.
+  const nameWords = normalizeBrandText(result.name).trim().split(' ');
+  const firstTyped = nameWords.findIndex(said);
+  const prefix = firstTyped > 0 ? nameWords.slice(0, firstTyped).join(' ') : '';
+  return namedWordsInQuery(`${result.brand ?? ''} ${prefix}`).some((word) => !said(word));
+}
+
+const meatWords = /\b(?:beef|steak|rib|ribs|ribeye|sirloin|brisket|pork|chop|chops|chicken|turkey|lamb|veal|bison|venison|duck|salmon|tuna|cod|tilapia|shrimp|fish|ham|sausage|bacon)\b/;
+
+function rawMeatUnasked(query: string, result: FoodSearchResult) {
+  const name = normalizeSearchText(result.name);
+  const typed = normalizeSearchText(query);
+  return /\braw\b/.test(name) && !/\b(?:raw|uncooked|sashimi|poke|tartare|carpaccio)\b/.test(typed) && meatWords.test(name) && meatWords.test(typed);
+}
+
+function missingNamedWords(query: string, candidateText: string, realWords?: ReadonlySet<string>) {
+  const named = namedWordsInQuery(query, realWords);
+  if (!named.length) return [];
+  const candidateTokens = normalizeBrandText(candidateText).trim().split(' ');
+  const candidateCompact = candidateTokens.join('');
+  // A record may carry a brand by its bare name ("Chipotle Burrito"), which a query alone can't.
+  const recordBrandTokens = brandLexicon.filter((entry) => recordHasBrand(entry, candidateText)).flatMap((entry) =>
+    [entry.canonical, ...entry.aliases].flatMap((alias) => normalizeBrandText(alias).trim().split(' ')));
+  const queryTokens = normalizeBrandText(query).trim().split(' ');
+  const lastWord = queryTokens[queryTokens.length - 1];
+  const forms = (text: string) => new Set([text, text.replace(/s$/, ''), text.replace(/es$/, '')].filter((form) => form.length >= 2));
+  return named.filter((word) => {
+    const wordForms = forms(word);
+    if (candidateTokens.some((token) => [...forms(token)].some((form) => wordForms.has(form)))) return false;
+    if (word.length >= 3 && candidateCompact.includes(word)) return false;
+    if (word === lastWord && word.length >= 2 && candidateTokens.some((token) => token.startsWith(word))) return false;
+    // A typo of a brand the record carries: one edit, a swapped pair, or two edits in a long word.
+    // Short words only pass on one wrong or swapped letter ("cooe", "coek"), never an added or
+    // dropped one: "golden" is a different brand from Goldhen.
+    if (word.length >= 7 && recordBrandTokens.some((token) => token.length >= 4 && swapEditDistance(word, token) <= 2)) return false;
+    if (word.length >= 4 && recordBrandTokens.some((token) => token.length === word.length && swapEditDistance(word, token) <= 1)) return false;
+    return true;
+  });
+}
+
 export function gateFoodSearchResults(phrasings: string[], results: FoodSearchResult[]) {
-  const queries = [...new Set(phrasings.map((phrase) => phrase.trim()).filter((phrase) => phrase.length >= 2))];
+  let queries = [...new Set(phrasings.map((phrase) => phrase.trim()).filter((phrase) => phrase.length >= 2))];
   if (!queries.length || !results.length || /^\d{8,14}$/.test(queries[0] ?? '')) return results;
+  // A word the person typed that leads a candidate's name is a brand ("Silk Almond Creamer"), so a
+  // "typo fix" that changes it ("silk" -> "milk") can't vouch for a record. A typo buried in a record
+  // name ("Tofu shirataki spagetti") is still a typo.
+  const resultWords = new Set(results.map((result) =>
+    normalizeBrandText(`${result.brand ?? ''} ${result.restaurant ?? ''} ${result.name}`).trim().split(' ')[0] ?? ''));
+  const typedWords = normalizeBrandText(queries[0]!).trim().split(' ');
+  const realWords = new Set(typedWords.filter((word) => resultWords.has(word)));
+  if (realWords.size) {
+    const autoCorrected = correctFoodQuery(queries[0]!);
+    const honest = correctFoodQuery(queries[0]!, realWords);
+    if (autoCorrected && autoCorrected !== honest) queries = queries.filter((query) => query !== autoCorrected);
+  }
 
   const kept: FoodSearchResult[] = [];
   const coveredOnlyByRewrite = new Set<FoodSearchResult>();
+  const genericForNamedBrand = new Map<FoodSearchResult, string>();
+  const ownVariantWords = new Set(detectBrands(queries[0]!).flatMap((entry) => entry.ownVariantWords ?? []));
   let anyCoveredByRawQuery = false;
   for (const result of results) {
     if (identityExempt(result)) {
       kept.push(result);
       continue;
     }
+    // "mike and ikes" names the candy: Jersey Mike's is a different brand, never a match.
+    const namedBrand = brandConflict(queries[0]!, result);
+    if (namedBrand.kind === 'different') continue;
+    if (namedBrand.kind === 'generic' && namedBrand.named) genericForNamedBrand.set(result, namedBrand.named);
     let fullPhrasing: string | null = null;
     const candidateText = `${result.brand ?? ''} ${result.restaurant ?? ''} ${result.name}`;
     const candidateTokens = tokens(candidateText);
@@ -1404,6 +1489,14 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
       }
       if (words.length >= 3 && hits.length / words.length > 0.5) coverage = 'partial';
     }
+    // "corona beer" with no Corona record: a generic "Beer" that covers the words besides the brand is
+    // offered, flagged as a general food below, rather than leaving the list empty.
+    const namedGeneric = genericForNamedBrand.get(result);
+    if (coverage !== 'full' && namedGeneric) {
+      const brandWords = new Set(tokens(namedGeneric));
+      const leftover = tokens(queries[0]!).filter((word) => !brandWords.has(word));
+      if (leftover.length && leftover.every((word) => looselyCovers(word, candidateTokens, candidateCompact))) coverage = 'full';
+    }
     if (coverage === 'none') continue;
 
     // The strict firewall's form/brand rules are for auto-logging a single record; in a list the
@@ -1418,10 +1511,33 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
     const versionViolations = phrasingsWithPrefix
       .map((query) => foodIdentityViolations(query, result.name, brand).filter((violation) =>
         ['PREP', 'MOD'].includes(violation.code)
-        || (violation.code === 'VAR' && !violation.detail.endsWith(' flavored'))))
+        || (violation.code === 'VAR' && !violation.detail.endsWith(' flavored')
+          && ![...ownVariantWords].some((word) => violation.detail.includes(` ${word} `)))))
       .reduce((fewest, next) => (next.length < fewest.length ? next : fewest));
     const identityClean = coverage === 'full' && !versionViolations.length;
     const impossible = hasImpossibleMacros(result);
+    const genericBrand = genericForNamedBrand.get(result);
+    // "Galil rice cakes" is a brand the lexicon doesn't know: a Quaker record covers "rice cakes" but
+    // not the name the person typed, so it is never a confident match.
+    if (identityClean && !impossible && !genericBrand && missingNamedWords(queries[0]!, candidateText, realWords).length) {
+      kept.push(flagForReview(result, 'This may not be the brand or product you named. Check it before saving.'));
+      continue;
+    }
+    // "cobb salad" or "spagetti" named no brand: one shopper-entered product ("Morrisons free from
+    // spagetti") can be offered, but not as the confident answer.
+    if (identityClean && !impossible && unaskedCrowdProduct(queries[0]!, result)) {
+      kept.push(flagForReview(result, "This is one store's product, not the general food. Check it before saving."));
+      continue;
+    }
+    // "prime rib" or "chicken breast" without "raw": a raw-weight record is not what most people weigh.
+    if (identityClean && !impossible && rawMeatUnasked(queries[0]!, result)) {
+      kept.push(flagForReview(result, 'This is raw meat. Use it only if you weighed it raw.'));
+      continue;
+    }
+    if (identityClean && !impossible && genericBrand) {
+      kept.push(flagForReview(result, `This is a general food, not the ${genericBrand} product. Check it before saving.`));
+      continue;
+    }
     if (identityClean && !impossible) {
       if (fullPhrasing === queries[0]) anyCoveredByRawQuery = true;
       else coveredOnlyByRewrite.add(result);
@@ -1445,9 +1561,16 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
   }
   // "Peter Pan peanut butter" is rewritten to "peanut butter"; when other records match the words the
   // user typed, one that only matches the rewrite (Jif) is a different brand, not the food they named.
-  const gated = anyCoveredByRawQuery
+  let gated = anyCoveredByRawQuery
     ? kept.map((result) => (coveredOnlyByRewrite.has(result) ? flagForReview(result, "This may be a different brand or product from the one you named. Check it before saving.") : result))
     : kept;
+  // A typo matches records with the same typo ("Tofu shirataki spagetti"); the spelled-right food goes first.
+  const corrected = correctFoodQuery(queries[0]!);
+  if (corrected) {
+    const fixedWords = tokens(corrected).filter((word) => !tokens(queries[0]!).includes(word));
+    const spelledRight = (result: FoodSearchResult) => fixedWords.every((word) => tokens(`${result.brand ?? ''} ${result.name}`).includes(word));
+    gated = [...gated.filter(spelledRight), ...gated.filter((result) => !spelledRight(result))];
+  }
   return [...gated.filter((result) => !result.needsReview || identityExempt(result)), ...gated.filter((result) => result.needsReview && !identityExempt(result))];
 }
 
@@ -1465,46 +1588,6 @@ function flagForReview(result: FoodSearchResult, reason: string): FoodSearchResu
   };
 }
 
-function buildEstimatedFallback(query: string, resolver: FoodSearchResolverOutput | null): FoodSearchResult | null {
-  if (!resolver || resolver.shouldAskClarification) return null;
-  if (resolver.category === 'unknown' && resolver.confidence < 0.65) return null;
-
-  const normalized = resolver.normalizedQuery || query;
-  const item = makeEstimatedItem(
-    normalized,
-    1,
-    resolver.category === 'homemade' ? 'meal' : resolver.servingHint ?? 'serving',
-    resolver.category === 'homemade'
-      ? { calories: 520, protein: 36, carbs: 55, fat: 14, fiber: 6, sugar: 5, sodium: 650 }
-      : { calories: 240, protein: 8, carbs: 28, fat: 10, fiber: 2, sugar: 3, sodium: 360 },
-    'No verified provider match was found. Review this estimate before saving.',
-  );
-
-  return {
-    id: `estimate:${normalizeSearchText(normalized)}`,
-    name: normalized,
-    brand: resolver.brandIntent,
-    restaurant: resolver.restaurantIntent,
-    sourceLabel: 'Estimated',
-    sourceType: 'AI_ESTIMATE',
-    sourceName: item.source_name ?? 'Fallback estimate',
-    providerId: 'ai-estimate-fallback',
-    servingQuantity: item.quantity,
-    servingUnit: item.unit,
-    calories: Math.round(item.calories),
-    protein: Math.round(item.protein),
-    carbs: Math.round(item.carbs),
-    fat: Math.round(item.fat),
-    barcode: null,
-    mealType: 'snack',
-    confidenceScore: Math.min(Math.max(resolver.confidence, 0.42), 0.68),
-    estimated: true,
-    needsReview: true,
-    reason: 'No verified provider match found.',
-    sourceReusableMealId: null,
-    items: [item],
-  };
-}
 
 function localResultsForQueries(
   input: BuildFoodSearchResponseInput,
@@ -1605,6 +1688,16 @@ export async function buildFoodSearchResponse(
     recentMeals: input.recentMeals,
   }).slice(0, 24);
 
+  // Every list the person sees goes through the identity gate, including the one shown with a question.
+  const gate = (list: FoodSearchResult[]) => gateFoodSearchResults([
+    query,
+    deterministicQuery.matchedQuery ?? '',
+    deterministicQuery.searchText ?? '',
+    correctFoodQuery(query) ?? '',
+    resolver?.normalizedQuery ?? '',
+    ...(resolver?.aliases ?? []),
+  ], list);
+
   let ranking: FoodSearchRankingOutput | null = null;
   let usedRanking = false;
   if (needsRanking(query, resolver, results)) {
@@ -1614,7 +1707,7 @@ export async function buildFoodSearchResponse(
       return {
         query,
         normalizedQuery: resolver?.normalizedQuery ?? deterministicQuery.matchedQuery ?? query,
-        results,
+        results: gate(results.slice(0, 10)),
         clarificationQuestion: ranking.clarificationQuestion,
         usedResolver,
         usedRanking,
@@ -1633,13 +1726,7 @@ export async function buildFoodSearchResponse(
     recentMeals: input.recentMeals,
   }).slice(0, 10);
 
-  results = gateFoodSearchResults([
-    query,
-    deterministicQuery.matchedQuery ?? '',
-    deterministicQuery.searchText ?? '',
-    resolver?.normalizedQuery ?? '',
-    ...(resolver?.aliases ?? []),
-  ], results);
+  results = gate(results);
 
   if (!results.length && resolver?.shouldAskClarification && resolver.clarificationQuestion) {
     return {
@@ -1653,10 +1740,10 @@ export async function buildFoodSearchResponse(
     };
   }
 
-  if (!results.length) {
-    const estimated = buildEstimatedFallback(query, resolver);
-    results = estimated ? [estimated] : [];
-  }
+  // No placeholder numbers: an empty list with a way forward beats a made-up 240 kcal "estimate".
+  const emptyMessage = results.length
+    ? null
+    : `No match for "${query.trim().slice(0, 60)}". Log it in chat and we'll estimate it, or create a custom food.`;
 
   if (diagnostics) {
     diagnostics.normalizedQuery = resolver?.normalizedQuery ?? deterministicQuery.matchedQuery ?? query;
@@ -1677,5 +1764,6 @@ export async function buildFoodSearchResponse(
     usedResolver,
     usedRanking,
     cache,
+    emptyMessage,
   };
 }

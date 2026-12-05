@@ -12,6 +12,7 @@ import { apiFailure, log } from '@/lib/observability/log';
 import { bodyErrorResponse, boundedJson } from '@/lib/rate-limit/body';
 import { limits } from '@/lib/rate-limit/config';
 import { aiLogIdentity, guardRoute } from '@/lib/rate-limit/route';
+import { finalizeFoodItem } from '@/lib/nutrition/trust/finalize';
 
 export const maxDuration = 60;
 
@@ -75,7 +76,7 @@ export async function POST(request: Request) {
       restaurant,
       matchedChain: chain,
       remaining,
-      dishes: ranked,
+      dishes: ranked.map((dish) => ({ ...dish, reviewItem: finalizeFoodItem(dish.reviewItem) })),
       notice: chain
         ? `Dishes marked Verified use ${chain}'s published nutrition. Everything else is an AI estimate from the menu, so check portions in review.`
         : 'These are AI estimates from the menu text. Restaurant portions vary, so check each one in review before saving.',

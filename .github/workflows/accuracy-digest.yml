@@ -1,0 +1,40 @@
+name: Food accuracy digest
+
+# Weekly: groups production "wrong food" reports and meal corrections by food and source, and drafts
+# regression cases. Needs a DIGEST_DATABASE_URL Actions secret (a read-only database role is enough);
+# without it the job says so and exits.
+on:
+  schedule:
+    - cron: '41 13 * * 1'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Days of feedback to include
+        required: false
+        default: '7'
+
+permissions:
+  contents: read
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DIGEST_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npx prisma generate
+      - name: Build the digest
+        run: npx tsx scripts/accuracy-feedback-digest.ts "${{ github.event.inputs.days || '7' }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: accuracy-digest
+          path: |
+            docs/benchmarks/feedback/
+            tests/fixtures/corpus/feedback/
+          if-no-files-found: ignore

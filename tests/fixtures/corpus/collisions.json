@@ -1,0 +1,2422 @@
+[
+ {
+  "id": "pair-1",
+  "query": "burger king",
+  "record": {
+   "name": "In-N-Out Original",
+   "brand": "In-N-Out"
+  },
+  "expect": "drop",
+  "source": "shares \"burger\""
+ },
+ {
+  "id": "pair-2",
+  "query": "raising canes",
+  "record": {
+   "name": "KFC Original",
+   "brand": "KFC"
+  },
+  "expect": "drop",
+  "source": "shares \"chicken\""
+ },
+ {
+  "id": "pair-3",
+  "query": "raising canes",
+  "record": {
+   "name": "Jack in the Box Original",
+   "brand": "Jack in the Box"
+  },
+  "expect": "drop",
+  "source": "shares \"box\""
+ },
+ {
+  "id": "pair-4",
+  "query": "raising canes",
+  "record": {
+   "name": "Dave's Hot Chicken Original",
+   "brand": "Dave's Hot Chicken"
+  },
+  "expect": "drop",
+  "source": "shares \"chicken\""
+ },
+ {
+  "id": "pair-5",
+  "query": "in n out",
+  "record": {
+   "name": "Burger King Original",
+   "brand": "Burger King"
+  },
+  "expect": "drop",
+  "source": "shares \"burger\""
+ },
+ {
+  "id": "pair-6",
+  "query": "shake shack",
+  "record": {
+   "name": "Steak 'n Shake Original",
+   "brand": "Steak 'n Shake"
+  },
+  "expect": "drop",
+  "source": "shares \"shake\""
+ },
+ {
+  "id": "pair-7",
+  "query": "steak n shake",
+  "record": {
+   "name": "Shake Shack Original",
+   "brand": "Shake Shack"
+  },
+  "expect": "drop",
+  "source": "shares \"shake\""
+ },
+ {
+  "id": "pair-8",
+  "query": "white castle",
+  "record": {
+   "name": "White Claw Original",
+   "brand": "White Claw"
+  },
+  "expect": "drop",
+  "source": "shares \"white\""
+ },
+ {
+  "id": "pair-9",
+  "query": "jersey mikes",
+  "record": {
+   "name": "Mike and Ike Original",
+   "brand": "Mike and Ike"
+  },
+  "expect": "drop",
+  "source": "shares \"mike\""
+ },
+ {
+  "id": "pair-10",
+  "query": "jersey mikes",
+  "record": {
+   "name": "Mike's Popcorn Original",
+   "brand": "Mike's Popcorn"
+  },
+  "expect": "drop",
+  "source": "shares \"mikes\""
+ },
+ {
+  "id": "pair-11",
+  "query": "jersey mikes",
+  "record": {
+   "name": "Mike's Hard Lemonade Original",
+   "brand": "Mike's Hard Lemonade"
+  },
+  "expect": "drop",
+  "source": "shares \"mikes\""
+ },
+ {
+  "id": "pair-12",
+  "query": "jimmy johns",
+  "record": {
+   "name": "Papa John's Original",
+   "brand": "Papa John's"
+  },
+  "expect": "drop",
+  "source": "shares \"johns\""
+ },
+ {
+  "id": "pair-13",
+  "query": "panera",
+  "record": {
+   "name": "Dave's Killer Bread Original",
+   "brand": "Dave's Killer Bread"
+  },
+  "expect": "drop",
+  "source": "shares \"bread\""
+ },
+ {
+  "id": "pair-14",
+  "query": "kfc",
+  "record": {
+   "name": "Raising Cane's Original",
+   "brand": "Raising Cane's"
+  },
+  "expect": "drop",
+  "source": "shares \"chicken\""
+ },
+ {
+  "id": "pair-15",
+  "query": "kfc",
+  "record": {
+   "name": "Dave's Hot Chicken Original",
+   "brand": "Dave's Hot Chicken"
+  },
+  "expect": "drop",
+  "source": "shares \"chicken\""
+ },
+ {
+  "id": "pair-16",
+  "query": "papa johns",
+  "record": {
+   "name": "Jimmy John's Original",
+   "brand": "Jimmy John's"
+  },
+  "expect": "drop",
+  "source": "shares \"johns\""
+ },
+ {
+  "id": "pair-17",
+  "query": "papa johns",
+  "record": {
+   "name": "Papa Murphy's Original",
+   "brand": "Papa Murphy's"
+  },
+  "expect": "drop",
+  "source": "shares \"papa\""
+ },
+ {
+  "id": "pair-18",
+  "query": "papa murphys",
+  "record": {
+   "name": "Papa John's Original",
+   "brand": "Papa John's"
+  },
+  "expect": "drop",
+  "source": "shares \"papa\""
+ },
+ {
+  "id": "pair-19",
+  "query": "little caesars",
+  "record": {
+   "name": "Little Debbie Original",
+   "brand": "Little Debbie"
+  },
+  "expect": "drop",
+  "source": "shares \"little\""
+ },
+ {
+  "id": "pair-20",
+  "query": "red lobster",
+  "record": {
+   "name": "Red Bull Original",
+   "brand": "Red Bull"
+  },
+  "expect": "drop",
+  "source": "shares \"red\""
+ },
+ {
+  "id": "pair-21",
+  "query": "cracker barrel",
+  "record": {
+   "name": "Cracker Jack Original",
+   "brand": "Cracker Jack"
+  },
+  "expect": "drop",
+  "source": "shares \"cracker\""
+ },
+ {
+  "id": "pair-22",
+  "query": "jack in the box",
+  "record": {
+   "name": "Raising Cane's Original",
+   "brand": "Raising Cane's"
+  },
+  "expect": "drop",
+  "source": "shares \"box\""
+ },
+ {
+  "id": "pair-23",
+  "query": "jack in the box",
+  "record": {
+   "name": "Cracker Jack Original",
+   "brand": "Cracker Jack"
+  },
+  "expect": "drop",
+  "source": "shares \"jack\""
+ },
+ {
+  "id": "pair-24",
+  "query": "jack in the box",
+  "record": {
+   "name": "Jack Daniel's Original",
+   "brand": "Jack Daniel's"
+  },
+  "expect": "drop",
+  "source": "shares \"jack\""
+ },
+ {
+  "id": "pair-25",
+  "query": "famous daves",
+  "record": {
+   "name": "Dave's Hot Chicken Original",
+   "brand": "Dave's Hot Chicken"
+  },
+  "expect": "drop",
+  "source": "shares \"daves\""
+ },
+ {
+  "id": "pair-26",
+  "query": "famous daves",
+  "record": {
+   "name": "Dave's Killer Bread Original",
+   "brand": "Dave's Killer Bread"
+  },
+  "expect": "drop",
+  "source": "shares \"daves\""
+ },
+ {
+  "id": "pair-27",
+  "query": "daves hot chicken",
+  "record": {
+   "name": "Raising Cane's Original",
+   "brand": "Raising Cane's"
+  },
+  "expect": "drop",
+  "source": "shares \"chicken\""
+ },
+ {
+  "id": "pair-28",
+  "query": "daves hot chicken",
+  "record": {
+   "name": "KFC Original",
+   "brand": "KFC"
+  },
+  "expect": "drop",
+  "source": "shares \"chicken\""
+ },
+ {
+  "id": "pair-29",
+  "query": "daves hot chicken",
+  "record": {
+   "name": "Famous Dave's Original",
+   "brand": "Famous Dave's"
+  },
+  "expect": "drop",
+  "source": "shares \"daves\""
+ },
+ {
+  "id": "pair-30",
+  "query": "daves hot chicken",
+  "record": {
+   "name": "Hot Tamales Original",
+   "brand": "Hot Tamales"
+  },
+  "expect": "drop",
+  "source": "shares \"hot\""
+ },
+ {
+  "id": "pair-31",
+  "query": "daves hot chicken",
+  "record": {
+   "name": "Dave's Killer Bread Original",
+   "brand": "Dave's Killer Bread"
+  },
+  "expect": "drop",
+  "source": "shares \"daves\""
+ },
+ {
+  "id": "pair-32",
+  "query": "mike and ike",
+  "record": {
+   "name": "Jersey Mike's Original",
+   "brand": "Jersey Mike's"
+  },
+  "expect": "drop",
+  "source": "shares \"mike\""
+ },
+ {
+  "id": "pair-33",
+  "query": "cracker jack",
+  "record": {
+   "name": "Cracker Barrel Original",
+   "brand": "Cracker Barrel"
+  },
+  "expect": "drop",
+  "source": "shares \"cracker\""
+ },
+ {
+  "id": "pair-34",
+  "query": "cracker jack",
+  "record": {
+   "name": "Jack in the Box Original",
+   "brand": "Jack in the Box"
+  },
+  "expect": "drop",
+  "source": "shares \"jack\""
+ },
+ {
+  "id": "pair-35",
+  "query": "cracker jack",
+  "record": {
+   "name": "Jack Daniel's Original",
+   "brand": "Jack Daniel's"
+  },
+  "expect": "drop",
+  "source": "shares \"jack\""
+ },
+ {
+  "id": "pair-36",
+  "query": "heath bar",
+  "record": {
+   "name": "Built Original",
+   "brand": "Built"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-37",
+  "query": "heath bar",
+  "record": {
+   "name": "KIND Original",
+   "brand": "KIND"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-38",
+  "query": "heath bar",
+  "record": {
+   "name": "Clif Builders Original",
+   "brand": "Clif Builders"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-39",
+  "query": "heath bar",
+  "record": {
+   "name": "Clif Bar Original",
+   "brand": "Clif Bar"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-40",
+  "query": "heath bar",
+  "record": {
+   "name": "Perfect Bar Original",
+   "brand": "Perfect Bar"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-41",
+  "query": "heath bar",
+  "record": {
+   "name": "David Original",
+   "brand": "David"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-42",
+  "query": "heath bar",
+  "record": {
+   "name": "RXBAR Original",
+   "brand": "RXBAR"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-43",
+  "query": "heath bar",
+  "record": {
+   "name": "think! Original",
+   "brand": "think!"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-44",
+  "query": "heath bar",
+  "record": {
+   "name": "Grenade Original",
+   "brand": "Grenade"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-45",
+  "query": "whoppers malted",
+  "record": {
+   "name": "Milk Duds Original",
+   "brand": "Milk Duds"
+  },
+  "expect": "drop",
+  "source": "shares \"milk\""
+ },
+ {
+  "id": "pair-46",
+  "query": "whoppers malted",
+  "record": {
+   "name": "Muscle Milk Original",
+   "brand": "Muscle Milk"
+  },
+  "expect": "drop",
+  "source": "shares \"milk\""
+ },
+ {
+  "id": "pair-47",
+  "query": "milk duds",
+  "record": {
+   "name": "Whoppers Original",
+   "brand": "Whoppers"
+  },
+  "expect": "drop",
+  "source": "shares \"milk\""
+ },
+ {
+  "id": "pair-48",
+  "query": "milk duds",
+  "record": {
+   "name": "Muscle Milk Original",
+   "brand": "Muscle Milk"
+  },
+  "expect": "drop",
+  "source": "shares \"milk\""
+ },
+ {
+  "id": "pair-49",
+  "query": "hot tamales",
+  "record": {
+   "name": "Dave's Hot Chicken Original",
+   "brand": "Dave's Hot Chicken"
+  },
+  "expect": "drop",
+  "source": "shares \"hot\""
+ },
+ {
+  "id": "pair-50",
+  "query": "little debbie",
+  "record": {
+   "name": "Little Caesars Original",
+   "brand": "Little Caesars"
+  },
+  "expect": "drop",
+  "source": "shares \"little\""
+ },
+ {
+  "id": "pair-51",
+  "query": "goldfish",
+  "record": {
+   "name": "Optimum Nutrition Original",
+   "brand": "Optimum Nutrition"
+  },
+  "expect": "drop",
+  "source": "shares \"gold\""
+ },
+ {
+  "id": "pair-52",
+  "query": "mikes popcorn",
+  "record": {
+   "name": "Jersey Mike's Original",
+   "brand": "Jersey Mike's"
+  },
+  "expect": "drop",
+  "source": "shares \"mikes\""
+ },
+ {
+  "id": "pair-53",
+  "query": "mikes popcorn",
+  "record": {
+   "name": "Mike's Hard Lemonade Original",
+   "brand": "Mike's Hard Lemonade"
+  },
+  "expect": "drop",
+  "source": "shares \"mikes\""
+ },
+ {
+  "id": "pair-54",
+  "query": "daves killer bread",
+  "record": {
+   "name": "Panera Original",
+   "brand": "Panera"
+  },
+  "expect": "drop",
+  "source": "shares \"bread\""
+ },
+ {
+  "id": "pair-55",
+  "query": "daves killer bread",
+  "record": {
+   "name": "Famous Dave's Original",
+   "brand": "Famous Dave's"
+  },
+  "expect": "drop",
+  "source": "shares \"daves\""
+ },
+ {
+  "id": "pair-56",
+  "query": "daves killer bread",
+  "record": {
+   "name": "Dave's Hot Chicken Original",
+   "brand": "Dave's Hot Chicken"
+  },
+  "expect": "drop",
+  "source": "shares \"daves\""
+ },
+ {
+  "id": "pair-57",
+  "query": "core power",
+  "record": {
+   "name": "Power Crunch Original",
+   "brand": "Power Crunch"
+  },
+  "expect": "drop",
+  "source": "shares \"power\""
+ },
+ {
+  "id": "pair-58",
+  "query": "premier protein",
+  "record": {
+   "name": "Iconic Original",
+   "brand": "Iconic"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-59",
+  "query": "premier protein",
+  "record": {
+   "name": "Boost Original",
+   "brand": "Boost"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-60",
+  "query": "premier protein",
+  "record": {
+   "name": "David Original",
+   "brand": "David"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-61",
+  "query": "premier protein",
+  "record": {
+   "name": "think! Original",
+   "brand": "think!"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-62",
+  "query": "premier protein",
+  "record": {
+   "name": "Pure Protein Original",
+   "brand": "Pure Protein"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-63",
+  "query": "premier protein",
+  "record": {
+   "name": "Ghost Original",
+   "brand": "Ghost"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-64",
+  "query": "muscle milk",
+  "record": {
+   "name": "Whoppers Original",
+   "brand": "Whoppers"
+  },
+  "expect": "drop",
+  "source": "shares \"milk\""
+ },
+ {
+  "id": "pair-65",
+  "query": "muscle milk",
+  "record": {
+   "name": "Milk Duds Original",
+   "brand": "Milk Duds"
+  },
+  "expect": "drop",
+  "source": "shares \"milk\""
+ },
+ {
+  "id": "pair-66",
+  "query": "iconic protein",
+  "record": {
+   "name": "Premier Protein Original",
+   "brand": "Premier Protein"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-67",
+  "query": "iconic protein",
+  "record": {
+   "name": "Boost Original",
+   "brand": "Boost"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-68",
+  "query": "iconic protein",
+  "record": {
+   "name": "David Original",
+   "brand": "David"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-69",
+  "query": "iconic protein",
+  "record": {
+   "name": "think! Original",
+   "brand": "think!"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-70",
+  "query": "iconic protein",
+  "record": {
+   "name": "Pure Protein Original",
+   "brand": "Pure Protein"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-71",
+  "query": "iconic protein",
+  "record": {
+   "name": "Ghost Original",
+   "brand": "Ghost"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-72",
+  "query": "boost high protein",
+  "record": {
+   "name": "Premier Protein Original",
+   "brand": "Premier Protein"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-73",
+  "query": "boost high protein",
+  "record": {
+   "name": "Iconic Original",
+   "brand": "Iconic"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-74",
+  "query": "boost high protein",
+  "record": {
+   "name": "David Original",
+   "brand": "David"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-75",
+  "query": "boost high protein",
+  "record": {
+   "name": "think! Original",
+   "brand": "think!"
+  },
+  "expect": "drop",
+  "source": "shares \"high\""
+ },
+ {
+  "id": "pair-76",
+  "query": "boost high protein",
+  "record": {
+   "name": "Pure Protein Original",
+   "brand": "Pure Protein"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-77",
+  "query": "boost high protein",
+  "record": {
+   "name": "Ghost Original",
+   "brand": "Ghost"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-78",
+  "query": "boost high protein",
+  "record": {
+   "name": "Monster Original",
+   "brand": "Monster"
+  },
+  "expect": "drop",
+  "source": "shares \"drink\""
+ },
+ {
+  "id": "pair-79",
+  "query": "boost high protein",
+  "record": {
+   "name": "Prime Original",
+   "brand": "Prime"
+  },
+  "expect": "drop",
+  "source": "shares \"drink\""
+ },
+ {
+  "id": "pair-80",
+  "query": "built bar",
+  "record": {
+   "name": "Heath Original",
+   "brand": "Heath"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-81",
+  "query": "built bar",
+  "record": {
+   "name": "KIND Original",
+   "brand": "KIND"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-82",
+  "query": "built bar",
+  "record": {
+   "name": "Clif Builders Original",
+   "brand": "Clif Builders"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-83",
+  "query": "built bar",
+  "record": {
+   "name": "Clif Bar Original",
+   "brand": "Clif Bar"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-84",
+  "query": "built bar",
+  "record": {
+   "name": "Perfect Bar Original",
+   "brand": "Perfect Bar"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-85",
+  "query": "built bar",
+  "record": {
+   "name": "David Original",
+   "brand": "David"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-86",
+  "query": "built bar",
+  "record": {
+   "name": "RXBAR Original",
+   "brand": "RXBAR"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-87",
+  "query": "built bar",
+  "record": {
+   "name": "think! Original",
+   "brand": "think!"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-88",
+  "query": "built bar",
+  "record": {
+   "name": "Grenade Original",
+   "brand": "Grenade"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-89",
+  "query": "kind bar",
+  "record": {
+   "name": "Heath Original",
+   "brand": "Heath"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-90",
+  "query": "kind bar",
+  "record": {
+   "name": "Built Original",
+   "brand": "Built"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-91",
+  "query": "kind bar",
+  "record": {
+   "name": "Clif Builders Original",
+   "brand": "Clif Builders"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-92",
+  "query": "kind bar",
+  "record": {
+   "name": "Clif Bar Original",
+   "brand": "Clif Bar"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-93",
+  "query": "kind bar",
+  "record": {
+   "name": "Perfect Bar Original",
+   "brand": "Perfect Bar"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-94",
+  "query": "kind bar",
+  "record": {
+   "name": "David Original",
+   "brand": "David"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-95",
+  "query": "kind bar",
+  "record": {
+   "name": "RXBAR Original",
+   "brand": "RXBAR"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-96",
+  "query": "kind bar",
+  "record": {
+   "name": "think! Original",
+   "brand": "think!"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-97",
+  "query": "kind bar",
+  "record": {
+   "name": "Grenade Original",
+   "brand": "Grenade"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-98",
+  "query": "clif builders",
+  "record": {
+   "name": "Heath Original",
+   "brand": "Heath"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-99",
+  "query": "clif builders",
+  "record": {
+   "name": "Built Original",
+   "brand": "Built"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-100",
+  "query": "clif builders",
+  "record": {
+   "name": "KIND Original",
+   "brand": "KIND"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-101",
+  "query": "clif builders",
+  "record": {
+   "name": "Clif Bar Original",
+   "brand": "Clif Bar"
+  },
+  "expect": "drop",
+  "source": "shares \"clif\""
+ },
+ {
+  "id": "pair-102",
+  "query": "clif builders",
+  "record": {
+   "name": "Perfect Bar Original",
+   "brand": "Perfect Bar"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-103",
+  "query": "clif builders",
+  "record": {
+   "name": "David Original",
+   "brand": "David"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-104",
+  "query": "clif builders",
+  "record": {
+   "name": "RXBAR Original",
+   "brand": "RXBAR"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-105",
+  "query": "clif builders",
+  "record": {
+   "name": "think! Original",
+   "brand": "think!"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-106",
+  "query": "clif builders",
+  "record": {
+   "name": "Grenade Original",
+   "brand": "Grenade"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-107",
+  "query": "clif bar",
+  "record": {
+   "name": "Heath Original",
+   "brand": "Heath"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-108",
+  "query": "clif bar",
+  "record": {
+   "name": "Built Original",
+   "brand": "Built"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-109",
+  "query": "clif bar",
+  "record": {
+   "name": "KIND Original",
+   "brand": "KIND"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-110",
+  "query": "clif bar",
+  "record": {
+   "name": "Clif Builders Original",
+   "brand": "Clif Builders"
+  },
+  "expect": "drop",
+  "source": "shares \"clif\""
+ },
+ {
+  "id": "pair-111",
+  "query": "clif bar",
+  "record": {
+   "name": "Perfect Bar Original",
+   "brand": "Perfect Bar"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-112",
+  "query": "clif bar",
+  "record": {
+   "name": "David Original",
+   "brand": "David"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-113",
+  "query": "clif bar",
+  "record": {
+   "name": "RXBAR Original",
+   "brand": "RXBAR"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-114",
+  "query": "clif bar",
+  "record": {
+   "name": "think! Original",
+   "brand": "think!"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-115",
+  "query": "clif bar",
+  "record": {
+   "name": "Grenade Original",
+   "brand": "Grenade"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-116",
+  "query": "perfect bar",
+  "record": {
+   "name": "Heath Original",
+   "brand": "Heath"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-117",
+  "query": "perfect bar",
+  "record": {
+   "name": "Built Original",
+   "brand": "Built"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-118",
+  "query": "perfect bar",
+  "record": {
+   "name": "KIND Original",
+   "brand": "KIND"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-119",
+  "query": "perfect bar",
+  "record": {
+   "name": "Clif Builders Original",
+   "brand": "Clif Builders"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-120",
+  "query": "perfect bar",
+  "record": {
+   "name": "Clif Bar Original",
+   "brand": "Clif Bar"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-121",
+  "query": "perfect bar",
+  "record": {
+   "name": "David Original",
+   "brand": "David"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-122",
+  "query": "perfect bar",
+  "record": {
+   "name": "RXBAR Original",
+   "brand": "RXBAR"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-123",
+  "query": "perfect bar",
+  "record": {
+   "name": "think! Original",
+   "brand": "think!"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-124",
+  "query": "perfect bar",
+  "record": {
+   "name": "Grenade Original",
+   "brand": "Grenade"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-125",
+  "query": "david protein",
+  "record": {
+   "name": "Heath Original",
+   "brand": "Heath"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-126",
+  "query": "david protein",
+  "record": {
+   "name": "Premier Protein Original",
+   "brand": "Premier Protein"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-127",
+  "query": "david protein",
+  "record": {
+   "name": "Iconic Original",
+   "brand": "Iconic"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-128",
+  "query": "david protein",
+  "record": {
+   "name": "Boost Original",
+   "brand": "Boost"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-129",
+  "query": "david protein",
+  "record": {
+   "name": "Built Original",
+   "brand": "Built"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-130",
+  "query": "david protein",
+  "record": {
+   "name": "KIND Original",
+   "brand": "KIND"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-131",
+  "query": "david protein",
+  "record": {
+   "name": "Clif Builders Original",
+   "brand": "Clif Builders"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-132",
+  "query": "david protein",
+  "record": {
+   "name": "Clif Bar Original",
+   "brand": "Clif Bar"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-133",
+  "query": "david protein",
+  "record": {
+   "name": "Perfect Bar Original",
+   "brand": "Perfect Bar"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-134",
+  "query": "david protein",
+  "record": {
+   "name": "RXBAR Original",
+   "brand": "RXBAR"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-135",
+  "query": "david protein",
+  "record": {
+   "name": "think! Original",
+   "brand": "think!"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-136",
+  "query": "david protein",
+  "record": {
+   "name": "Grenade Original",
+   "brand": "Grenade"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-137",
+  "query": "david protein",
+  "record": {
+   "name": "Pure Protein Original",
+   "brand": "Pure Protein"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-138",
+  "query": "david protein",
+  "record": {
+   "name": "Ghost Original",
+   "brand": "Ghost"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-139",
+  "query": "rxbar",
+  "record": {
+   "name": "Heath Original",
+   "brand": "Heath"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-140",
+  "query": "rxbar",
+  "record": {
+   "name": "Built Original",
+   "brand": "Built"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-141",
+  "query": "rxbar",
+  "record": {
+   "name": "KIND Original",
+   "brand": "KIND"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-142",
+  "query": "rxbar",
+  "record": {
+   "name": "Clif Builders Original",
+   "brand": "Clif Builders"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-143",
+  "query": "rxbar",
+  "record": {
+   "name": "Clif Bar Original",
+   "brand": "Clif Bar"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-144",
+  "query": "rxbar",
+  "record": {
+   "name": "Perfect Bar Original",
+   "brand": "Perfect Bar"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-145",
+  "query": "rxbar",
+  "record": {
+   "name": "David Original",
+   "brand": "David"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-146",
+  "query": "rxbar",
+  "record": {
+   "name": "think! Original",
+   "brand": "think!"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-147",
+  "query": "rxbar",
+  "record": {
+   "name": "Grenade Original",
+   "brand": "Grenade"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-148",
+  "query": "think high protein",
+  "record": {
+   "name": "Heath Original",
+   "brand": "Heath"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-149",
+  "query": "think high protein",
+  "record": {
+   "name": "Premier Protein Original",
+   "brand": "Premier Protein"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-150",
+  "query": "think high protein",
+  "record": {
+   "name": "Iconic Original",
+   "brand": "Iconic"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-151",
+  "query": "think high protein",
+  "record": {
+   "name": "Boost Original",
+   "brand": "Boost"
+  },
+  "expect": "drop",
+  "source": "shares \"high\""
+ },
+ {
+  "id": "pair-152",
+  "query": "think high protein",
+  "record": {
+   "name": "Built Original",
+   "brand": "Built"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-153",
+  "query": "think high protein",
+  "record": {
+   "name": "KIND Original",
+   "brand": "KIND"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-154",
+  "query": "think high protein",
+  "record": {
+   "name": "Clif Builders Original",
+   "brand": "Clif Builders"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-155",
+  "query": "think high protein",
+  "record": {
+   "name": "Clif Bar Original",
+   "brand": "Clif Bar"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-156",
+  "query": "think high protein",
+  "record": {
+   "name": "Perfect Bar Original",
+   "brand": "Perfect Bar"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-157",
+  "query": "think high protein",
+  "record": {
+   "name": "David Original",
+   "brand": "David"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-158",
+  "query": "think high protein",
+  "record": {
+   "name": "RXBAR Original",
+   "brand": "RXBAR"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-159",
+  "query": "think high protein",
+  "record": {
+   "name": "Grenade Original",
+   "brand": "Grenade"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-160",
+  "query": "think high protein",
+  "record": {
+   "name": "Pure Protein Original",
+   "brand": "Pure Protein"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-161",
+  "query": "think high protein",
+  "record": {
+   "name": "Ghost Original",
+   "brand": "Ghost"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-162",
+  "query": "power crunch",
+  "record": {
+   "name": "Core Power Original",
+   "brand": "Core Power"
+  },
+  "expect": "drop",
+  "source": "shares \"power\""
+ },
+ {
+  "id": "pair-163",
+  "query": "grenade carb killa",
+  "record": {
+   "name": "Heath Original",
+   "brand": "Heath"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-164",
+  "query": "grenade carb killa",
+  "record": {
+   "name": "Built Original",
+   "brand": "Built"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-165",
+  "query": "grenade carb killa",
+  "record": {
+   "name": "KIND Original",
+   "brand": "KIND"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-166",
+  "query": "grenade carb killa",
+  "record": {
+   "name": "Clif Builders Original",
+   "brand": "Clif Builders"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-167",
+  "query": "grenade carb killa",
+  "record": {
+   "name": "Clif Bar Original",
+   "brand": "Clif Bar"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-168",
+  "query": "grenade carb killa",
+  "record": {
+   "name": "Perfect Bar Original",
+   "brand": "Perfect Bar"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-169",
+  "query": "grenade carb killa",
+  "record": {
+   "name": "David Original",
+   "brand": "David"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-170",
+  "query": "grenade carb killa",
+  "record": {
+   "name": "RXBAR Original",
+   "brand": "RXBAR"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-171",
+  "query": "grenade carb killa",
+  "record": {
+   "name": "think! Original",
+   "brand": "think!"
+  },
+  "expect": "drop",
+  "source": "shares \"bar\""
+ },
+ {
+  "id": "pair-172",
+  "query": "pure protein",
+  "record": {
+   "name": "Premier Protein Original",
+   "brand": "Premier Protein"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-173",
+  "query": "pure protein",
+  "record": {
+   "name": "Iconic Original",
+   "brand": "Iconic"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-174",
+  "query": "pure protein",
+  "record": {
+   "name": "Boost Original",
+   "brand": "Boost"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-175",
+  "query": "pure protein",
+  "record": {
+   "name": "David Original",
+   "brand": "David"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-176",
+  "query": "pure protein",
+  "record": {
+   "name": "think! Original",
+   "brand": "think!"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-177",
+  "query": "pure protein",
+  "record": {
+   "name": "Ghost Original",
+   "brand": "Ghost"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-178",
+  "query": "optimum nutrition",
+  "record": {
+   "name": "Goldfish Original",
+   "brand": "Goldfish"
+  },
+  "expect": "drop",
+  "source": "shares \"gold\""
+ },
+ {
+  "id": "pair-179",
+  "query": "optimum nutrition",
+  "record": {
+   "name": "Ghost Original",
+   "brand": "Ghost"
+  },
+  "expect": "drop",
+  "source": "shares \"whey\""
+ },
+ {
+  "id": "pair-180",
+  "query": "ghost energy",
+  "record": {
+   "name": "Premier Protein Original",
+   "brand": "Premier Protein"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-181",
+  "query": "ghost energy",
+  "record": {
+   "name": "Iconic Original",
+   "brand": "Iconic"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-182",
+  "query": "ghost energy",
+  "record": {
+   "name": "Boost Original",
+   "brand": "Boost"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-183",
+  "query": "ghost energy",
+  "record": {
+   "name": "David Original",
+   "brand": "David"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-184",
+  "query": "ghost energy",
+  "record": {
+   "name": "think! Original",
+   "brand": "think!"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-185",
+  "query": "ghost energy",
+  "record": {
+   "name": "Pure Protein Original",
+   "brand": "Pure Protein"
+  },
+  "expect": "drop",
+  "source": "shares \"protein\""
+ },
+ {
+  "id": "pair-186",
+  "query": "ghost energy",
+  "record": {
+   "name": "Optimum Nutrition Original",
+   "brand": "Optimum Nutrition"
+  },
+  "expect": "drop",
+  "source": "shares \"whey\""
+ },
+ {
+  "id": "pair-187",
+  "query": "ghost energy",
+  "record": {
+   "name": "C4 Original",
+   "brand": "C4"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-188",
+  "query": "ghost energy",
+  "record": {
+   "name": "Bang Original",
+   "brand": "Bang"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-189",
+  "query": "ghost energy",
+  "record": {
+   "name": "Monster Original",
+   "brand": "Monster"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-190",
+  "query": "ghost energy",
+  "record": {
+   "name": "Prime Original",
+   "brand": "Prime"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-191",
+  "query": "c4",
+  "record": {
+   "name": "Ghost Original",
+   "brand": "Ghost"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-192",
+  "query": "c4",
+  "record": {
+   "name": "Bang Original",
+   "brand": "Bang"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-193",
+  "query": "c4",
+  "record": {
+   "name": "Monster Original",
+   "brand": "Monster"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-194",
+  "query": "c4",
+  "record": {
+   "name": "Prime Original",
+   "brand": "Prime"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-195",
+  "query": "bang energy",
+  "record": {
+   "name": "Ghost Original",
+   "brand": "Ghost"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-196",
+  "query": "bang energy",
+  "record": {
+   "name": "C4 Original",
+   "brand": "C4"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-197",
+  "query": "bang energy",
+  "record": {
+   "name": "Monster Original",
+   "brand": "Monster"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-198",
+  "query": "bang energy",
+  "record": {
+   "name": "Prime Original",
+   "brand": "Prime"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-199",
+  "query": "monster energy",
+  "record": {
+   "name": "Boost Original",
+   "brand": "Boost"
+  },
+  "expect": "drop",
+  "source": "shares \"drink\""
+ },
+ {
+  "id": "pair-200",
+  "query": "monster energy",
+  "record": {
+   "name": "Ghost Original",
+   "brand": "Ghost"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-201",
+  "query": "monster energy",
+  "record": {
+   "name": "C4 Original",
+   "brand": "C4"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-202",
+  "query": "monster energy",
+  "record": {
+   "name": "Bang Original",
+   "brand": "Bang"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-203",
+  "query": "monster energy",
+  "record": {
+   "name": "Prime Original",
+   "brand": "Prime"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-204",
+  "query": "red bull",
+  "record": {
+   "name": "Red Lobster Original",
+   "brand": "Red Lobster"
+  },
+  "expect": "drop",
+  "source": "shares \"red\""
+ },
+ {
+  "id": "pair-205",
+  "query": "prime hydration",
+  "record": {
+   "name": "Boost Original",
+   "brand": "Boost"
+  },
+  "expect": "drop",
+  "source": "shares \"drink\""
+ },
+ {
+  "id": "pair-206",
+  "query": "prime hydration",
+  "record": {
+   "name": "Ghost Original",
+   "brand": "Ghost"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-207",
+  "query": "prime hydration",
+  "record": {
+   "name": "C4 Original",
+   "brand": "C4"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-208",
+  "query": "prime hydration",
+  "record": {
+   "name": "Bang Original",
+   "brand": "Bang"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-209",
+  "query": "prime hydration",
+  "record": {
+   "name": "Monster Original",
+   "brand": "Monster"
+  },
+  "expect": "drop",
+  "source": "shares \"energy\""
+ },
+ {
+  "id": "pair-210",
+  "query": "white claw",
+  "record": {
+   "name": "White Castle Original",
+   "brand": "White Castle"
+  },
+  "expect": "drop",
+  "source": "shares \"white\""
+ },
+ {
+  "id": "pair-211",
+  "query": "mikes hard lemonade",
+  "record": {
+   "name": "Jersey Mike's Original",
+   "brand": "Jersey Mike's"
+  },
+  "expect": "drop",
+  "source": "shares \"mikes\""
+ },
+ {
+  "id": "pair-212",
+  "query": "mikes hard lemonade",
+  "record": {
+   "name": "Mike's Popcorn Original",
+   "brand": "Mike's Popcorn"
+  },
+  "expect": "drop",
+  "source": "shares \"mikes\""
+ },
+ {
+  "id": "pair-213",
+  "query": "bud light",
+  "record": {
+   "name": "Miller Lite Original",
+   "brand": "Miller Lite"
+  },
+  "expect": "drop",
+  "source": "shares \"light\""
+ },
+ {
+  "id": "pair-214",
+  "query": "bud light",
+  "record": {
+   "name": "Coors Light Original",
+   "brand": "Coors Light"
+  },
+  "expect": "drop",
+  "source": "shares \"light\""
+ },
+ {
+  "id": "pair-215",
+  "query": "miller lite",
+  "record": {
+   "name": "Bud Light Original",
+   "brand": "Bud Light"
+  },
+  "expect": "drop",
+  "source": "shares \"light\""
+ },
+ {
+  "id": "pair-216",
+  "query": "miller lite",
+  "record": {
+   "name": "Coors Light Original",
+   "brand": "Coors Light"
+  },
+  "expect": "drop",
+  "source": "shares \"light\""
+ },
+ {
+  "id": "pair-217",
+  "query": "coors light",
+  "record": {
+   "name": "Bud Light Original",
+   "brand": "Bud Light"
+  },
+  "expect": "drop",
+  "source": "shares \"light\""
+ },
+ {
+  "id": "pair-218",
+  "query": "coors light",
+  "record": {
+   "name": "Miller Lite Original",
+   "brand": "Miller Lite"
+  },
+  "expect": "drop",
+  "source": "shares \"light\""
+ },
+ {
+  "id": "pair-219",
+  "query": "jack daniels",
+  "record": {
+   "name": "Jack in the Box Original",
+   "brand": "Jack in the Box"
+  },
+  "expect": "drop",
+  "source": "shares \"jack\""
+ },
+ {
+  "id": "pair-220",
+  "query": "jack daniels",
+  "record": {
+   "name": "Cracker Jack Original",
+   "brand": "Cracker Jack"
+  },
+  "expect": "drop",
+  "source": "shares \"jack\""
+ },
+ {
+  "id": "sweep-221",
+  "query": "mike and ikes",
+  "record": {
+   "name": "Jersey Mike's Turkey Sub Regular",
+   "brand": "Jersey Mike's"
+  },
+  "expect": "drop",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-222",
+  "query": "cracker jack",
+  "record": {
+   "name": "Goldfish Crackers",
+   "brand": "Goldfish"
+  },
+  "expect": "drop",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-223",
+  "query": "cracker barrel pancakes",
+  "record": {
+   "name": "Goldfish Crackers",
+   "brand": "Goldfish"
+  },
+  "expect": "drop",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-224",
+  "query": "papa murphys pizza",
+  "record": {
+   "name": "Pepperoni Pizza",
+   "brand": "Papa John's"
+  },
+  "expect": "drop",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-225",
+  "query": "owyn protein shake",
+  "record": {
+   "name": "Core Power 26g Protein Shake",
+   "brand": "Fairlife"
+  },
+  "expect": "drop",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-226",
+  "query": "orgain protein shake",
+  "record": {
+   "name": "Core Power 26g Protein Shake",
+   "brand": "Fairlife"
+  },
+  "expect": "drop",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-227",
+  "query": "in n out double double",
+  "record": {
+   "name": "Double Cheeseburger",
+   "brand": "McDonald's"
+  },
+  "expect": "drop",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-228",
+  "query": "ghost energy drink",
+  "record": {
+   "name": "Celsius Energy Drink",
+   "brand": "Celsius"
+  },
+  "expect": "drop",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-229",
+  "query": "c4 energy drink",
+  "record": {
+   "name": "Celsius Energy Drink",
+   "brand": "Celsius"
+  },
+  "expect": "drop",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-230",
+  "query": "peter pan peanut butter",
+  "record": {
+   "name": "Creamy Peanut Butter",
+   "brand": "Jif"
+  },
+  "expect": "drop",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-231",
+  "query": "kirkland protein bar",
+  "record": {
+   "name": "Barebells Protein Bar",
+   "brand": "Barebells"
+  },
+  "expect": "drop",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-232",
+  "query": "clif builders bar",
+  "record": {
+   "name": "Clif Bar Chocolate Chip",
+   "brand": "Clif Bar"
+  },
+  "expect": "drop",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-233",
+  "query": "tacobell crunchwrap",
+  "record": {
+   "name": "McDonald's Big Mac",
+   "brand": "McDonald's"
+  },
+  "expect": "drop",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-234",
+  "query": "kind bar",
+  "record": {
+   "name": "Nutrition bar or meal replacement bar, NFS",
+   "brand": null
+  },
+  "expect": "flag",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-235",
+  "query": "white claw",
+  "record": {
+   "name": "Bread, white",
+   "brand": null
+  },
+  "expect": "drop",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-236",
+  "query": "jelly belly",
+  "record": {
+   "name": "Jelly sandwich, NFS",
+   "brand": null
+  },
+  "expect": "flag",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-237",
+  "query": "mikes hard lemonade",
+  "record": {
+   "name": "Alcoholic beverage, malt beer, hard lemonade",
+   "brand": null
+  },
+  "expect": "flag",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-238",
+  "query": "corona beer",
+  "record": {
+   "name": "Beer",
+   "brand": null
+  },
+  "expect": "flag",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-239",
+  "query": "mike and ikes",
+  "record": {
+   "name": "Mike and Ike Original Fruits Chewy Candy",
+   "brand": "Mike and Ike"
+  },
+  "expect": "keep",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-240",
+  "query": "michelob ultra",
+  "record": {
+   "name": "Michelob ULTRA Superior Light Beer",
+   "brand": null
+  },
+  "expect": "keep",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-241",
+  "query": "reese's pieces",
+  "record": {
+   "name": "Reese's Pieces",
+   "brand": null
+  },
+  "expect": "keep",
+  "source": "adversarial sweep 2026-12-05"
+ },
+ {
+  "id": "sweep-242",
+  "query": "chikfila nugs",
+  "record": {
+   "name": "Chick-fil-A Nuggets 8 count",
+   "brand": "Chick-fil-A"
+  },
+  "expect": "keep",
+  "source": "adversarial sweep 2026-12-05"
+ }
+]

@@ -8,6 +8,8 @@ struct FoodSearchSheet: View {
     let onScanLabel: () -> Void
     let onScanBarcode: () -> Void
     let onDescribeWithAI: (String) -> Void
+    /// "Not right?" on the review card opens search already filled with the food's name.
+    var initialQuery: String = ""
     @AppStorage(AIMealLoggingConsent.storageKey) private var aiConsent = AIMealLoggingConsent.undecided
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
@@ -127,7 +129,11 @@ struct FoodSearchSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
             }
             .onAppear {
-                searchFocused = true
+                if query.isEmpty && !initialQuery.isEmpty {
+                    query = initialQuery
+                } else {
+                    searchFocused = true
+                }
             }
             .onDisappear {
                 debounceWorkItem?.cancel()

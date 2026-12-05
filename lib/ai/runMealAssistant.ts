@@ -47,14 +47,18 @@ import type { FoodIntelligenceUserData } from '@/lib/food-intelligence/engine';
 import { saveConfirmedMeal, updateSavedMeal } from '@/lib/meals';
 import { resolveNutritionEstimate } from '@/lib/nutrition/resolver';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
-import { foodIdentityViolations } from '@/lib/nutrition/trust/identityGate';
+import { normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
+import { namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
+import { checkIdentity } from '@/lib/nutrition/trust/identityGate';
 import { normalizeServingUnit as normalizeNutritionServingUnit, scaleNutritionItemOnce } from '@/lib/nutrition/scaling';
 import { buildLearnedFoodItem, isLearnedFoodItem, type LearnedFood } from '@/lib/nutrition/learnedFoods';
 import { splitHomemadeDish } from '@/lib/nutrition/homemadeDishes';
 import { applyStandardPortion } from '@/lib/nutrition/standardPortions';
 import { withPlausibleCount } from '@/lib/nutrition/countSanity';
-import { findMissingNamedToppings } from '@/lib/nutrition/namedToppings';
+import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib/nutrition/namedToppings';
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
+import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
+import { gramsNameProteinLine, labelRungs, rungOf } from '@/lib/nutrition/trust/sourceLadder';
 
 const greetingRegex = /^(?:hi|hello|hey|yo|sup|good morning|good afternoon|good evening)\b/i;
 const continuationRegex = /^(?:and|also|plus|with|anyway|wait(?:\s+also)?|i also had|and i had|also add|throw in|add)\b/i;
@@ -10210,6 +10214,29 @@ function brandedProteinMatches(item: MealAssistantItem, resolved: ParsedFoodItem
   return Math.abs(resolved.protein - estimate.protein) <= Math.max(3, 0.1 * resolved.protein);
 }
 
+function estimateIsImpossible(estimate: { calories: number; protein: number; carbs: number; fat: number }) {
+  return hasImpossibleMacros(estimate);
+}
+
+function asOneServing(resolved: ParsedFoodItem): ParsedFoodItem | null {
+  const basis = resolved.nutrition_basis;
+  const base = basis?.base_nutrition;
+  if (!basis || !base || basis.type === 'per_100g') return null;
+  return {
+    ...resolved,
+    quantity: basis.provider_quantity ?? 1,
+    unit: basis.provider_unit ?? 'serving',
+    calories: roundNutrition(base.calories),
+    protein: roundNutrition(base.protein),
+    carbs: roundNutrition(base.carbs),
+    fat: roundNutrition(base.fat),
+    fiber: roundNutrition(base.fiber ?? 0),
+    sugar: roundNutrition(base.sugar ?? 0),
+    sodium: roundNutrition(base.sodium ?? 0),
+    nutrition_basis: { ...basis, scale_factor: 1 },
+  };
+}
+
 function buildModelEstimateItem(item: MealAssistantItem, reason: string): ParsedFoodItem | null {
   const estimate = withPlausibleCount(withConsistentEstimate(item)).estimate;
   if (!estimate) return null;
@@ -10283,8 +10310,37 @@ function recordAddsUnrequestedPrep(query: string, recordName: string) {
   const queryText = query.toLowerCase();
   const recordText = recordName.toLowerCase();
   if (unrequestedPrepWords.some((word) => new RegExp(`\\b${word}\\b`).test(recordText) && !queryText.includes(word))) return true;
+  // "greek yogurt" is not "Yogurt, Greek, whole milk" (230 kcal a cup vs 130 for nonfat): a fat level the
+  // person never said is a guess, so the record can't be logged as a match.
+  const fatLevel = (text: string) => text.replace(/[-\s]+/g, ' ').match(/\b(?:whole milk|non ?fat|fat free|low ?fat|reduced fat|skim|full fat|[0-9.]+ ?% (?:milk ?)?fat|[12] ?%)/)?.[0] ?? null;
+  if (fatLevel(recordText) && !fatLevel(queryText)) return true;
+  // "a mini snickers" is not a full Snickers Bar.
+  const sizeWord = /\b(?:minis?|fun size|bite size|snack size|king size|share size|sharing size)\b/;
+  const querySize = queryText.replace(/[-\s]+/g, ' ').match(sizeWord)?.[0];
+  if (querySize && !sizeWord.test(recordText.replace(/[-\s]+/g, ' '))) return true;
+  // "nuggets" are breaded unless the person said grilled (Chick-fil-A grilled 8 count is 130 kcal, breaded 250).
+  if (/\bgrilled\b/.test(recordText) && !/\bgrilled\b/.test(queryText) && /\b(?:nugg|nugs?\b|tenders?|strips?|sandwich|filet|wrap)/.test(queryText)) return true;
+  // "bacon" is pork: beef or turkey bacon, or a meatless one, is another food.
+  if (/\b(?:bacon|sausage|ham|hot ?dogs?|pepperoni|jerky)\b/.test(queryText)) {
+    const species = recordText.match(/\b(?:beef|turkey|chicken|plant based|meatless|vegan|veggie|vegetarian|soy)\b/)?.[0];
+    if (species && !queryText.includes(species)) return true;
+  }
+  // "quest cookies and cream" is not the chocolate chip one: two different flavors named.
+  const flavorPattern = /\b(?:cookies? (?:and|n|&) cream|chocolate chip|peanut butter|birthday cake|s ?mores|salted caramel|caramel|vanilla|strawberry|cinnamon|mint|blueberry|banana|coffee|mocha|chocolate)\b/g;
+  const flavors = (text: string) => new Set([...text.replace(/[-\s]+/g, ' ').replace(/&/g, 'and').matchAll(flavorPattern)].map((match) => match[0].replace(/cookie /, 'cookies ').replace(/ (?:n|&) /, ' and ')));
+  const queryFlavors = flavors(queryText);
+  const recordFlavors = flavors(recordText);
+  if (queryFlavors.size && recordFlavors.size && ![...queryFlavors].some((flavor) => recordFlavors.has(flavor))) return true;
   // Variety-pack records list several products ("WHOPPERS, KIT KAT, ROLO, ..."): not one food.
   return recordText.split(',').length >= 5;
+}
+
+// Crowd-sourced branded records (Open Food Facts) for a food named without a brand: "scoop of vanilla
+// ice cream" is not Kwality Wall's. The record must not add product words the person never said.
+function unaskedBrandedProduct(item: MealAssistantItem, resolved: ParsedFoodItem) {
+  if (item.brand?.trim() || resolved.provider_used !== 'open-food-facts') return false;
+  const said = new Set(normalizeBrandText(`${item.name} ${item.unit ?? ''}`).trim().split(' '));
+  return namedWordsInQuery(resolved.food_name).some((word) => !said.has(word) && !said.has(word.replace(/s$/, '')));
 }
 
 function rescaleToEstimatedWeight(resolved: ParsedFoodItem, grams: number): ParsedFoodItem | null {
@@ -10333,17 +10389,42 @@ function reconcileWithModelEstimate(item: MealAssistantItem, resolvedItems: Pars
 
   const cleanItem = removeInternalGuardrailModifiers(item);
   const query = [cleanItem.brand ?? '', cleanItem.name].filter(Boolean).join(' ');
-  const identityProblems = foodIdentityViolations(query, resolved.food_name);
-  if (identityProblems.length || recordAddsUnrequestedPrep(query, resolved.food_name) || recordHeadIsDifferentFood(query, resolved.food_name)) {
+  // checkIdentity is foodIdentityViolations plus the brand lexicon: a named brand implies its form
+  // ("core power elite" is a shake) and a different brand is a conflict.
+  const identityProblems = checkIdentity({ query, recordName: resolved.food_name }).violations
+    .filter((violation) => !(violation.code === 'BRAND' && violation.detail.endsWith('record is generic')));
+  if (identityProblems.length || recordAddsUnrequestedPrep(`${query} ${cleanItem.unit ?? ''}`, resolved.food_name) || recordHeadIsDifferentFood(query, resolved.food_name)
+    || unaskedBrandedProduct(cleanItem, resolved)) {
     return [buildModelEstimateItem(item, `The closest database record (${resolved.food_name}) was a different food, so this is an estimate.`) ?? resolved];
   }
 
   const strict = isGenericReferenceRecord(resolved);
+  // "the 42 gram fairlife shake": 42 g is the protein line, so the amount is one serving.
+  const proteinLine = (cleanItem.unit ?? '').trim().toLowerCase().match(/^(?:g|grams?)$/) && gramsNameProteinLine(cleanItem.quantity, resolved)
+    ? asOneServing(resolved)
+    : null;
+  if (proteinLine) return [proteinLine];
   if (caloriesAgree(resolved.calories, estimate.calories, strict)) return resolvedItems;
   if (brandedProteinMatches(item, resolved)) return resolvedItems;
 
-  const rescaled = estimate.grams ? rescaleToEstimatedWeight(resolved, estimate.grams) : null;
+  const rung = rungOf(resolved);
+  // A weight-based record is rescaled to the parser's grams and kept when it then agrees. A looser
+  // "database x grams unless 2x off" rule was tried on the 144-user benchmark and logged 5 wrong
+  // portions (USDA "NFS" rows include added fat; tomato soup at 47 kcal slipped under a 40 kcal floor),
+  // so the tight window stays.
+  const rescaled = estimate.grams && !labelRungs.has(rung) ? rescaleToEstimatedWeight(resolved, estimate.grams) : null;
   if (rescaled && caloriesAgree(rescaled.calories, estimate.calories, strict)) return [rescaled];
+
+  // A barcode, exact branded, official restaurant or learned record keeps its label numbers. The AI
+  // estimate is the bottom rung: when it disagrees, the record stays and the amount is flagged.
+  if (labelRungs.has(rung)) {
+    const reason = estimateIsImpossible(estimate)
+      ? null
+      : 'Your description sounded like a different amount. Check the serving.';
+    return [reason
+      ? { ...resolved, review_status: resolved.review_status === 'required' ? 'required' : 'recommended', notes: [resolved.notes, reason].filter(Boolean).join(' ') }
+      : resolved];
+  }
 
   return [buildModelEstimateItem(
     item,
@@ -10449,7 +10530,10 @@ async function resolveAssistantItemsWithClarification(
   const trustedMessageResponse = !options.forceFoodItems && messageNeedsForcedTrustedCatalogMatch(message)
     ? getTrustedCatalogEstimate(message, mealType)
     : null;
-  if (trustedMessageResponse?.items.length && hasHighPriorityBrandedCatalogMatch(trustedMessageResponse.items)) {
+  // The catalog fast path skips the per-item checks, so it must not change the size, flavor or preparation
+  // the person named ("a mini snickers" is not a Snickers Bar; "quest cookies and cream" is not the chocolate chip cookie).
+  if (trustedMessageResponse?.items.length && hasHighPriorityBrandedCatalogMatch(trustedMessageResponse.items)
+    && !trustedMessageResponse.items.some((catalogItem) => recordAddsUnrequestedPrep(message, catalogItem.food_name))) {
     return {
       items: hardenResolvedItems({
         message,
@@ -10526,15 +10610,27 @@ async function resolveAssistantItemsWithClarification(
         response.items.map((resolvedItem) => repairResolvedNutritionItem(item, resolvedItem)),
       );
       if (resolvedItemsViolateGuardrails(item, repairedItems)) {
-        const fallback = buildGuardrailFallbackEstimate(item);
-        if (fallback) {
-          resolved.push(fallback);
-        }
+        const second = await searchByDatabaseName(item, mealType, resolveItemNutrition);
+        const fallback = second ? null : buildGuardrailFallbackEstimate(item);
+        if (second) resolved.push(...second);
+        else if (fallback) resolved.push(fallback);
         continue;
       }
 
+      if (repairedItems.every((repairedItem) => repairedItem.source_type === 'AI_ESTIMATE')) {
+        const second = await searchByDatabaseName(item, mealType, resolveItemNutrition);
+        if (second) {
+          resolved.push(...second);
+          continue;
+        }
+      }
       resolved.push(...repairedItems);
     } else if (options.forceFoodItems || item.estimate) {
+      const second = await searchByDatabaseName(item, mealType, resolveItemNutrition);
+      if (second) {
+        resolved.push(...second);
+        continue;
+      }
       const fallback = buildGuardrailFallbackEstimate(item);
       if (fallback) {
         resolved.push(fallback);
@@ -10554,6 +10650,45 @@ async function resolveAssistantItemsWithClarification(
     }),
     clarificationQuestion: null,
   };
+}
+
+/**
+ * One more database search before an estimate is logged, by the name USDA would use ("Soup, tomato,
+ * canned, prepared with water"). The record must pass the same identity and portion checks against
+ * that name; only a database record is returned, never another estimate.
+ */
+async function searchByDatabaseName(
+  item: MealAssistantItem,
+  mealType: MealAssistantState['mealType'],
+  resolveItemNutrition: NutritionResolver,
+): Promise<ParsedFoodItem[] | null> {
+  const databaseName = item.databaseName?.trim();
+  if (!databaseName || item.brand?.trim() || !item.estimate) return null;
+  if (normalizeFoodText(databaseName) === normalizeFoodText(item.name)) return null;
+  const byDatabaseName: MealAssistantItem = { ...item, name: databaseName, databaseName: null };
+  let response: ParsedMealResponse | null = null;
+  try {
+    response = await resolveItemNutrition({ item: removeInternalGuardrailModifiers(byDatabaseName), mealType });
+  } catch {
+    return null;
+  }
+  if (!response?.items.length || response.needs_clarification) return null;
+  const repaired = reconcileWithModelEstimate(
+    byDatabaseName,
+    response.items.map((resolvedItem) => repairResolvedNutritionItem(byDatabaseName, resolvedItem)),
+  );
+  if (resolvedItemsViolateGuardrails(byDatabaseName, repaired)) return null;
+  if (repaired.some((repairedItem) => repairedItem.source_type === 'AI_ESTIMATE')) return null;
+  // The record must also be the food the person named, not only the food the parser's name describes.
+  const named = [item.brand ?? '', removeInternalGuardrailModifiers(item).name].filter(Boolean).join(' ');
+  if (repaired.some((repairedItem) => checkIdentity({ query: named, recordName: repairedItem.food_name }).verdict !== 'exact'
+    || recordHeadIsDifferentFood(named, repairedItem.food_name)
+    || recordAddsUnrequestedPrep(named, repairedItem.food_name))) return null;
+  return repaired.map((repairedItem) => ({
+    ...repairedItem,
+    matched_query: buildItemLookupText(item),
+    notes: [repairedItem.notes, `Matched as "${databaseName}".`].filter(Boolean).join(' '),
+  }));
 }
 
 async function resolveAssistantItems(
@@ -10843,8 +10978,10 @@ function addMissingNamedToppings(decision: MealAssistantModelOutput, message: st
   ) {
     return decision;
   }
-  const missing = findMissingNamedToppings(message, decision.items);
-  return missing.length ? { ...decision, items: [...decision.items, ...missing] } : decision;
+  const items = standardizeNamedToppingPortions(message, decision.items);
+  const missing = findMissingNamedToppings(message, items);
+  if (!missing.length && items === decision.items) return decision;
+  return { ...decision, items: [...items, ...missing] };
 }
 
 function repairCollapsedMealDecision(

@@ -290,7 +290,8 @@ describe('LLM-assisted food search service', () => {
     });
   });
 
-  it('returns clearly marked estimated fallback when no provider or local result is available', async () => {
+  // Expectation corrected: the old fallback invented 520 kcal for any homemade query.
+  it('returns an honest empty state instead of placeholder numbers when nothing matches', async () => {
     const response = await buildFoodSearchResponse(
       { query: 'chicken rice broccoli', customFoods: [], favoriteMeals: [], recentMeals: [] },
       {
@@ -310,16 +311,8 @@ describe('LLM-assisted food search service', () => {
       },
     );
 
-    expect(response.results[0]).toMatchObject({
-      sourceLabel: 'Estimated',
-      estimated: true,
-      needsReview: true,
-      sourceType: 'AI_ESTIMATE',
-    });
-    expect(response.results[0]?.items[0]).toMatchObject({
-      source_type: 'AI_ESTIMATE',
-      is_trusted: false,
-    });
+    expect(response.results).toEqual([]);
+    expect(response.emptyMessage).toMatch(/No match for "chicken rice broccoli"/);
   });
 
   it('preserves requested quantity and unit across resolver aliases', async () => {
