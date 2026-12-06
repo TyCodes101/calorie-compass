@@ -131,6 +131,7 @@ function scoreIdentityConstraints(queryTokens: string[], descriptionTokens: stri
   return score;
 }
 
+const householdServingPlaceholder = /^(?:none|n\/?a|null|-+)$/i;
 const naturalServingPattern = /(?:^|\b)(\d+(?:\.\d+)?)\s*(?:large\s+|medium\s+|small\s+)?(bar|bottle|shake|can|slice|piece|cake|egg|sandwich|burger|burrito|taco|bowl|cup|tbsp|tablespoon|tsp|teaspoon|package|pack|bag)s?\b/i;
 
 type NaturalServing = { quantity: number; unit: string; weightGrams: number | null };
@@ -320,7 +321,7 @@ function pickServingText(food: UsdaFood, preferredUnits: PreferredUnits = []) {
 
   // Some manufacturer rows fill the household serving with a placeholder ("None", "N/A").
   const household = food.householdServingFullText?.trim();
-  const usableHousehold = household && !/^(?:none|n\/?a|null|-+)$/i.test(household) ? household : null;
+  const usableHousehold = household && !householdServingPlaceholder.test(household) ? household : null;
   return usableHousehold || food.servingSizeUnit?.trim() || 'serving';
 }
 
@@ -339,11 +340,14 @@ function brandedVolumeServing(food: UsdaFood, requestedUnit: string | null | und
   if (!/branded/i.test(food.dataType ?? '') || normalizeUnit(food.servingSizeUnit) !== 'ml') return null;
   const volume = Number(food.servingSize);
   if (!Number.isFinite(volume) || volume <= 0) return null;
-  const household = (food.householdServingFullText?.trim() ?? '').match(naturalServingPattern);
-  if (normalizeUnit(requestedUnit) === 'ml' || !household) {
+  const household = food.householdServingFullText?.trim() ?? '';
+  const naturalServing = household.match(naturalServingPattern);
+  if (normalizeUnit(requestedUnit) === 'ml' || (household && !naturalServing && !householdServingPlaceholder.test(household))) {
     return { volume, quantity: 100, unit: 'ml', scale: 1 };
   }
-  return { volume, quantity: Number(household[1]), unit: normalizeUnit(household[2]) ?? 'serving', scale: volume / 100 };
+  return naturalServing
+    ? { volume, quantity: Number(naturalServing[1]), unit: normalizeUnit(naturalServing[2]) ?? 'serving', scale: volume / 100 }
+    : { volume, quantity: volume, unit: 'ml', scale: volume / 100 };
 }
 
 function nutrientScaleForServing(food: UsdaFood, preferredUnits: PreferredUnits = []) {
