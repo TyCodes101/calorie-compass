@@ -71,6 +71,7 @@ describe('category reference ranges', () => {
     expect(referenceRangeMiss({ ...salmon, userTextSpan: '1 cup of flaked salmon' })).toBeNull();
     expect(referenceRangeMiss({ ...salmon, userTextSpan: 'shredded chicken', food_name: 'Chicken breast, roasted' })).toBeNull();
     expect(referenceRangeMiss({ ...salmon, unit: 'oz', quantity: 4, calories: 206, original_user_text: '4 oz salmon' })).toBeNull();
+    expect(referenceRangeMiss({ ...salmon, userTextSpan: '1 cup baked salmon' }, 'four oz of chicken breast, sorry, baked salmon')).toMatchObject({ id: 'meat_in_cups' });
   });
 
   it('agrees with every sourced USDA reference value in the 1,000-chat corpus', () => {

@@ -25,7 +25,7 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
   if (item !== input) return item;
   // A huge amount the person did type ("600 grams of butter", "50 tbsp peanut butter") keeps its
   // numbers, but is never shown as a confident log: they may have meant something else.
-  const amountMiss = isReferenceChecked(item) ? referenceRangeMiss(item) : null;
+  const amountMiss = isReferenceChecked(item) ? referenceRangeMiss(item, said) : null;
   if (item.confidence_label !== 'Needs Review' && (absurdityOf(item) || amountMiss?.kind === 'amount')) {
     return {
       ...item,

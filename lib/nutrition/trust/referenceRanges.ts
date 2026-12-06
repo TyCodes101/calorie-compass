@@ -137,9 +137,10 @@ function pieceMiss(item: RangeItem): ReferenceMiss | null {
  * in a dish) that nobody said. When the person never said cups, a cup amount is the model's guess.
  */
 const pieceMeat = /^(?:fish|salmon|tuna steak|cod|tilapia|halibut|trout|chicken(?:,)? (?:breast|thigh|drumstick|wing|leg)|beef(?:,)? (?:steak|sirloin|ribeye|tenderloin)|steak|pork chop|pork(?:,)? (?:chop|loin|tenderloin)|lamb chop|turkey breast)\b/;
-function cupMeatMiss(item: RangeItem): ReferenceMiss | null {
+function cupMeatMiss(item: RangeItem, personSaid?: string | null): ReferenceMiss | null {
   if (!/^cups?$/.test(clean(item.unit)) || !pieceMeat.test(clean(item.food_name))) return null;
-  const said = [item.userTextSpan, item.original_user_text].map(clean).filter(Boolean);
+  // The person's own words win: a model-rebuilt span ("1 cup baked salmon") can't vouch for a cup.
+  const said = (personSaid ? [personSaid] : [item.userTextSpan, item.original_user_text]).map(clean).filter(Boolean);
   if (said.some((text) => /\bcups?\b|\bc\b/.test(text))) return null;
   // Flaked fish or diced chicken in a salad really is measured in cups.
   if (said.some((text) => /\b(?:flaked|diced|shredded|chopped|cubed|pulled|salad)\b/.test(text))) return null;
@@ -192,13 +193,13 @@ export type ReferenceMiss = { id: string; kind: 'density' | 'unit' | 'amount'; v
  * category agrees (or none matches). Tiny amounts (under 15 g, under 5 kcal) are skipped: rounding
  * dominates there.
  */
-export function referenceRangeMiss(item: RangeItem): ReferenceMiss | null {
+export function referenceRangeMiss(item: RangeItem, said?: string | null): ReferenceMiss | null {
   const names = namesOf(item);
   if (!names.length) return null;
   const calories = Number(item.calories) || 0;
   const grams = gramsOf(item);
   const amountGrams = grams ?? measuredGrams(item);
-  const cups = cupMiss(item, grams) ?? pieceMiss(item) ?? cupMeatMiss(item);
+  const cups = cupMiss(item, grams) ?? pieceMiss(item) ?? cupMeatMiss(item, said);
   if (cups) return cups;
   if (amountGrams) {
     for (const range of densityRanges) {
