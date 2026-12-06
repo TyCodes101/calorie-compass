@@ -1,0 +1,43 @@
+{
+  "in_n_out_official": {
+    "hits": [
+      {
+        "query": "in n out double double",
+        "item": "in_n_out_double_double_w_onion"
+      },
+      {
+        "query": "innout double double",
+        "item": "in_n_out_double_double_w_onion"
+      },
+      {
+        "query": "in n out double double with onion",
+        "item": "in_n_out_double_double_w_onion"
+      },
+      {
+        "query": "in n out french fries",
+        "item": "in_n_out_french_fries"
+      },
+      {
+        "query": "innout fries",
+        "item": "in_n_out_french_fries"
+      },
+      {
+        "query": "in-n-out double double protein style",
+        "item": "in_n_out_double_double_w_onion_protein_style_bun_replaced_with_lettuce"
+      },
+      {
+        "query": "in n out cheeseburger",
+        "item": "in_n_out_cheeseburger_w_onion"
+      },
+      {
+        "query": "in-n-out hamburger protein style",
+        "item": "in_n_out_hamburger_w_onion_protein_style_bun_replaced_with_lettuce"
+      }
+    ],
+    "misses": [
+      "hamburger",
+      "french fries",
+      "cheeseburger"
+    ]
+  }
+}

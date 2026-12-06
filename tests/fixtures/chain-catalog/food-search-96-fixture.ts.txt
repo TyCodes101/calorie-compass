@@ -1,0 +1,36 @@
+import OpenAI from 'openai';
+import { z } from 'zod';
+
+import type { FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
+import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
+import type { CustomFoodSummary } from '@/lib/custom-foods';
+import type { FavoriteMealSummary } from '@/lib/reusable-meals';
+import {
+  getCatalogFoods,
+  getNutritionSourceById,
+  scaleCatalogFood,
+  type CatalogFoodRecord,
+} from '@/lib/nutrition/catalog';
+import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
+import { routeSearchSources } from '@/lib/nutrition/search/sourceRouter';
+import { defaultNutritionProviders } from '@/lib/nutrition/providerRegistry';
+import { NutritionProviderError } from '@/lib/nutrition/providers/providerHttp';
+import { isCountableServingUnit, normalizeServingUnit } from '@/lib/nutrition/scaling';
+import type { NormalizedFoodQuery, NutritionLookupProvider } from '@/lib/nutrition/types';
+import { brandConflict, foodIdentityViolations, identityReviewReason, type IdentityViolation } from '@/lib/nutrition/trust/identityGate';
+import { brandLexicon, detectBrands, normalizeBrandText, recordHasBrand } from '@/lib/nutrition/trust/brandLexicon';
+import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
+import { correctFoodQuery, isKnownFoodSearchWord, namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
+
+  const normalizedQuery = requestedQuery ?? identityQuery;
+  const identityQueries = [...new Set([trimmed, identityQuery.searchText, identityQuery.matchedQuery].filter(Boolean))];
+  const matchesIdentity = (value: string) => identityQueries.some((identityQuery) => textMatches(identityQuery, value));
+  const activeCatalogFoods = (catalogFoods ?? verifiedCatalogFoodsForLookup()).filter((food) => food.active !== false);
+  results.push(
+    ...activeCatalogFoods
+      .map((food) => ({ food, score: catalogSearchScore(identityQueries, food) }))
+      .filter((candidate): candidate is { food: SearchCatalogFood; score: number } => candidate.score !== null)
+      .sort((left, right) => right.score - left.score || left.food.canonicalName.localeCompare(right.food.canonicalName))
+      .slice(0, 6)
+      .map((candidate) => catalogFoodToSearchResult(candidate.food, normalizedQuery)),
+  );

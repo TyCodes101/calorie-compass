@@ -1,0 +1,2169 @@
+{
+  "rows": 119,
+  "findings": [
+    {
+      "rowId": "arbys_classic_roast_beef",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "arby classic roast beef"
+    },
+    {
+      "rowId": "arbys_classic_roast_beef",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "arby roast beef"
+    },
+    {
+      "rowId": "arbys_classic_roast_beef",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "classic roast beef sandwich"
+    },
+    {
+      "rowId": "arbys_classic_roast_beef",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "roast beef sandwich"
+    },
+    {
+      "rowId": "barebells_protein_bar",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "barebell protein bar"
+    },
+    {
+      "rowId": "cava_grilled_chicken",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "grilled chicken"
+    },
+    {
+      "rowId": "chickfila_grilled_nuggets_8",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "8 count grilled nuggets"
+    },
+    {
+      "rowId": "chickfila_grilled_nuggets_8",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "grilled nuggets"
+    },
+    {
+      "rowId": "chickfila_nuggets_12",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "12 count nuggets"
+    },
+    {
+      "rowId": "chickfila_nuggets_12",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "12 ct nuggets"
+    },
+    {
+      "rowId": "chickfila_nuggets_8",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "8 count nuggets"
+    },
+    {
+      "rowId": "chickfila_nuggets_8",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "nuggets"
+    },
+    {
+      "rowId": "chickfila_sandwich",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "chicken sandwich"
+    },
+    {
+      "rowId": "chickfila_waffle_fries",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "fries"
+    },
+    {
+      "rowId": "chickfila_waffle_fries",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "waffle fries"
+    },
+    {
+      "rowId": "chickfila_waffle_fries_large",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "large fries"
+    },
+    {
+      "rowId": "chickfila_waffle_fries_large",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "large waffle fries"
+    },
+    {
+      "rowId": "chipotle_cheese",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "cheese"
+    },
+    {
+      "rowId": "chipotle_chicken",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "chicken"
+    },
+    {
+      "rowId": "chipotle_corn_salsa",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "corn"
+    },
+    {
+      "rowId": "chipotle_corn_salsa",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "corn salsa"
+    },
+    {
+      "rowId": "chipotle_green_salsa",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "green salsa"
+    },
+    {
+      "rowId": "chipotle_green_salsa",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "tomatillo green salsa"
+    },
+    {
+      "rowId": "chipotle_lettuce",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "lettuce"
+    },
+    {
+      "rowId": "chipotle_steak",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "steak"
+    },
+    {
+      "rowId": "chipotle_steak",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "steak bowl"
+    },
+    {
+      "rowId": "chipotle_white_rice",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "white rice"
+    },
+    {
+      "rowId": "chobani_strawberry_greek_yogurt",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "chobanni greek yogurt"
+    },
+    {
+      "rowId": "corepower_elite_42g",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "42 gram fairlife shake"
+    },
+    {
+      "rowId": "corepower_elite_42g",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "42g fairlife shake"
+    },
+    {
+      "rowId": "corepower_elite_42g",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "fairlife 42 gram protein shake"
+    },
+    {
+      "rowId": "corepower_elite_42g",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "fairlife 42g shake"
+    },
+    {
+      "rowId": "corepower_elite_42g",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "fairlife protein shake 42 gram"
+    },
+    {
+      "rowId": "corepower_elite_42g",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "fairlife protein shake 42g"
+    },
+    {
+      "rowId": "corepower_protein_shake",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "fairlife protein shake 26g"
+    },
+    {
+      "rowId": "diet_coke_can",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "diet cooe"
+    },
+    {
+      "rowId": "dominos_pepperoni_pizza_slice",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "domino pepperoni pizza"
+    },
+    {
+      "rowId": "dominos_pepperoni_pizza_slice",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "pepperoni pizza"
+    },
+    {
+      "rowId": "doritos_nacho_cheese",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "dorittos nacho chees"
+    },
+    {
+      "rowId": "dr_pepper_zero",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "dr peper zero"
+    },
+    {
+      "rowId": "dunkin_latte_medium",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "medium latte"
+    },
+    {
+      "rowId": "fiveguys_cheeseburger",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "cheeseburger"
+    },
+    {
+      "rowId": "fiveguys_cheeseburger",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "fiveguys cheeseburger"
+    },
+    {
+      "rowId": "jerseymikes_turkey_sub_regular",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "turkey sub"
+    },
+    {
+      "rowId": "kfc_famous_bowl",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "famous bowl"
+    },
+    {
+      "rowId": "kodiak_protein_pancake_mix",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "kodiac cakes"
+    },
+    {
+      "rowId": "legendary_protein_pastry",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "legendairy protein pastry"
+    },
+    {
+      "rowId": "legendary_protein_pastry",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "legendary protein pastry"
+    },
+    {
+      "rowId": "mcdonalds_big_mac",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "bigmac"
+    },
+    {
+      "rowId": "mcdonalds_cheeseburger",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "cheeseburger"
+    },
+    {
+      "rowId": "mcdonalds_fries",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "fries"
+    },
+    {
+      "rowId": "mcdonalds_mcchicken",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "chicken sandwich"
+    },
+    {
+      "rowId": "mcdonalds_mcchicken",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "mc chicken"
+    },
+    {
+      "rowId": "mcdonalds_mcdouble",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "mc double"
+    },
+    {
+      "rowId": "mcdonalds_mcdouble",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "mcdoubles"
+    },
+    {
+      "rowId": "mcdonalds_nuggets_10",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "10 piece nuggets"
+    },
+    {
+      "rowId": "mcdonalds_nuggets_10",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "chicken nuggets"
+    },
+    {
+      "rowId": "mcdonalds_nuggets_10",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "mc nuggets"
+    },
+    {
+      "rowId": "mcdonalds_soft_drink",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "coke"
+    },
+    {
+      "rowId": "mcdonalds_soft_drink",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "drink"
+    },
+    {
+      "rowId": "mcdonalds_soft_drink",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "soft drink"
+    },
+    {
+      "rowId": "mcdonalds_soft_drink",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "sprite"
+    },
+    {
+      "rowId": "muscle_milk_protein_shake",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "musclemilk shake"
+    },
+    {
+      "rowId": "pandaexpress_beijing_beef",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "beijing beef"
+    },
+    {
+      "rowId": "pandaexpress_chow_mein",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "chow mein"
+    },
+    {
+      "rowId": "pandaexpress_orange_chicken",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "orange chicken"
+    },
+    {
+      "rowId": "panera_mac_cheese",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "mac and cheese"
+    },
+    {
+      "rowId": "pizzahut_pepperoni_pizza_slice",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "pepperoni pizza"
+    },
+    {
+      "rowId": "popeyes_chicken_sandwich",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "chicken sandwich"
+    },
+    {
+      "rowId": "quaker_white_cheddar_rice_cakes",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "white cheddar rice cake"
+    },
+    {
+      "rowId": "quaker_white_cheddar_rice_cakes",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "white cheddar rice cakes"
+    },
+    {
+      "rowId": "raisingcanes_caniac_combo",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "caniac"
+    },
+    {
+      "rowId": "raisingcanes_caniac_combo",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "caniac combo"
+    },
+    {
+      "rowId": "starbucks_bacon_gouda",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "bacon gouda"
+    },
+    {
+      "rowId": "starbucks_bacon_gouda",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "bacon gouda sandwich"
+    },
+    {
+      "rowId": "starbucks_caramel_macchiato_grande",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "caramel macchiato"
+    },
+    {
+      "rowId": "starbucks_caramel_macchiato_grande",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "grande caramel macchiato"
+    },
+    {
+      "rowId": "starbucks_latte_grande",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "grande latte"
+    },
+    {
+      "rowId": "starbucks_latte_tall",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "latte"
+    },
+    {
+      "rowId": "starbucks_latte_tall",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "tall latte"
+    },
+    {
+      "rowId": "starbucks_latte_venti",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "venti latte"
+    },
+    {
+      "rowId": "subway_italian_bmt_6in",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "b m t sandwich"
+    },
+    {
+      "rowId": "subway_italian_bmt_6in",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "bmt sandwich"
+    },
+    {
+      "rowId": "subway_italian_bmt_6in",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "italian bmt"
+    },
+    {
+      "rowId": "subway_italian_bmt_6in",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "italian bmt 6 inch"
+    },
+    {
+      "rowId": "subway_italian_bmt_footlong",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "bmt footlong"
+    },
+    {
+      "rowId": "subway_italian_bmt_footlong",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "italian bmt footlong"
+    },
+    {
+      "rowId": "subway_meatball_marinara_6in",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "meatball marinara 6 inch"
+    },
+    {
+      "rowId": "subway_meatball_marinara_6in",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "meatball marinara sandwich"
+    },
+    {
+      "rowId": "subway_meatball_marinara_6in",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "meatball marinara sub"
+    },
+    {
+      "rowId": "subway_meatball_marinara_6in",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "meatball sub"
+    },
+    {
+      "rowId": "subway_meatball_marinara_footlong",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "footlong meatball sub"
+    },
+    {
+      "rowId": "subway_meatball_marinara_footlong",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "meatball footlong"
+    },
+    {
+      "rowId": "subway_meatball_marinara_footlong",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "meatball marinara footlong"
+    },
+    {
+      "rowId": "subway_turkey_6in",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "6 inch turkey sub"
+    },
+    {
+      "rowId": "subway_turkey_6in",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "turkey sub"
+    },
+    {
+      "rowId": "subway_turkey_footlong",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "footlong turkey"
+    },
+    {
+      "rowId": "subway_turkey_footlong",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "footlong turkey sub"
+    },
+    {
+      "rowId": "subway_turkey_footlong",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "turkey footlong"
+    },
+    {
+      "rowId": "tacobell_crunchy_taco",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "crunchy taco"
+    },
+    {
+      "rowId": "tacobell_crunchy_taco",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "crunchy tacos"
+    },
+    {
+      "rowId": "tacobell_soft_taco",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "soft taco"
+    },
+    {
+      "rowId": "tacobell_spicy_potato_soft_taco",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "potato soft taco"
+    },
+    {
+      "rowId": "tacobell_spicy_potato_soft_taco",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "potato tacos"
+    },
+    {
+      "rowId": "tacobell_spicy_potato_soft_taco",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "soft potato taco"
+    },
+    {
+      "rowId": "tacobell_spicy_potato_soft_taco",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "soft potato tacos"
+    },
+    {
+      "rowId": "tacobell_spicy_potato_soft_taco",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "spicy potato soft taco"
+    },
+    {
+      "rowId": "traderjoes_zero_sugar_sour_gummy_worms",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "sour gummy worms"
+    },
+    {
+      "rowId": "traderjoes_zero_sugar_sour_gummy_worms",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "zero sugar sour gummy worms"
+    },
+    {
+      "rowId": "wendys_baconator",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "baconnator"
+    },
+    {
+      "rowId": "wendys_jr_bacon_cheeseburger",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "bacon cheeseburger"
+    },
+    {
+      "rowId": "wendys_jr_bacon_cheeseburger",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "jbc"
+    },
+    {
+      "rowId": "wendys_jr_bacon_cheeseburger",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "jr bacon cheeseburger"
+    },
+    {
+      "rowId": "wendys_spicy_chicken_sandwich",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "spicy chicken sandwich"
+    },
+    {
+      "rowId": "whitecastle_original_slider",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "original slider"
+    },
+    {
+      "rowId": "whitecastle_original_slider",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "slider"
+    },
+    {
+      "rowId": "whitecastle_original_slider",
+      "code": "ALIAS_GENERIC",
+      "severity": "fail",
+      "detail": "whitecastle slider"
+    },
+    {
+      "rowId": "cava_grilled_chicken",
+      "code": "ALIAS_SHARED",
+      "severity": "fail",
+      "detail": "grilled chicken"
+    },
+    {
+      "rowId": "chickfila_sandwich",
+      "code": "ALIAS_SHARED",
+      "severity": "fail",
+      "detail": "chicken sandwich"
+    },
+    {
+      "rowId": "chickfila_waffle_fries",
+      "code": "ALIAS_SHARED",
+      "severity": "fail",
+      "detail": "fries"
+    },
+    {
+      "rowId": "chipotle_cheese",
+      "code": "ALIAS_SHARED",
+      "severity": "fail",
+      "detail": "cheese"
+    },
+    {
+      "rowId": "chipotle_chicken",
+      "code": "ALIAS_SHARED",
+      "severity": "fail",
+      "detail": "chicken"
+    },
+    {
+      "rowId": "chipotle_white_rice",
+      "code": "ALIAS_SHARED",
+      "severity": "fail",
+      "detail": "white rice"
+    },
+    {
+      "rowId": "dominos_pepperoni_pizza_slice",
+      "code": "ALIAS_SHARED",
+      "severity": "fail",
+      "detail": "pepperoni pizza"
+    },
+    {
+      "rowId": "fiveguys_cheeseburger",
+      "code": "ALIAS_SHARED",
+      "severity": "fail",
+      "detail": "cheeseburger"
+    },
+    {
+      "rowId": "generic_cheese",
+      "code": "ALIAS_SHARED",
+      "severity": "fail",
+      "detail": "cheese"
+    },
+    {
+      "rowId": "generic_cooked_white_rice",
+      "code": "ALIAS_SHARED",
+      "severity": "fail",
+      "detail": "white rice"
+    },
+    {
+      "rowId": "generic_grilled_chicken_breast",
+      "code": "ALIAS_SHARED",
+      "severity": "fail",
+      "detail": "chicken"
+    },
+    {
+      "rowId": "generic_grilled_chicken_breast",
+      "code": "ALIAS_SHARED",
+      "severity": "fail",
+      "detail": "grilled chicken"
+    },
+    {
+      "rowId": "jerseymikes_turkey_sub_regular",
+      "code": "ALIAS_SHARED",
+      "severity": "fail",
+      "detail": "turkey sub"
+    },
+    {
+      "rowId": "mcdonalds_cheeseburger",
+      "code": "ALIAS_SHARED",
+      "severity": "fail",
+      "detail": "cheeseburger"
+    },
+    {
+      "rowId": "mcdonalds_fries",
+      "code": "ALIAS_SHARED",
+      "severity": "fail",
+      "detail": "fries"
+    },
+    {
+      "rowId": "mcdonalds_mcchicken",
+      "code": "ALIAS_SHARED",
+      "severity": "fail",
+      "detail": "chicken sandwich"
+    },
+    {
+      "rowId": "pizzahut_pepperoni_pizza_slice",
+      "code": "ALIAS_SHARED",
+      "severity": "fail",
+      "detail": "pepperoni pizza"
+    },
+    {
+      "rowId": "popeyes_chicken_sandwich",
+      "code": "ALIAS_SHARED",
+      "severity": "fail",
+      "detail": "chicken sandwich"
+    },
+    {
+      "rowId": "subway_turkey_6in",
+      "code": "ALIAS_SHARED",
+      "severity": "fail",
+      "detail": "turkey sub"
+    },
+    {
+      "rowId": "legendary_protein_pastry",
+      "code": "LABEL_MATH_POLYOL_SUSPECT",
+      "severity": "warn",
+      "detail": "Printed 180 kcal, expected 230 kcal."
+    },
+    {
+      "rowId": "arbys_classic_roast_beef",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "barebells_protein_bar",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "burgerking_whopper",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "cava_grilled_chicken",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "celsius_energy_drink",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "cheetos_flamin_hot_crunchy",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "cheezit_original",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "chickfila_grilled_nuggets_8",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "chickfila_nuggets_12",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "chickfila_nuggets_8",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "chickfila_sandwich",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "chickfila_waffle_fries",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "chickfila_waffle_fries_large",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "chipotle_cheese",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "chipotle_chicken",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "chipotle_corn_salsa",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "chipotle_green_salsa",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "chipotle_lettuce",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "chipotle_steak",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "chipotle_white_rice",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "chobani_strawberry_greek_yogurt",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "cinnabon_classic_roll",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "cinnabon_minibon",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "clif_bar_chocolate_chip",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "coke_zero_can",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "corepower_elite_42g",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "corepower_protein_shake",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "cracker_jack_original_bag",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "david_sunflower_seeds",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "diet_coke_can",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "dominos_pepperoni_pizza_slice",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "doritos_nacho_cheese",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "dr_pepper_zero",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "dunkin_latte_medium",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "ensure_max_protein",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "ensure_original",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "fairlife_protein_shake",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "fiveguys_cheeseburger",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "gatorade_bottle",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "generic_almond_milk",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "generic_apple",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "generic_bagel",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "generic_banana",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "generic_bread",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "generic_butter",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "generic_cheese",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "generic_cooked_pasta",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "generic_cooked_white_rice",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "generic_corn_on_the_cob",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "generic_greek_yogurt",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "generic_grilled_chicken_breast",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "generic_large_egg",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "generic_oatmeal_cooked",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "generic_oats",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "generic_protein_bar",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "generic_rice_cake",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "generic_whey_protein",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "goldfish_crackers",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "in_n_out_double_double",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "in_n_out_double_double_protein_style",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "jerseymikes_turkey_sub_regular",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "kfc_famous_bowl",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "kind_dark_chocolate_nuts_sea_salt",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "kodiak_protein_pancake_mix",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "lays_classic_potato_chips",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "legendary_protein_pastry",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "mcdonalds_big_mac",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "mcdonalds_cheeseburger",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "mcdonalds_fries",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "mcdonalds_mcchicken",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "mcdonalds_mcdouble",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "mcdonalds_nuggets_10",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "mcdonalds_soft_drink",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "muscle_milk_protein_shake",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "nature_valley_granola_bar",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "oikos_triple_zero_yogurt",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "oreo_cookies",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "pandaexpress_beijing_beef",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "pandaexpress_chow_mein",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "pandaexpress_fried_rice",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "pandaexpress_orange_chicken",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "panera_mac_cheese",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "pizzahut_pepperoni_pizza_slice",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "popeyes_chicken_sandwich",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "poptarts_frosted_strawberry",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "premier_protein_chocolate",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "premier_protein_shake",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "pure_protein_bar",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "quaker_rice_cakes",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "quaker_white_cheddar_rice_cakes",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "quest_bbq_protein_chips",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "quest_chocolate_chip_cookie",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "quest_cookies_cream",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "quest_nacho_cheese_protein_chips",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "quest_protein_bar",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "raisingcanes_caniac_combo",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "rxbar_chocolate_sea_salt",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "shake_shack_double_shackburger",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "shake_shack_single_shackburger",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "snickers_minis",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "starbucks_bacon_gouda",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "starbucks_caramel_macchiato_grande",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "starbucks_latte_grande",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "starbucks_latte_tall",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "starbucks_latte_venti",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "subway_italian_bmt_6in",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "subway_italian_bmt_footlong",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "subway_meatball_marinara_6in",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "subway_meatball_marinara_footlong",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "subway_turkey_6in",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "subway_turkey_footlong",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "tacobell_crunchy_taco",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "tacobell_soft_taco",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "tacobell_spicy_potato_soft_taco",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "traderjoes_zero_sugar_sour_gummy_worms",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "wendys_baconator",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "wendys_jr_bacon_cheeseburger",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "wendys_spicy_chicken_sandwich",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "whitecastle_original_slider",
+      "code": "NO_RECEIPT",
+      "severity": "fail",
+      "detail": "Evidence is absent, invalid, or outside the official source allowlist."
+    },
+    {
+      "rowId": "in_n_out_double_double_protein_style",
+      "code": "SOURCE_DRIFT",
+      "severity": "fail",
+      "detail": "The latest official parse differs from the catalog."
+    },
+    {
+      "rowId": "arbys_classic_roast_beef",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "barebells_protein_bar",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "burgerking_whopper",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "cava_grilled_chicken",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "celsius_energy_drink",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "cheetos_flamin_hot_crunchy",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "cheezit_original",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "chickfila_grilled_nuggets_8",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "chickfila_nuggets_12",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "chickfila_nuggets_8",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "chickfila_sandwich",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "chickfila_waffle_fries",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "chickfila_waffle_fries_large",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "chipotle_cheese",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "chipotle_chicken",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "chipotle_corn_salsa",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "chipotle_green_salsa",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "chipotle_lettuce",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "chipotle_steak",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "chipotle_white_rice",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "chobani_strawberry_greek_yogurt",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "cinnabon_classic_roll",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "cinnabon_minibon",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "clif_bar_chocolate_chip",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "coke_zero_can",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "corepower_elite_42g",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "corepower_protein_shake",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "cracker_jack_original_bag",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "david_sunflower_seeds",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "diet_coke_can",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "dominos_pepperoni_pizza_slice",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "doritos_nacho_cheese",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "dr_pepper_zero",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "dunkin_latte_medium",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "ensure_max_protein",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "ensure_original",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "fairlife_protein_shake",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "fiveguys_cheeseburger",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "gatorade_bottle",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "goldfish_crackers",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "in_n_out_double_double",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "in_n_out_double_double_protein_style",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "jerseymikes_turkey_sub_regular",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "kfc_famous_bowl",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "kind_dark_chocolate_nuts_sea_salt",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "kodiak_protein_pancake_mix",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "lays_classic_potato_chips",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "legendary_protein_pastry",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "mcdonalds_big_mac",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "mcdonalds_cheeseburger",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "mcdonalds_fries",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "mcdonalds_mcchicken",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "mcdonalds_mcdouble",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "mcdonalds_nuggets_10",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "mcdonalds_soft_drink",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "muscle_milk_protein_shake",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "nature_valley_granola_bar",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "oikos_triple_zero_yogurt",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "oreo_cookies",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "pandaexpress_beijing_beef",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "pandaexpress_chow_mein",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "pandaexpress_fried_rice",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "pandaexpress_orange_chicken",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "panera_mac_cheese",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "pizzahut_pepperoni_pizza_slice",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "popeyes_chicken_sandwich",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "poptarts_frosted_strawberry",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "premier_protein_chocolate",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "premier_protein_shake",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "pure_protein_bar",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "quaker_rice_cakes",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "quaker_white_cheddar_rice_cakes",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "quest_bbq_protein_chips",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "quest_chocolate_chip_cookie",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "quest_cookies_cream",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "quest_nacho_cheese_protein_chips",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "quest_protein_bar",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "raisingcanes_caniac_combo",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "rxbar_chocolate_sea_salt",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "shake_shack_double_shackburger",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "shake_shack_single_shackburger",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "snickers_minis",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "starbucks_bacon_gouda",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "starbucks_caramel_macchiato_grande",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "starbucks_latte_grande",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "starbucks_latte_tall",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "starbucks_latte_venti",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "subway_italian_bmt_6in",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "subway_italian_bmt_footlong",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "subway_meatball_marinara_6in",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "subway_meatball_marinara_footlong",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "subway_turkey_6in",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "subway_turkey_footlong",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "tacobell_crunchy_taco",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "tacobell_soft_taco",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "tacobell_spicy_potato_soft_taco",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "traderjoes_zero_sugar_sour_gummy_worms",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "wendys_baconator",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "wendys_jr_bacon_cheeseburger",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "wendys_spicy_chicken_sandwich",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    },
+    {
+      "rowId": "whitecastle_original_slider",
+      "code": "UNVERIFIED_BADGE",
+      "severity": "fail",
+      "detail": "Current catalog source can produce a Verified label."
+    }
+  ],
+  "blockers": [
+    {
+      "rowId": "in_n_out_double_double_protein_style",
+      "code": "SOURCE_DRIFT",
+      "severity": "fail",
+      "detail": "The latest official parse differs from the catalog."
+    }
+  ],
+  "counts": {
+    "ALIAS_GENERIC": 64,
+    "ALIAS_SHARED": 18,
+    "LABEL_MATH_POLYOL_SUSPECT": 1,
+    "NO_RECEIPT": 119,
+    "SOURCE_DRIFT": 1,
+    "UNVERIFIED_BADGE": 101
+  }
+}

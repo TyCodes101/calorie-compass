@@ -1,0 +1,68 @@
+{
+  "generic_large_egg": {
+    "names": [
+      "Egg, whole, raw, fresh"
+    ],
+    "collections": [
+      "SRLegacyFoods"
+    ],
+    "portions": [
+      "large",
+      "1 large",
+      "1 large egg"
+    ]
+  },
+  "generic_cooked_white_rice": {
+    "names": [
+      "Rice, white, cooked, NS as to type",
+      "Rice, white, cooked, no fat added"
+    ],
+    "collections": [
+      "SurveyFoods"
+    ],
+    "portions": [
+      "1 cup",
+      "cup"
+    ]
+  },
+  "generic_grilled_chicken_breast": {
+    "names": [
+      "Chicken breast, grilled, skin not eaten"
+    ],
+    "collections": [
+      "SurveyFoods"
+    ],
+    "portions": [
+      "1 ounce",
+      "1 oz",
+      "ounce",
+      "oz"
+    ]
+  },
+  "generic_oatmeal_cooked": {
+    "names": [
+      "Oatmeal, regular or quick, cooked with water, fat not added in cooking",
+      "Oatmeal, cooked with water, fat not added in cooking"
+    ],
+    "collections": [
+      "SurveyFoods"
+    ],
+    "portions": [
+      "1 cup",
+      "cup"
+    ]
+  },
+  "generic_almond_milk": {
+    "names": [
+      "Almond milk, unsweetened",
+      "Milk, almond, unsweetened"
+    ],
+    "collections": [
+      "SurveyFoods"
+    ],
+    "portions": [
+      "1 cup",
+      "cup"
+    ]
+  }
+}
