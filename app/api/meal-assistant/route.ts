@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { mealAssistantRequestSchema, type MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import { flagImplausibleAmounts } from '@/lib/ai/implausible-amounts';
+import { askAboutUncertainFood, chosenFoodToRemember, pendingChoicePhrase, previousItems } from '@/lib/ai/foodChoice';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
 import { applyMealContract } from '@/lib/ai/mealContract';
 import { finalizeMealResponse, guardAssistantAmounts } from '@/lib/nutrition/trust/finalize';
@@ -13,7 +14,7 @@ import {
   sanitizedFoodPipelineTrace,
 } from '@/lib/ai/foodPipelineTrace';
 import { getFoodPipelineEnvironmentStatus } from '@/lib/ai/runtimeConfig';
-import { getLearnedFoods } from '@/lib/learned-foods';
+import { getLearnedFoods, rememberFoodChoice } from '@/lib/learned-foods';
 import { getReusableMealLibrary } from '@/lib/reusable-meals';
 import { sumNutrition } from '@/lib/nutrition';
 import { aiLogIdentity, guardRoute } from '@/lib/rate-limit/route';
@@ -140,7 +141,20 @@ export async function POST(request: Request) {
     // Only the person's own words can allow a large amount: this message and their earlier turns.
     const said = [message, ...(conversationHistory ?? []).filter((entry) => entry.role === 'user').map((entry) => entry.text)].join(', ');
     const screened = flagImplausibleAmounts(guardAssistantAmounts(applyMealContract(screenAssistantAdvice(response), message), said, message));
-    const screenedResponse = { ...screened, meal: finalizeMealResponse(screened.meal, said, message) };
+    const finalizedResponse = { ...screened, meal: finalizeMealResponse(screened.meal, said, message) };
+    // Answering "which one was it?": remember the food they picked under the words they first used.
+    const choicePhrase = pendingChoicePhrase(state);
+    const chosen = choicePhrase ? chosenFoodToRemember(choicePhrase, previousItems(state), finalizedResponse.meal.items) : null;
+    const remembered = Boolean(chosen && user?.id && await rememberFoodChoice({
+      userId: user.id,
+      mealType: state.mealType.toUpperCase() as 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK',
+      food: chosen,
+    }));
+    const confirmed = remembered
+      ? { ...finalizedResponse, assistant_reply: `${finalizedResponse.assistant_reply} I'll remember that's your ${choicePhrase}.` }
+      : finalizedResponse;
+    // Not sure the record is the food they named: ask which one instead of presenting a guess.
+    const screenedResponse = askAboutUncertainFood(confirmed, message);
     const responseBody = environment.foodPipelineDebug && environment.nodeEnv !== 'production'
       ? { ...screenedResponse, pipeline_debug: sanitizedFoodPipelineTrace(trace) }
       : screenedResponse;
