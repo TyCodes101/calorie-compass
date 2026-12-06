@@ -16,6 +16,7 @@ struct BarcodeLookupSheet: View {
     @State private var isLoading = false
     @State private var permissionState = BarcodeCameraPermissionState.current
     @State private var isScannerVisible = false
+    @State private var notFoundBarcode: String?
     @State private var message = "Scan a package barcode or enter UPC/EAN digits manually."
 
     private var fieldLayout: AnyLayout {
@@ -28,6 +29,11 @@ struct BarcodeLookupSheet: View {
         NavigationView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    if let notFoundBarcode {
+                        BarcodeNotFoundCard(barcode: notFoundBarcode) {
+                            onScanLabel(notFoundBarcode)
+                        }
+                    }
                     scannerPermissionCard
                     Text(message)
                         .font(.caption)
@@ -52,7 +58,7 @@ struct BarcodeLookupSheet: View {
                             }
                             .buttonStyle(LogToolButtonStyle.secondary)
                         }
-                        Button("Scan nutrition label") {
+                        Button("Snap the label") {
                             onScanLabel(fallbackModel.canLookup ? fallbackModel.normalizedBarcode : nil)
                         }
                         .buttonStyle(LogToolButtonStyle.secondary)
@@ -144,6 +150,7 @@ struct BarcodeLookupSheet: View {
         let digits = fallbackModel.normalizedBarcode
         guard fallbackModel.canLookup else { return }
         isLoading = true
+        notFoundBarcode = nil
         BackendService.lookupBarcode(digits) { result in
             DispatchQueue.main.async {
                 isLoading = false
@@ -153,11 +160,44 @@ struct BarcodeLookupSheet: View {
                         onFound(found)
                         dismiss()
                     } else {
+                        notFoundBarcode = digits
                         message = "We don’t have this barcode yet."
+                        UIAccessibility.post(notification: .announcement, argument: "Barcode not found. Snap the label to log it.")
                     }
                 case .failure(let error):
                     message = RetryCopy.nonDestructiveFailure(action: "look up that barcode", error: error)
                 }
+            }
+        }
+    }
+}
+
+/// Shown when a scanned barcode isn't in the database: the label is the accurate next step.
+private struct BarcodeNotFoundCard: View {
+    let barcode: String
+    let onSnapLabel: () -> Void
+
+    var body: some View {
+        MMCard(padding: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "text.viewfinder")
+                        .font(.headline)
+                        .foregroundStyle(MacroMeshTokens.accent)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("We don’t have this one yet")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(MacroMeshTokens.textPrimary)
+                        Text("Snap the nutrition label and MacroMesh will remember barcode \(barcode) next time.")
+                            .font(.caption)
+                            .foregroundStyle(MacroMeshTokens.textSecondary)
+                    }
+                }
+                Button(action: onSnapLabel) {
+                    Label("Snap the label", systemImage: "camera.viewfinder")
+                }
+                .buttonStyle(LogToolButtonStyle.primary)
+                .accessibilityIdentifier("barcode-not-found-snap-label")
             }
         }
     }

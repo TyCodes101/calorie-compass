@@ -90,16 +90,17 @@ struct FoodSearchSheet: View {
                         } else if results.isEmpty && errorMessage == nil {
                             FoodSearchEmptyState(
                                 title: "No matches found",
-                                message: "Search again or add the food yourself."
+                                message: "Packaged food? Scan the barcode, or snap the label if we don't have it."
                             )
-                            Button("Create custom food") { onCreateCustomFood(submittedQuery) }
-                                .buttonStyle(LogToolButtonStyle.primary)
-                            Button("Scan nutrition label", action: onScanLabel)
-                                .buttonStyle(LogToolButtonStyle.secondary)
+                            // Barcode first for packaged foods, then the label, then typing it in.
                             if BarcodeCameraPermissionState.current != .unavailable {
                                 Button("Scan barcode", action: onScanBarcode)
-                                    .buttonStyle(LogToolButtonStyle.secondary)
+                                    .buttonStyle(LogToolButtonStyle.primary)
                             }
+                            Button("Snap the label", action: onScanLabel)
+                                .buttonStyle(LogToolButtonStyle.secondary)
+                            Button("Create custom food") { onCreateCustomFood(submittedQuery) }
+                                .buttonStyle(LogToolButtonStyle.secondary)
                             if aiConsent.canSend {
                                 Button("Describe it to the assistant") { onDescribeWithAI(submittedQuery) }
                                     .buttonStyle(LogToolButtonStyle.secondary)

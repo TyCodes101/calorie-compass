@@ -72,7 +72,9 @@ function countOverlap(left: string[], right: string[]) {
 function normalizeUnit(unit: string | null | undefined) {
   const normalized = normalizeText(unit ?? '');
   if (!normalized) return null;
-  if (/^(?:\d+(?:\.\d+)?\s+)?(?:g|gram|grams)$/.test(normalized)) return 'g';
+  // FDC Branded rows spell label units as GS1 codes: GRM (grams), MLT (millilitres), ONZ (ounces).
+  if (/^(?:\d+(?:\.\d+)?\s+)?(?:g|gm|grm|gram|grams)$/.test(normalized)) return 'g';
+  if (/^(?:\d+(?:\.\d+)?\s+)?(?:ml|mlt|milliliters?|millilitres?)$/.test(normalized)) return 'ml';
   if (/^(?:\d+(?:\.\d+)?\s+)?(?:oz|ounce|ounces|onz|onzs)$/.test(normalized)) return 'oz';
   if (['g', 'gram', 'grams'].includes(normalized)) return 'g';
   if (['oz', 'ounce', 'ounces'].includes(normalized)) return 'oz';
@@ -217,6 +219,8 @@ function getDirectServingWeightGrams(food: UsdaFood) {
   if (!Number.isFinite(amount) || amount <= 0) return null;
   if (unit === 'g') return amount;
   if (unit === 'oz') return amount * 28.3495;
+  // Branded nutrients for a millilitre serving are per 100 ml, so millilitres scale them the same way.
+  if (unit === 'ml') return amount;
   return null;
 }
 
@@ -305,16 +309,19 @@ function pickServingText(food: UsdaFood, preferredUnits: PreferredUnits = []) {
   }
 
   const servingSizeUnit = normalizeUnit(food.servingSizeUnit);
-  if (servingSizeUnit === 'g' || servingSizeUnit === 'oz') {
+  if (servingSizeUnit === 'g' || servingSizeUnit === 'oz' || servingSizeUnit === 'ml') {
     return servingSizeUnit;
   }
 
   const householdServingUnit = normalizeUnit(food.householdServingFullText);
-  if (householdServingUnit === 'g' || householdServingUnit === 'oz') {
+  if (householdServingUnit === 'g' || householdServingUnit === 'oz' || householdServingUnit === 'ml') {
     return householdServingUnit;
   }
 
-  return food.householdServingFullText?.trim() || food.servingSizeUnit?.trim() || 'serving';
+  // Some manufacturer rows fill the household serving with a placeholder ("None", "N/A").
+  const household = food.householdServingFullText?.trim();
+  const usableHousehold = household && !/^(?:none|n\/?a|null|-+)$/i.test(household) ? household : null;
+  return usableHousehold || food.servingSizeUnit?.trim() || 'serving';
 }
 
 function pickServingQuantity(food: UsdaFood, preferredUnits: PreferredUnits = []) {
