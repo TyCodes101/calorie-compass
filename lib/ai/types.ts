@@ -55,6 +55,8 @@ export const parsedFoodItemSchema = z.object({
   modifier_resolution: z.enum(['official_component', 'deterministic_database', 'estimated', 'unresolved']).nullable().optional(),
   review_status: z.enum(['none', 'recommended', 'required']).nullable().optional(),
   nutrition_basis: nutritionBasisSchema.nullable().optional(),
+  /** Other records that passed the identity check, for a one-tap "Not right?" fix (names only; picking one is a swap). */
+  alternates: z.array(z.string().min(1).max(100)).max(3).optional(),
 });
 
 export const parsedMealResponseSchema = z.object({
