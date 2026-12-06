@@ -109,11 +109,13 @@ enum NutritionLabelParser {
             .filter { !$0.isEmpty }
         var reading = NutritionLabelReading()
         var salt: Double?
+        let basis = columnBasis(lines)
+        let column = basis.column
 
         for (index, line) in lines.enumerated() {
             let next = index + 1 < lines.count ? lines[index + 1] : nil
 
-            if reading.servingSizeText == nil, let serving = servingText(line: line, next: next) {
+            if reading.servingSizeText == nil, index != basis.headerIndex, let serving = servingText(line: line, next: next) {
                 reading.servingSizeText = serving
                 if let weight = servingWeight(in: serving) {
                     reading.servingWeight = weight.value
@@ -123,11 +125,11 @@ enum NutritionLabelParser {
             if reading.servingsPerContainer == nil, let servings = servingsPerContainer(line: line) {
                 reading.servingsPerContainer = servings
             }
-            if reading.calories == nil, let calories = calories(line: line, next: next) {
+            if reading.calories == nil, let calories = calories(line: line, next: next, column: column) {
                 reading.calories = calories.value
                 if calories.uncertain { reading.uncertainFields.insert(.calories) }
             }
-            if reading.addedSugars == nil, let added = addedSugars(line: line) {
+            if reading.addedSugars == nil, let added = addedSugars(line: line, column: column) {
                 reading.addedSugars = added.value
                 if added.uncertain { reading.uncertainFields.insert(.addedSugars) }
                 continue
@@ -135,12 +137,12 @@ enum NutritionLabelParser {
             guard let field = gramField(for: line) else { continue }
             switch field {
             case .salt:
-                if salt == nil { salt = value(after: field.keywordRange(in: line), in: line, unit: .grams)?.value }
+                if salt == nil { salt = value(after: field.keywordRange(in: line), in: line, unit: .grams, column: column)?.value }
                 continue
             default:
                 break
             }
-            guard let found = value(after: field.keywordRange(in: line), in: line, unit: field.unit) else { continue }
+            guard let found = value(after: field.keywordRange(in: line), in: line, unit: field.unit, column: column) else { continue }
             if found.uncertain, let target = field.formField { reading.uncertainFields.insert(target) }
             switch field {
             case .totalFat: if reading.totalFat == nil { reading.totalFat = found.value }
@@ -161,11 +163,59 @@ enum NutritionLabelParser {
             // EU labels print salt; sodium is 40% of salt by weight.
             reading.sodiumMg = (salt * 400).rounded()
         }
-        if reading.servingSizeText == nil, lines.contains(where: { $0.contains("per 100 g") || $0.contains("per 100g") || $0.contains("/100 g") || $0.contains("/100g") }) {
-            reading.servingSizeText = "100 g"
+        if let per100 = basis.per100Unit, basis.column == 0 {
+            // Numbers are per 100 g/ml with no per-serving column: log them per 100, never as one
+            // printed serving, so the person scales by what they actually ate.
+            reading.servingSizeText = "100 \(per100)"
             reading.servingWeight = 100
+            reading.servingIsMilliliters = per100 == "ml"
+        } else if basis.column == 1, let header = basis.headerIndex {
+            if reading.servingSizeText == nil, let weight = basis.servingWeight {
+                reading.servingSizeText = "1 serving (\(NutritionLabelValidator.format(weight.value)) \(weight.isMilliliters ? "ml" : "g"))"
+            }
+            if reading.servingWeight == nil, let weight = basis.servingWeight ?? servingWeight(in: lines[header]) {
+                reading.servingWeight = weight.value
+                reading.servingIsMilliliters = weight.isMilliliters
+            }
         }
         return reading
+    }
+
+    /// Which number in each nutrient row is per serving. EU and UK labels print "per 100 g" and
+    /// "per serving" columns; US dual labels print "per serving" then "per container".
+    struct ColumnBasis {
+        var column = 0
+        var headerIndex: Int?
+        /// Set when the numbers are per 100 g ("g") or per 100 ml ("ml").
+        var per100Unit: String?
+        var servingWeight: (value: Double, isMilliliters: Bool)?
+    }
+
+    static func columnBasis(_ lines: [String]) -> ColumnBasis {
+        var basis = ColumnBasis()
+        let per100Pattern = #"(?:per|/)\s*100\s?(g|ml)\b"#
+        let servingPattern = #"\b(?:per serving|serving|per portion|portion|per pack|per bar|per container)\b"#
+        for (index, line) in lines.enumerated() {
+            guard let per100 = line.range(of: per100Pattern, options: .regularExpression) else { continue }
+            let unit = line[per100].hasSuffix("ml") ? "ml" : "g"
+            let after = line[per100.upperBound...]
+            if let serving = after.range(of: servingPattern, options: .regularExpression) {
+                basis.column = 1
+                basis.headerIndex = index
+                basis.per100Unit = unit
+                basis.servingWeight = servingWeight(in: String(after))
+                return basis
+            }
+            let before = line[..<per100.lowerBound]
+            if before.range(of: servingPattern, options: .regularExpression) != nil {
+                // "Per serving | per 100 g": serving column first.
+                basis.headerIndex = index
+                return basis
+            }
+            basis.headerIndex = index
+            basis.per100Unit = unit
+        }
+        return basis
     }
 
     // MARK: Line cleanup
@@ -232,7 +282,7 @@ enum NutritionLabelParser {
 
     // MARK: Calories
 
-    private static func calories(line rawLine: String, next: String?) -> NumberRead? {
+    private static func calories(line rawLine: String, next: String?, column: Int = 0) -> NumberRead? {
         // Old-format labels print "Calories 110 Calories from Fat 15" on one row: drop the second part.
         let line = rawLine.replacingOccurrences(of: #"(?:calories|cal\.?) from fat\s*\d*"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)
@@ -242,12 +292,16 @@ enum NutritionLabelParser {
 
         // EU / Canadian energy rows: "energy 1046 kj / 250 kcal".
         if line.contains("kcal") {
-            if let match = groups(#"(\d+(?:[.,]\d+)?)\s*kcal"#, in: line), let value = match[0].flatMap(number(from:)) {
-                return NumberRead(value: value, uncertain: false)
-            }
+            let values = allGroups(#"(\d+(?:[.,]\d+)?)\s*kcal"#, in: line).compactMap { $0.flatMap(number(from:)) }
+            if values.count > column { return NumberRead(value: values[column], uncertain: false) }
+            return nil
         }
         guard let range = line.range(of: #"\bcalories\b|\bcalorie\b|\bcal\.?(?=\s|\d|$)"#, options: .regularExpression) else { return nil }
         let after = String(line[range.upperBound...])
+        if column > 0 {
+            let values = allGroups(#"(\d{1,4}(?:,\d{3})?)(?![\d,.])(?!\s*(?:g|mg|kj)\b)"#, in: after).compactMap { $0.flatMap(number(from:)) }
+            return values.count > column ? NumberRead(value: values[column], uncertain: false) : nil
+        }
         // Calories have no daily value, so a "%" after the number is the column header, not a percent.
         if let match = groups(#"^\s*:?\s*(\d{1,4}(?:,\d{3})?)(?![\d,])(?!\s*(?:g|mg)\b)"#, in: after),
            let value = match[0].flatMap(number(from:)) {
@@ -268,7 +322,7 @@ enum NutritionLabelParser {
         return nil
     }
 
-    private static func addedSugars(line: String) -> NumberRead? {
+    private static func addedSugars(line: String, column: Int = 0) -> NumberRead? {
         guard line.contains("added sugar") else { return nil }
         if let match = groups(#"(?:incl\.?|includes)\s*(<\s*|less than\s*)?(\d+(?:[.,]\d+)?)\s*(g)?\s*(?:of\s+)?added"#, in: line),
            var amount = match[1].flatMap(number(from:)) {
@@ -276,7 +330,7 @@ enum NutritionLabelParser {
             return NumberRead(value: amount, uncertain: match[2] == nil)
         }
         if let range = line.range(of: "added sugars?", options: .regularExpression) {
-            return value(after: range, in: line, unit: .grams)
+            return value(after: range, in: line, unit: .grams, column: column)
         }
         return nil
     }
@@ -349,8 +403,9 @@ enum NutritionLabelParser {
 
     private struct NumberRead { let value: Double; let uncertain: Bool }
 
-    private static func value(after range: Range<String.Index>?, in line: String, unit: Unit) -> NumberRead? {
+    private static func value(after range: Range<String.Index>?, in line: String, unit: Unit, column: Int = 0) -> NumberRead? {
         guard let range else { return nil }
+        var seen = 0
         let after = String(line[range.upperBound...])
         // Stop at the next nutrient keyword so a shared row does not borrow its neighbour's number.
         let stopPattern = #"\b(?:total|saturated|trans|cholesterol|sodium|dietary|fiber|fibre|sugars?|protein|carbohydrate|includes|vitamin|calcium|iron|potassium)\b"#
@@ -377,11 +432,12 @@ enum NutritionLabelParser {
                 // "<1g" / "less than 1 g": the true amount is between 0 and 1.
                 number = number / 2
             }
+            if unitText == "mcg" || unitText == "µg" { continue }
+            // Two-column labels: skip to the column that matches the serving basis.
+            guard seen == column else { seen += 1; continue }
             switch unitText {
             case "mg":
                 return NumberRead(value: unit == .milligrams ? number : number / 1000, uncertain: false)
-            case "mcg", "µg":
-                continue
             case "g":
                 return NumberRead(value: unit == .grams ? number : number * 1000, uncertain: false)
             default:
@@ -406,6 +462,16 @@ enum NutritionLabelParser {
 
     private static func replace(_ pattern: String, in text: String, with template: String) -> String {
         text.replacingOccurrences(of: pattern, with: template, options: .regularExpression)
+    }
+
+    /// First capture group of every match, in order.
+    private static func allGroups(_ pattern: String, in text: String) -> [String?] {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return [] }
+        let ns = text as NSString
+        return regex.matches(in: text, range: NSRange(location: 0, length: ns.length)).map { match in
+            let range = match.range(at: 1)
+            return range.location == NSNotFound ? nil : ns.substring(with: range)
+        }
     }
 
     private static func groups(_ pattern: String, in text: String) -> [String?]? {
@@ -584,6 +650,7 @@ struct NutritionLabelForm: Equatable {
         if Self.parse(fat) == nil { missing.append(.fat) }
         if Self.parse(carbs) == nil { missing.append(.carbs) }
         if Self.parse(protein) == nil { missing.append(.protein) }
+        if Self.parse(servingsEaten) == nil { missing.append(.servingsEaten) }
         return missing
     }
 
@@ -627,7 +694,12 @@ struct NutritionLabelForm: Equatable {
     /// Everything the confirm screen needs to show: blocking problems first, then a confirm-only warning.
     var issues: [NutritionLabelIssue] {
         var issues = unreadableFields.map { NutritionLabelIssue(field: $0, message: "\($0.title) needs a number.", severity: .blocking) }
-        issues += missingFields.map { NutritionLabelIssue(field: $0, message: "Add \($0.title.lowercased()) from the label (0 if it says 0 g).", severity: .blocking) }
+        issues += missingFields.map { field in
+            let message = field == .servingsEaten
+                ? "Add how many servings you had."
+                : "Add \(field.title.lowercased()) from the label (0 if it says 0 g)."
+            return NutritionLabelIssue(field: field, message: message, severity: .blocking)
+        }
         if let values { issues += NutritionLabelValidator.issues(for: values) }
         return issues
     }

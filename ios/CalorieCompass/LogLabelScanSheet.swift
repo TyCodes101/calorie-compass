@@ -231,6 +231,10 @@ struct NutritionLabelSheet: View {
                 numberRow(.fiber, text: $form.fiber, unit: "g", optional: true, indented: true)
                 Divider()
                 numberRow(.sugars, text: $form.sugars, unit: "g", optional: true, indented: true)
+                if !form.addedSugars.isEmpty || flaggedFields.contains(.addedSugars) {
+                    Divider()
+                    numberRow(.addedSugars, text: $form.addedSugars, unit: "g", optional: true, indented: true)
+                }
                 if !form.sugarAlcohols.isEmpty || uncertainFields.contains(.sugarAlcohols) {
                     Divider()
                     numberRow(.sugarAlcohols, text: $form.sugarAlcohols, unit: "g", optional: true, indented: true)
