@@ -287,16 +287,19 @@ function pickServingText(food: UsdaFood, preferredUnits: PreferredUnits = []) {
   }
 
   const servingSizeUnit = normalizeUnit(food.servingSizeUnit);
-  if (servingSizeUnit === 'g' || servingSizeUnit === 'oz') {
+  if (servingSizeUnit === 'g' || servingSizeUnit === 'oz' || servingSizeUnit === 'ml') {
     return servingSizeUnit;
   }
 
   const householdServingUnit = normalizeUnit(food.householdServingFullText);
-  if (householdServingUnit === 'g' || householdServingUnit === 'oz') {
+  if (householdServingUnit === 'g' || householdServingUnit === 'oz' || householdServingUnit === 'ml') {
     return householdServingUnit;
   }
 
-  return food.householdServingFullText?.trim() || food.servingSizeUnit?.trim() || 'serving';
+  // Some manufacturer rows fill the household serving with a placeholder ("None", "N/A").
+  const household = food.householdServingFullText?.trim();
+  const usableHousehold = household && !/^(?:none|n\/?a|null|-+)$/i.test(household) ? household : null;
+  return usableHousehold || food.servingSizeUnit?.trim() || 'serving';
 }
 
 function pickServingQuantity(food: UsdaFood, preferredUnits: PreferredUnits = []) {
