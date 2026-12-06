@@ -157,6 +157,15 @@ export function renderFeedbackDigest(digest: Digest) {
     lines.push(`| ${group.critical ? 'critical' : ''} | ${group.foodKey} | ${group.rung} | ${group.reports} | ${group.corrections} | ${group.medianDeltaKcal} | ${group.correctedTo.join(', ')} |`);
   }
   if (!digest.groups.length) lines.push('| | No reports or corrections this week | | | | | |');
+  const critical = digest.groups.filter((group) => group.critical).slice(0, 20);
+  if (critical.length) {
+    // A reviewer confirms each one first, then adds it with scripts/food-hotfix.ts (live in about a minute).
+    lines.push('', '## Suggested hotfixes', '', 'Confirm the record is wrong, then run one of these against production:', '', '```');
+    for (const group of critical) {
+      lines.push(`npx tsx scripts/food-hotfix.ts add review "${group.foodKey}" --note "week ${digest.week}: ${group.reports} reports, ${group.corrections} corrections"`);
+    }
+    lines.push('```');
+  }
   lines.push('', `Draft regression cases: tests/fixtures/corpus/feedback/${digest.week}.json (set each expect before adding them to the gate).`, '');
   return lines.join('\n');
 }
