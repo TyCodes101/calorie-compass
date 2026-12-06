@@ -64,3 +64,17 @@ describe('USDA Branded label units', () => {
     expect(grm?.items[0]?.calories).toBe(g?.items[0]?.calories);
   });
 });
+
+describe('USDA serving label placeholders', () => {
+  it('shows a millilitre serving instead of a "None" household serving', async () => {
+    const result = await lookup(branded(411, 'MLT', 'None'));
+    expect(result?.items[0]?.unit).toBe('ml');
+    expect(result?.items[0]?.quantity).toBe(411);
+    expect(result?.items[0]?.calories).toBeCloseTo(73 * 4.11, 0);
+  });
+
+  it('shows grams for a GRM serving with an "N/A" household serving', async () => {
+    const result = await lookup(branded(28, 'GRM', 'N/A'));
+    expect(result?.items[0]?.unit).toBe('g');
+  });
+});
