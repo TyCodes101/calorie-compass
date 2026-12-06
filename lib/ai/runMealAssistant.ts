@@ -59,6 +59,7 @@ import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { gramsNameProteinLine, labelRungs, rungOf } from '@/lib/nutrition/trust/sourceLadder';
+import { applyCountCorrection, applyStatedProteinLine, parseCountOnlyCorrection, parseSizeOnlyCorrection, withSize } from '@/lib/ai/mealContract';
 
 const greetingRegex = /^(?:hi|hello|hey|yo|sup|good morning|good afternoon|good evening)\b/i;
 const continuationRegex = /^(?:and|also|plus|with|anyway|wait(?:\s+also)?|i also had|and i had|also add|throw in|add)\b/i;
@@ -7423,6 +7424,79 @@ function applySubwayLengthCorrection(items: ParsedFoodItem[], target: SubwayServ
   ];
 }
 
+/** "make that 2", "i had 2 of those actually", "double it": only the count changes, on the same item. */
+function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItems: ParsedFoodItem[]): MealAssistantResponse | null {
+  const correction = parseCountOnlyCorrection(input.message);
+  const index = currentItems.length - 1;
+  const targetItem = currentItems[index];
+  if (!correction || !targetItem || currentItems.length !== 1) return null;
+  const updated = applyCountCorrection(targetItem, correction);
+  if (!updated) return null;
+  const nextItems = currentItems.map((item, position) => (position === index ? updated : item));
+  const nextState: MealAssistantState = {
+    ...input.state,
+    currentMealItems: nextItems,
+    userCorrections: [...input.state.userCorrections, input.message],
+    currentMealText: buildMealTextFromItems(nextItems),
+    confidenceScore: getConfidenceScore(nextItems),
+    saved: false,
+    pendingClarification: null,
+    lastAssistantQuestion: null,
+  };
+  return buildDirectResponse({
+    intent: 'quantity_change',
+    assistantReply: 'factor' in correction
+      ? `${correction.factor === 2 ? 'Doubled' : correction.factor === 3 ? 'Tripled' : 'Updated'} that to ${formatParsedItemLabel(updated)}. About ${Math.round(sumTotals(nextItems).calories)} calories total.`
+      : [
+        `Updated that to ${formatParsedItemLabel(updated)}. About ${Math.round(sumTotals(nextItems).calories)} calories total.`,
+        `Got it, ${formatParsedItemLabel(updated)} now. That's about ${Math.round(sumTotals(nextItems).calories)} calories.`,
+        `Changed it to ${formatParsedItemLabel(updated)}, about ${Math.round(sumTotals(nextItems).calories)} calories total.`,
+      ].find((reply) => !(input.state.lastAssistantReply ?? '').startsWith(reply.split(' ').slice(0, 2).join(' '))) ?? `Updated that to ${formatParsedItemLabel(updated)}.`,
+    nextState,
+    message: input.message,
+  });
+}
+
+/** "large fries" then "it was a small actually": only the size changes, on the same item. */
+async function buildSizeOnlyCorrectionReply(
+  input: MealAssistantRunInput,
+  currentItems: ParsedFoodItem[],
+  targetIndex: number,
+  resolveItemNutrition: NutritionResolver,
+): Promise<MealAssistantResponse | null> {
+  const correctedSize = parseSizeOnlyCorrection(input.message);
+  const index = targetIndex >= 0 ? targetIndex : currentItems.length - 1;
+  const targetItem = currentItems[index];
+  if (!correctedSize || !targetItem) return null;
+  const replacementItems = await resolveFoodTextForMealMutation({
+    foodText: withSize(targetItem.food_name, correctedSize),
+    state: input.state,
+    resolveItemNutrition,
+    action: 'replace',
+  });
+  const replacement = replacementItems.length === 1 ? replacementItems[0]! : null;
+  // Only a record that carries the new size; otherwise the usual correction path handles it.
+  const sizeWord = withSize('', correctedSize).trim().split(' ')[0]!;
+  if (!replacement || replacement.calories <= 0 || !new RegExp(`\\b${sizeWord}\\b`, 'i').test(`${replacement.food_name} ${replacement.unit}`)) return null;
+  const nextItems = currentItems.map((item, position) => (position === index ? replacement : item));
+  const nextState: MealAssistantState = {
+    ...input.state,
+    currentMealItems: nextItems,
+    userCorrections: [...input.state.userCorrections, input.message],
+    currentMealText: buildMealTextFromItems(nextItems),
+    confidenceScore: getConfidenceScore(nextItems),
+    saved: false,
+    pendingClarification: null,
+    lastAssistantQuestion: null,
+  };
+  return buildDirectResponse({
+    intent: 'correction',
+    assistantReply: `Got it, I changed that to ${formatParsedItemLabel(replacement)}. About ${Math.round(sumTotals(nextItems).calories)} calories total.`,
+    nextState,
+    message: input.message,
+  });
+}
+
 async function buildAdaptiveMealMutationReply(
   input: MealAssistantRunInput,
   resolveItemNutrition: NutritionResolver,
@@ -7485,6 +7559,9 @@ async function buildAdaptiveMealMutationReply(
       });
     }
   }
+
+  const sizeCorrection = await buildSizeOnlyCorrectionReply(input, currentItems, targetIndex, resolveItemNutrition);
+  if (sizeCorrection) return sizeCorrection;
 
   const swapReplacement = parseSwapReplacement(input.message);
   if (swapReplacement) {
@@ -10568,6 +10645,19 @@ async function resolveAssistantItemsWithClarification(
 
   const prepared = prepareItemsForLookup(safeItems, message, resolveItemNutrition.learnedFoods);
   safeItems = prepared.items;
+  // A stated protein line ("the 42 gram fairlife") names the product before lookup.
+  const lined = safeItems.map((item) => applyStatedProteinLine(item, message));
+  if (lined.some((item, index) => item !== safeItems[index])) {
+    lined.forEach((item, index) => {
+      const original = safeItems[index]!;
+      if (item === original) return;
+      const learned = prepared.learned.get(original);
+      if (learned) prepared.learned.set(item, learned);
+      const note = prepared.notes.get(original);
+      if (note) prepared.notes.set(item, note);
+    });
+    safeItems = lined;
+  }
 
   // Look every item up concurrently, then apply the same per-item rules in the original order.
   const responses = await mapInOrderWithConcurrency(safeItems, ITEM_LOOKUP_CONCURRENCY, async (item) => {
@@ -11438,6 +11528,16 @@ export async function runMealAssistant(
         context,
       }), workingInput, context);
     }
+  }
+
+  if (state.currentMealItems.length === 1 && !state.saved && parseCountOnlyCorrection(workingInput.message)) {
+    const countCorrection = buildCountOnlyCorrectionReply(statefulWorkingInput, state.currentMealItems);
+    if (countCorrection) return finalizeResponse(countCorrection, workingInput, context);
+  }
+
+  if (state.currentMealItems.length && !state.saved && parseSizeOnlyCorrection(workingInput.message)) {
+    const sizeCorrection = await buildSizeOnlyCorrectionReply(statefulWorkingInput, state.currentMealItems, state.currentMealItems.length - 1, resolveItemNutrition);
+    if (sizeCorrection) return finalizeResponse(sizeCorrection, workingInput, context);
   }
 
   if (state.currentMealItems.length && !state.saved) {
