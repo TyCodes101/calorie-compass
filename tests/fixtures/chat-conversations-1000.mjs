@@ -43,7 +43,7 @@ function mulberry32(seed) {
 const GENERIC = [
   { id: 'egg', re: 'egg', nouns: [['egg', 'eggs'], ['large egg', 'large eggs'], ['hard boiled egg', 'hard boiled eggs']], units: { each: { kcal: 72, q: [1, 2, 3, 4, 6] } }, src: 'USDA egg, whole, large 50 g = 72', not: 'egg ?roll|eggplant|egg ?nog' },
   { id: 'scrambled', re: 'egg', nouns: [['scrambled egg', 'scrambled eggs']], units: { each: { kcal: 91, q: [2, 3, 4] } }, src: 'USDA egg, scrambled, 1 large = 91', tol: 0.3 },
-  { id: 'eggwhite', re: 'egg,? whites?', nouns: [['egg white', 'egg whites']], units: { each: { kcal: 17, q: [3, 4, 6] }, cup: { kcal: 126, q: [0.5, 1] } }, src: 'USDA egg white, raw, 1 large = 17; 1 cup = 126', mass: 'liquid egg whites' },
+  { id: 'eggwhite', re: 'egg,? white', nouns: [['egg white', 'egg whites']], units: { each: { kcal: 17, q: [3, 4, 6] }, cup: { kcal: 126, q: [0.5, 1] } }, src: 'USDA egg white, raw, 1 large = 17; 1 cup = 126', mass: 'liquid egg whites' },
   { id: 'banana', re: 'banana', nouns: [['banana', 'bananas'], ['medium banana', 'medium bananas']], units: { each: { kcal: 105, q: [0.5, 1, 2] } }, src: 'USDA banana, raw, medium 118 g = 105', not: 'banana (bread|split|pudding|muffin|pepper)' },
   { id: 'apple', re: 'apple', nouns: [['apple', 'apples'], ['medium apple', 'medium apples']], units: { each: { kcal: 95, q: [1, 2] } }, src: 'USDA apple, raw, medium 182 g = 95', not: 'apple ?(pie|juice|sauce|crisp|jacks)|pineapple' },
   { id: 'orange', re: 'orange', nouns: [['orange', 'oranges'], ['navel orange', 'navel oranges']], units: { each: { kcal: 62, q: [1, 2] } }, src: 'USDA orange, raw, medium 131 g = 62', not: 'orange (juice|chicken|soda)|fanta' },
@@ -80,7 +80,7 @@ const GENERIC = [
   { id: 'hummus', re: 'hummus', nouns: ['hummus'], units: { tbsp: { kcal: 35, q: [2, 4] } }, src: 'LABEL Sabra classic 2 tbsp = 70 (USDA commercial 1 tbsp = 25)', tol: 0.35 },
   { id: 'oj', re: 'orange juice|juice', nouns: ['orange juice', 'oj'], units: { cup: { kcal: 112, q: [1] }, floz: { kcal: 14, q: [8, 12] } }, src: 'USDA orange juice, raw: 1 cup 248 g = 112', tol: 0.25 },
   { id: 'coffee', re: 'coffee', nouns: ['black coffee'], units: { cup: { kcal: 2, q: [1, 2] } }, src: 'USDA coffee, brewed: 1 cup = 2', abs: 10, not: 'cream|latte|mocha|frapp' },
-  { id: 'popcorn', re: 'popcorn', nouns: ['air popped popcorn', 'plain air-popped popcorn'], units: { cup: { kcal: 31, q: [2, 3] } }, src: 'USDA popcorn, air-popped: 1 cup 8 g = 31', tol: 0.35, not: 'kettle|caramel|butter|movie' },
+  { id: 'popcorn', re: 'popcorn', nouns: ['air popped popcorn', 'plain air-popped popcorn'], units: { cup: { kcal: 31, q: [2, 3] } }, src: 'USDA popcorn, air-popped: 1 cup 8 g = 31', tol: 0.35, not: 'kettle|caramel|buttered|movie|microwave' },
   { id: 'tuna', re: 'tuna', nouns: [['can of tuna in water', 'cans of tuna in water']], units: { each: { kcal: 120, q: [1] } }, src: 'LABEL StarKist chunk light in water 5 oz can = 2.5 servings x 50 = 120 (USDA drained 116/100 g)', tol: 0.45, not: 'salad|roll|melt|casserole' },
   { id: 'deliturkey', re: 'turkey', nouns: [['slice of deli turkey', 'slices of deli turkey']], units: { each: { kcal: 28, q: [2, 3, 4, 6] } }, src: 'USDA turkey breast, deli sliced: 1 oz slice 28 g = 29', tol: 0.4 },
   { id: 'stringcheese', re: 'string cheese|mozzarella', nouns: [['string cheese', 'string cheeses'], ['mozzarella string cheese stick', 'mozzarella string cheese sticks']], units: { each: { kcal: 80, q: [1, 2] } }, src: 'LABEL Frigo/Sargento part-skim mozzarella stick 28 g = 80', tol: 0.15 },
@@ -208,7 +208,7 @@ const LOOKALIKES = [
   { says: ['hot chocolate', 'mug of hot cocoa made with milk'], re: 'hot (chocolate|cocoa)|cocoa', min: 150, max: 330, not: 'hot dog', src: 'USDA hot chocolate made with milk: 1 cup = 192' },
   { says: ['sweet potato fries side', 'small order of sweet potato fries'], re: 'sweet potato fr', min: 200, max: 450, not: 'baked|sweet potato, cooked', src: 'USDA sweet potato fries, restaurant: 1 small order 113 g = 260-340' },
   { says: ['potato salad, 1 cup', 'cup of potato salad'], re: 'potato salad', min: 280, max: 400, not: '^potato$|baked potato', src: 'USDA potato salad, home-prepared: 1 cup 250 g = 358' },
-  { says: ['tuna salad sandwich', 'tuna salad on white bread'], re: 'tuna', min: 300, max: 600, not: 'can of tuna$|tuna, canned', extraRe: 'bread', src: 'USDA sandwich, tuna salad: 1 sandwich = 380-450' },
+  { says: ['tuna salad sandwich', 'tuna salad on white bread'], re: 'tuna', min: 300, max: 600, allowExtraRe: 'bread|toast', not: 'can of tuna$|tuna, canned', src: 'USDA sandwich, tuna salad: 1 sandwich = 380-450' },
   { says: ['peach rings', 'handful of peach rings candy'], re: 'peach ring|gummy|candy', min: 100, max: 300, not: '^peach$|peaches, raw', src: 'LABEL Black Forest peach rings 40 g = 130' },
   { says: ['swedish fish', 'bag of swedish fish'], re: 'swedish fish|candy|gumm', min: 100, max: 250, not: 'salmon|cod|tilapia|herring', src: 'LABEL Swedish Fish 2 oz bag = 200' },
   { says: ['goldfish crackers', 'handful of goldfish crackers'], re: 'goldfish', min: 70, max: 300, not: 'salmon|cod|tilapia|fish fillet', src: 'LABEL Goldfish 1 oz = 140' },
@@ -516,7 +516,7 @@ function buildCorpus() {
   });
 
   // Look-alikes.
-  for (const l of LOOKALIKES) for (const say of l.says) add('lookalike', [logTurn(say, [{ re: l.re, min: l.min, max: l.max, not: l.not, ref: Math.round((l.min + l.max) / 2), src: l.src }], l.extraRe ? { allowExtraRe: l.extraRe } : undefined)]);
+  for (const l of LOOKALIKES) for (const say of l.says) add('lookalike', [logTurn(say, [{ re: l.re, min: l.min, max: l.max, not: l.not, ref: Math.round((l.min + l.max) / 2), src: l.src }], l.allowExtraRe ? { allowExtraRe: l.allowExtraRe, total: [l.min, l.max] } : {})]);
 
   // Big multi-item meals.
   const joiners = [', ', ' and ', ' + ', ' with ', ', and '];
@@ -649,7 +649,8 @@ function impossible(it) {
   const kcal = Number(it.calories || 0);
   const macro = 4 * Number(it.protein || 0) + 4 * Number(it.carbs || 0) + 9 * Number(it.fat || 0);
   if (macro < 40) return false;
-  return kcal + 10 < macro * 0.8 || 4 * Number(it.protein || 0) > kcal + 5;
+  // 0.75, not 0.8: high-fiber labels (Quest: 190 kcal, 21p/22c/8f) count fiber in carbs.
+  return kcal + 10 < macro * 0.75 || 4 * Number(it.protein || 0) > kcal + 5;
 }
 
 // Codes that make a turn "confidently wrong": something the person sees as trustworthy is wrong.
