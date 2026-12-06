@@ -4110,11 +4110,13 @@ const chipotleProteins: Array<{ label: string; pattern: RegExp; doubled: (text: 
   doubled: (text: string) => new RegExp(`\\b(?:double|extra)\\s+(?:the\\s+)?${word as string}\\b|\\b${word as string}\\s+(?:double|extra)\\b`).test(text),
   values: values as ChipotleNutrition,
 }));
+const chipotleExcludedPattern = /\b(?:no|without|hold the|minus|skip the|skip|instead of)\s+(?:the\s+|any\s+)?(?:sour cream|fajita (?:veggies|vegetables)|(?:white|brown) rice|(?:black|pinto) beans|(?:corn|green|red|hot|mild|medium|tomatillo(?: green| red)?) salsa|queso blanco|[a-z]+)\b/g;
 // Proteins this table has no official numbers for: never build a Verified total around them.
 const chipotleUnknownProteinPattern = /\b(?:al pastor|pastor|shrimp|brisket|fish|pork belly|chorizo|veggie bowl|plant based|plant-based|honey chicken|smoked brisket)\b/;
 
 function detectChipotleBowlEstimate(message: string): ParsedFoodItem | null {
-  const normalized = normalizeText(message);
+  // "no steak", "without sour cream", "hold the rice": left out, so never counted.
+  const normalized = normalizeText(message).replace(chipotleExcludedPattern, ' ');
   if (!/\bchipotle\b/.test(normalized)) {
     return null;
   }
@@ -4174,7 +4176,8 @@ function detectChipotleBowlEstimate(message: string): ParsedFoodItem | null {
     add(doubled ? `double ${entry.label}` : entry.label, entry.values, doubled ? 2 : splitProteins ? 0.5 : 1);
   }
 
-  if (hasBowl && hasProteinComponent && !hasBaseComponent && !isBurrito && !isTacos) {
+  // A bowl comes with rice and beans; a salad and a burrito only have what was said.
+  if (/\bbowl\b/.test(normalized) && hasProteinComponent && !hasBaseComponent && !isBurrito && !isTacos) {
     add('white rice', chipotleWhiteRice);
     add('black beans', chipotleBlackBeans);
   }
@@ -4194,6 +4197,28 @@ function detectChipotleBowlEstimate(message: string): ParsedFoodItem | null {
   if (/\bguac(?:amole)?\b/.test(normalized) && !/\bchips?\b/.test(normalized)) add('guacamole', { calories: 230, protein: 2, carbs: 8, fat: 22, fiber: 6, sodium: 370 });
   if (/\b(?:vinaigrette|dressing)\b/.test(normalized)) add('vinaigrette', { calories: 220, protein: 1, carbs: 18, fat: 16, fiber: 1, sugar: 12, sodium: 850 });
   if (/\b(?:extra\s+)?sauce\b/.test(normalized)) add('sauce', { calories: 50, protein: 0, carbs: 6, fat: 2, sugar: 2, sodium: 220 });
+
+  // A burrito with no fillings named is more than its tortilla: estimate a typical one instead.
+  if (isBurrito && components.length === 1) {
+    return makeGenericEstimate(
+      {
+        key: 'chipotle burrito',
+        label: 'Chipotle burrito',
+        quantity: 1,
+        unit: 'burrito',
+        calories: 975,
+        protein: 56,
+        carbs: 115,
+        fat: 30,
+        fiber: 11,
+        sugar: 1,
+        sodium: 1990,
+        sourceName: 'Chipotle burrito fallback estimate',
+        notes: 'Estimate for a typical Chipotle burrito (rice, beans, chicken, salsa, cheese) because the fillings were not listed.',
+      },
+      message,
+    );
+  }
 
   if (components.length < 1) {
     if (/\bchipotle\b/.test(normalized) && /\bbowl\b/.test(normalized)) {
@@ -4684,7 +4709,8 @@ function hardenResolvedItems(args: { message: string; resolvedItems: ParsedFoodI
   const chipotleEstimate = detectChipotleBowlEstimate(message);
   const knownEstimates = detectKnownFoodEstimates(message);
   if (chipotleEstimate && (resolvedItems.length !== 1 || !/\bchipotle\b/i.test(resolvedItems[0]?.food_name ?? ''))) {
-    const nextItems = [chipotleEstimate];
+    // The bowl replaces the resolved parts, but a side ordered on its own stays.
+    const nextItems = [chipotleEstimate, ...resolvedItems.filter((item) => !/\bchipotle\b.*\bbowl\b|\bbowl\b.*\bchipotle\b/i.test(item.food_name) && isSeparateChipotleSide(item, message))];
     for (const estimate of knownEstimates) {
       if (/\bchipotle\b/i.test(estimate.food_name) && /\bbowl\b/i.test(estimate.food_name)) {
         continue;
@@ -4808,15 +4834,29 @@ function chipotleBuildWords(text: string) {
     .filter((word) => !chipotleBuildFillerWords.has(word));
 }
 
+/** Food words the person ordered as a separate side ("plus a side of chicken" -> chicken). */
+function chipotleSideWords(message: string) {
+  return new Set(
+    [...normalizeFoodText(message).matchAll(/\b(?:side of|separate(?: side of)?|on the side|extra side of)\s+((?:[a-z]+\s*){1,3})/g)]
+      .flatMap((match) => chipotleBuildWords(match[1] ?? '').slice(0, 2)),
+  );
+}
+
+function isSeparateChipotleSide(item: { food_name: string }, message: string) {
+  if (/\bside\b/i.test(item.food_name)) return true;
+  const sideWords = chipotleSideWords(message);
+  return chipotleBuildWords(item.food_name).some((word) => sideWords.has(word));
+}
+
+function isChipotleBuildName(name: string) {
+  return /^chipotle (?:bowl|burrito|\d+ tacos) with\b|^chipotle \w+(?: \w+)? bowl$/i.test(name.trim());
+}
+
 /**
  * A Chipotle bowl or burrito built from its components already counts every listed topping. Another
  * item that is only one of those toppings ("Chicken", "Chipotle guacamole") is the same food logged
  * twice, so drop it. Only when the current message names Chipotle and a bowl or burrito.
  */
-function isChipotleBuildName(name: string) {
-  return /^chipotle (?:bowl|burrito|\d+ tacos) with\b|^chipotle \w+(?: \w+)? bowl$/i.test(name.trim());
-}
-
 function dropItemsInsideChipotleBuild<T extends { food_name: string }>(items: T[], message: string): T[] {
   const normalizedMessage = normalizeFoodText(message);
   if (!/\bchipotle\b/.test(normalizedMessage) || !/\b(?:bowl|burrito|salad|tacos?)\b/.test(normalizedMessage)) {
@@ -4829,6 +4869,10 @@ function dropItemsInsideChipotleBuild<T extends { food_name: string }>(items: T[
   const buildWords = new Set(chipotleBuildWords(build.food_name).filter((word) => !['bowl', 'burrito', 'tacos'].includes(word)));
   return items.filter((item) => {
     if (item === build) {
+      return true;
+    }
+    // "plus a separate side of chicken": a side the person ordered on its own is not a duplicate.
+    if (isSeparateChipotleSide(item, message)) {
       return true;
     }
     const words = chipotleBuildWords(item.food_name).filter((word) => !['taco', 'tacos'].includes(word));
