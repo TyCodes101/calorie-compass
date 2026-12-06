@@ -4014,7 +4014,7 @@ function detectKnownFoodEstimates(message: string): ParsedFoodItem[] {
     );
   }
 
-  return sortKnownEstimateItems(dedupeParsedItems(items), message);
+  return sortKnownEstimateItems(dropItemsInsideChipotleBuild(dedupeParsedItems(items), message), message);
 }
 
 function resolvePizzaClarificationEstimate(message: string, state: MealAssistantState): ParsedFoodItem[] {
@@ -4080,15 +4080,51 @@ function resolvePizzaClarificationEstimate(message: string, state: MealAssistant
   ];
 }
 
+type ChipotleNutrition = { calories: number; protein: number; carbs: number; fat: number; fiber?: number; sugar?: number; sodium?: number };
+
+// Chipotle US nutrition facts (chipotle.com nutrition PDF), 4 oz protein portions.
+const chipotleWhiteRice: ChipotleNutrition = { calories: 210, protein: 4, carbs: 40, fat: 4, fiber: 1, sodium: 350 };
+const chipotleBlackBeans: ChipotleNutrition = { calories: 130, protein: 8, carbs: 22, fat: 1.5, fiber: 8, sodium: 210 };
+const chipotleProteins: Array<{ label: string; pattern: RegExp; doubled: (text: string) => boolean; values: ChipotleNutrition }> = [
+  ['chicken', 'chicken', { calories: 180, protein: 32, carbs: 0, fat: 7, sodium: 310 }],
+  ['steak', 'steak', { calories: 150, protein: 21, carbs: 1, fat: 6, fiber: 1, sodium: 330 }],
+  ['carnitas', 'carnitas?', { calories: 210, protein: 23, carbs: 0, fat: 12, sodium: 450 }],
+  ['barbacoa', 'barbacoa', { calories: 170, protein: 24, carbs: 2, fat: 7, fiber: 1, sodium: 530 }],
+  ['sofritas', 'sofritas?', { calories: 150, protein: 8, carbs: 9, fat: 10, fiber: 3, sugar: 5, sodium: 560 }],
+].map(([label, word, values]) => ({
+  label: label as string,
+  pattern: new RegExp(`\\b${word as string}\\b`),
+  doubled: (text: string) => new RegExp(`\\b(?:double|extra)\\s+(?:the\\s+)?${word as string}\\b|\\b${word as string}\\s+(?:double|extra)\\b`).test(text),
+  values: values as ChipotleNutrition,
+}));
+// Proteins this table has no official numbers for: never build a Verified total around them.
+const chipotleUnknownProteinPattern = /\b(?:al pastor|pastor|shrimp|brisket|fish|pork belly|chorizo|veggie bowl|plant based|plant-based|honey chicken|smoked brisket)\b/;
+
 function detectChipotleBowlEstimate(message: string): ParsedFoodItem | null {
   const normalized = normalizeText(message);
   if (!/\bchipotle\b/.test(normalized)) {
     return null;
   }
 
-  const hasBowl = /\bbowl\b/.test(normalized);
+  // Tacos and quesadillas need a shell count and a different build; a burrito is a bowl plus one
+  // flour tortilla. Don't build an official total for an entree or protein this table doesn't know.
+  if (/\b(?:quesadillas?|kids?(?:'s)? meal)\b/.test(normalized)) {
+    return null;
+  }
+  if (chipotleUnknownProteinPattern.test(normalized)) {
+    return null;
+  }
+
+  const hasBowl = /\b(?:bowl|burrito|salad)\b/.test(normalized);
+  const isBurrito = /\bburrito\b/.test(normalized) && !/\bburrito bowl\b/.test(normalized);
+  const isTacos = /\btacos?\b/.test(normalized) && !isBurrito && !/\bbowl\b/.test(normalized);
+  const tacoCountMatch = normalized.match(/\b(\d+|one|two|three|four|five|six)\s+(?:\w+\s+){0,2}tacos?\b/);
+  const tacoCount = isTacos ? (tacoCountMatch ? parseCount(tacoCountMatch[1] ?? '3') : 3) : 0;
+  const crispyShell = /\b(?:crispy|crunchy|hard)(?:\s+corn)?(?:\s+shells?|\s+tacos?)?\b|\bcorn tortillas?\b/.test(normalized);
+  const softShell = /\b(?:soft|flour)(?:\s+flour)?(?:\s+tortillas?|\s+tacos?)?\b/.test(normalized);
   const hasBaseComponent = /\b(?:white rice|brown rice|rice|black beans|pinto beans|beans|fajita(?: veggies| vegetables)?)\b/.test(normalized);
-  const hasProteinComponent = /\b(?:double chicken|chicken)\b/.test(normalized);
+  const proteins = chipotleProteins.filter((protein) => protein.pattern.test(normalized));
+  const hasProteinComponent = proteins.length > 0;
 
   const components: string[] = [];
   let calories = 0;
@@ -4099,39 +4135,51 @@ function detectChipotleBowlEstimate(message: string): ParsedFoodItem | null {
   let sugar = 0;
   let sodium = 0;
 
-  const add = (label: string, values: { calories: number; protein: number; carbs: number; fat: number; fiber?: number; sugar?: number; sodium?: number }) => {
+  const add = (label: string, values: ChipotleNutrition, scale = 1) => {
     components.push(label);
-    calories += values.calories;
-    protein += values.protein;
-    carbs += values.carbs;
-    fat += values.fat;
-    fiber += values.fiber ?? 0;
-    sugar += values.sugar ?? 0;
-    sodium += values.sodium ?? 0;
+    calories += values.calories * scale;
+    protein += values.protein * scale;
+    carbs += values.carbs * scale;
+    fat += values.fat * scale;
+    fiber += (values.fiber ?? 0) * scale;
+    sugar += (values.sugar ?? 0) * scale;
+    sodium += (values.sodium ?? 0) * scale;
   };
 
-  if (/\bwhite rice\b/.test(normalized)) add('white rice', { calories: 210, protein: 4, carbs: 40, fat: 4, fiber: 1, sodium: 350 });
+  if (isBurrito) add('flour tortilla', { calories: 320, protein: 8, carbs: 50, fat: 9, fiber: 3, sodium: 600 });
+  if (isTacos && crispyShell) add('crispy corn tortillas', { calories: 70, protein: 1, carbs: 10, fat: 3, fiber: 1, sodium: 0 }, tacoCount);
+  else if (isTacos) add('flour tortillas', { calories: 80, protein: 2, carbs: 13, fat: 2.5, fiber: 0.5, sodium: 160 }, tacoCount);
+
+  if (/\bwhite rice\b/.test(normalized)) add('white rice', chipotleWhiteRice);
   else if (/\bbrown rice\b/.test(normalized)) add('brown rice', { calories: 210, protein: 4, carbs: 36, fat: 6, fiber: 2, sodium: 190 });
-  else if (/\brice\b/.test(normalized)) add('rice', { calories: 210, protein: 4, carbs: 40, fat: 4, fiber: 1, sodium: 350 });
+  else if (/\brice\b/.test(normalized)) add('rice', chipotleWhiteRice);
 
-  if (/\bdouble chicken\b/.test(normalized)) add('double chicken', { calories: 360, protein: 64, carbs: 0, fat: 14, sodium: 620 });
-  else if (/\bchicken\b/.test(normalized)) add('chicken', { calories: 180, protein: 32, carbs: 0, fat: 7, sodium: 310 });
-
-  if (hasBowl && hasProteinComponent && !hasBaseComponent) {
-    add('white rice', { calories: 210, protein: 4, carbs: 40, fat: 4, fiber: 1, sodium: 350 });
-    add('black beans', { calories: 130, protein: 8, carbs: 22, fat: 1.5, fiber: 8, sodium: 210 });
+  // Chipotle portions two proteins as half of each unless the person asked for double or extra.
+  const splitProteins = proteins.filter((entry) => !entry.doubled(normalized)).length > 1;
+  for (const entry of proteins) {
+    const doubled = entry.doubled(normalized);
+    add(doubled ? `double ${entry.label}` : entry.label, entry.values, doubled ? 2 : splitProteins ? 0.5 : 1);
   }
 
+  if (hasBowl && hasProteinComponent && !hasBaseComponent && !isBurrito && !isTacos) {
+    add('white rice', chipotleWhiteRice);
+    add('black beans', chipotleBlackBeans);
+  }
+
+  if (/\bqueso\b/.test(normalized)) add('queso blanco', { calories: 120, protein: 5, carbs: 4, fat: 9, sugar: 1, sodium: 250 });
   if (/\bcheese\b/.test(normalized)) add('cheese', { calories: 110, protein: 6, carbs: 1, fat: 8, sodium: 190 });
-  if (/\bcorn(?: salsa)?\b/.test(normalized)) add('corn salsa', { calories: 80, protein: 3, carbs: 16, fat: 1.5, fiber: 3, sugar: 4, sodium: 330 });
+  if (/\bcorn(?: salsa)?\b|\bmedium salsa\b/.test(normalized)) add('corn salsa', { calories: 80, protein: 3, carbs: 16, fat: 1.5, fiber: 3, sugar: 4, sodium: 330 });
   if (/\blettuce\b/.test(normalized)) add('lettuce', { calories: 5, protein: 0, carbs: 1, fat: 0, fiber: 1, sodium: 0 });
   if (/\bgreen salsa\b|\btomatillo green\b/.test(normalized)) add('green salsa', { calories: 15, protein: 0, carbs: 4, fat: 0, fiber: 1, sugar: 2, sodium: 260 });
-  if (/\bsalsa\b/.test(normalized) && !/\bcorn salsa\b|\bgreen salsa\b|\btomatillo green\b/.test(normalized)) add('salsa', { calories: 25, protein: 0, carbs: 4, fat: 0, fiber: 1, sugar: 2, sodium: 260 });
-  if (/\bblack beans\b/.test(normalized)) add('black beans', { calories: 130, protein: 8, carbs: 22, fat: 1.5, fiber: 8, sodium: 210 });
+  if (/\b(?:red|hot) salsa\b|\btomatillo red\b/.test(normalized)) add('red salsa', { calories: 30, protein: 0, carbs: 4, fat: 0, fiber: 1, sodium: 500 });
+  if (/\bsalsa\b/.test(normalized) && !/\b(?:corn|green|red|hot|medium) salsa\b|\btomatillo (?:green|red)\b/.test(normalized)) add('salsa', { calories: 25, protein: 0, carbs: 4, fat: 0, fiber: 1, sugar: 2, sodium: 260 });
+  if (/\bblack beans\b/.test(normalized)) add('black beans', chipotleBlackBeans);
   if (/\bpinto beans\b/.test(normalized)) add('pinto beans', { calories: 130, protein: 8, carbs: 21, fat: 1.5, fiber: 8, sodium: 210 });
   if (/\bfajita(?: veggies| vegetables)?\b/.test(normalized)) add('fajita veggies', { calories: 20, protein: 1, carbs: 5, fat: 0, fiber: 2, sodium: 170 });
   if (/\bsour cream\b/.test(normalized)) add('sour cream', { calories: 110, protein: 2, carbs: 2, fat: 9, sodium: 30 });
-  if (/\bguac(?:amole)?\b/.test(normalized)) add('guacamole', { calories: 230, protein: 2, carbs: 8, fat: 22, fiber: 6, sodium: 370 });
+  // "Chips and guac" is its own side item, so the guac isn't counted again inside the bowl.
+  if (/\bguac(?:amole)?\b/.test(normalized) && !/\bchips?\b/.test(normalized)) add('guacamole', { calories: 230, protein: 2, carbs: 8, fat: 22, fiber: 6, sodium: 370 });
+  if (/\b(?:vinaigrette|dressing)\b/.test(normalized)) add('vinaigrette', { calories: 220, protein: 1, carbs: 18, fat: 16, fiber: 1, sugar: 12, sodium: 850 });
   if (/\b(?:extra\s+)?sauce\b/.test(normalized)) add('sauce', { calories: 50, protein: 0, carbs: 6, fat: 2, sugar: 2, sodium: 220 });
 
   if (components.length < 1) {
@@ -4150,7 +4198,6 @@ function detectChipotleBowlEstimate(message: string): ParsedFoodItem | null {
           sugar: 4,
           sodium: 1290,
           sourceName: 'Chipotle bowl fallback estimate',
-          sourceType: 'OFFICIAL_RESTAURANT',
           notes: 'Fallback estimate for a typical Chipotle bowl when the exact ingredients were not specified.',
         },
         message,
@@ -4163,9 +4210,13 @@ function detectChipotleBowlEstimate(message: string): ParsedFoodItem | null {
   return makeGenericEstimate(
     {
       key: 'chipotle bowl',
-      label: components.length === 1 ? `Chipotle ${components[0]} bowl` : `Chipotle bowl with ${components.join(', ')}`,
+      label: isTacos
+        ? `Chipotle ${tacoCount} tacos with ${components.join(', ')}`
+        : isBurrito
+        ? `Chipotle burrito with ${components.filter((component) => component !== 'flour tortilla').join(', ') || 'flour tortilla'}`
+        : components.length === 1 ? `Chipotle ${components[0]} bowl` : `Chipotle bowl with ${components.join(', ')}`,
       quantity: 1,
-      unit: 'bowl',
+      unit: isTacos ? 'order' : isBurrito ? 'burrito' : 'bowl',
       calories,
       protein,
       carbs,
@@ -4174,8 +4225,11 @@ function detectChipotleBowlEstimate(message: string): ParsedFoodItem | null {
       sugar,
       sodium,
       sourceName: 'Chipotle official nutrition',
-      sourceType: 'OFFICIAL_RESTAURANT',
-      notes: 'Built from Chipotle official component nutrition. Adjust if portions or toppings differ.',
+      // Tacos with no shell named could be crispy or soft, so the total is an estimate until they say.
+      ...(isTacos && !crispyShell && !softShell ? {} : { sourceType: 'OFFICIAL_RESTAURANT' as const }),
+      notes: isTacos && !crispyShell && !softShell
+        ? 'Built from Chipotle official component nutrition, assuming soft flour tortillas. Tell me if they were crispy corn.'
+        : 'Built from Chipotle official component nutrition. Adjust if portions or toppings differ.',
     },
     message,
   );
@@ -4534,6 +4588,11 @@ function detectKnownFoodEstimatesWithTrustedRestaurantFallback(message: string, 
     return [];
   }
 
+  // A Chipotle order built from all its listed parts beats a catalog match on one of those parts.
+  if (knownItems.some((item) => isChipotleBuildName(item.food_name))) {
+    return knownItems;
+  }
+
   if (hasRestaurantCue && knownItems.some((item) => item.source_type === 'OFFICIAL_RESTAURANT')) {
     if (!restaurantCue || officialItemsMatchRestaurantCue(knownItems, restaurantCue)) {
       return knownItems;
@@ -4718,9 +4777,59 @@ function hardenResolvedItems(args: { message: string; resolvedItems: ParsedFoodI
   return suppressNearDuplicateResolvedItems(dedupeParsedItems(nextItems), message);
 }
 
+const chipotleBuildFillerWords = new Set([
+  'a', 'an', 'and', 'with', 'of', 'side', 'extra', 'double', 'chipotle', 'mexican', 'grill', 'cilantro', 'lime',
+  'white', 'brown', 'black', 'pinto', 'fresh', 'tomato', 'roasted', 'chili', 'mild', 'medium', 'hot', 'red', 'green',
+  'tomatillo', 'romaine', 'shredded', 'monterey', 'jack', 'grilled', 'adobo', 'braised', 'blanco', 'serving', 'portion',
+  'breast', 'cooked', 'meat', 'boneless', 'skinless', 'chopped', 'diced', 'sliced', 'plain', 'topping', 'scoop',
+]);
+const chipotleBuildAliases: Record<string, string> = {
+  guac: 'guacamole', veggies: 'fajita', vegetables: 'fajita', veggie: 'fajita', bean: 'beans', carnita: 'carnitas', sofrita: 'sofritas',
+};
+
+function chipotleBuildWords(text: string) {
+  return normalizeFoodText(text)
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => chipotleBuildAliases[word] ?? word)
+    .filter((word) => !chipotleBuildFillerWords.has(word));
+}
+
+/**
+ * A Chipotle bowl or burrito built from its components already counts every listed topping. Another
+ * item that is only one of those toppings ("Chicken", "Chipotle guacamole") is the same food logged
+ * twice, so drop it. Only when the current message names Chipotle and a bowl or burrito.
+ */
+function isChipotleBuildName(name: string) {
+  return /^chipotle (?:bowl|burrito|\d+ tacos) with\b|^chipotle \w+(?: \w+)? bowl$/i.test(name.trim());
+}
+
+function dropItemsInsideChipotleBuild<T extends { food_name: string }>(items: T[], message: string): T[] {
+  const normalizedMessage = normalizeFoodText(message);
+  if (!/\bchipotle\b/.test(normalizedMessage) || !/\b(?:bowl|burrito|salad|tacos?)\b/.test(normalizedMessage)) {
+    return items;
+  }
+  const build = items.find((item) => isChipotleBuildName(item.food_name));
+  if (!build) {
+    return items;
+  }
+  const buildWords = new Set(chipotleBuildWords(build.food_name).filter((word) => !['bowl', 'burrito', 'tacos'].includes(word)));
+  return items.filter((item) => {
+    if (item === build) {
+      return true;
+    }
+    const words = chipotleBuildWords(item.food_name).filter((word) => !['taco', 'tacos'].includes(word));
+    if (!words.length) {
+      // A bare "Taco" next to a Chipotle taco order is the same tacos again.
+      return !(/\btacos?\b/i.test(item.food_name) && /\btacos with\b/i.test(build.food_name));
+    }
+    return !words.every((word) => buildWords.has(word));
+  });
+}
+
 function suppressNearDuplicateResolvedItems(items: ParsedFoodItem[], message: string) {
   const normalizedMessage = normalizeFoodText(message);
-  let nextItems = [...items];
+  let nextItems = dropItemsInsideChipotleBuild([...items], message);
 
   if (/\bquest\b/.test(normalizedMessage) && /\bcookie\b/.test(normalizedMessage) && !/\bbars?\b/.test(normalizedMessage)) {
     const hasQuestCookie = nextItems.some((item) => /\bquest\b/i.test(item.food_name) && /\bcookie\b/i.test(item.food_name));

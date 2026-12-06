@@ -503,6 +503,12 @@ function matchRestaurantSegment(segment: string, brand: Exclude<KnownRestaurantB
     return matchedItems;
   }
 
+  // A Chipotle bowl, burrito or taco order is built from its parts. A best-name match on the whole
+  // order picks one random component ("a chipotle bowl" -> Chipotle steak), so don't guess one.
+  if (brand === 'Chipotle' && /\b(?:bowls?|burritos?|tacos?|salads?|quesadillas?)\b/.test(segment)) {
+    return [];
+  }
+
   return matchRestaurantAlias(segment, brand, factor);
 }
 
