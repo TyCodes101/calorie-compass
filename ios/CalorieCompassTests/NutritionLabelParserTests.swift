@@ -207,6 +207,59 @@ final class NutritionLabelParserTests: XCTestCase {
         XCTAssertEqual(NutritionLabelForm(reading: reading, name: "Biscuits").issues, [])
     }
 
+    func testTwoColumnLabelUsesThePerServingColumn() {
+        let reading = NutritionLabelParser.parse(lines: [
+            "Nutrition Information",
+            "Serving size 250 ml",
+            "Per 100 ml Per serving (250 ml)",
+            "Energy 185 kJ / 44 kcal 463 kJ / 110 kcal",
+            "Fat 0 g 0 g",
+            "of which saturates 0 g 0 g",
+            "Carbohydrate 10 g 25 g",
+            "of which sugars 10 g 25 g",
+            "Protein 0.4 g 1 g",
+            "Salt 0.02 g 0.05 g",
+        ])
+        XCTAssertEqual(reading.servingSizeText, "250 ml")
+        XCTAssertEqual(reading.servingWeight, 250)
+        XCTAssertEqual(reading.calories, 110)
+        XCTAssertEqual(reading.totalCarbs, 25)
+        XCTAssertEqual(reading.totalSugars, 25)
+        XCTAssertEqual(reading.protein, 1)
+        XCTAssertEqual(reading.sodiumMg, 20)
+        XCTAssertEqual(NutritionLabelForm(reading: reading, name: "Juice").issues, [])
+    }
+
+    func testTwoColumnHeaderGivesTheServingWeight() {
+        let reading = NutritionLabelParser.parse(lines: [
+            "Typical values Per 100g Per 30g serving",
+            "Energy 1590kJ / 378kcal 477kJ / 113kcal",
+            "Fat 6.0g 1.8g",
+            "Carbohydrate 66g 20g",
+            "Fibre 8.0g 2.4g",
+            "Protein 11g 3.3g",
+        ])
+        XCTAssertEqual(reading.servingWeight, 30)
+        XCTAssertEqual(reading.calories, 113)
+        XCTAssertEqual(reading.totalFat, 1.8)
+        XCTAssertEqual(reading.protein, 3.3)
+    }
+
+    func testPer100OnlyNumbersAreNeverLoggedAsOnePrintedServing() {
+        let reading = NutritionLabelParser.parse(lines: [
+            "Serving size 250 ml",
+            "Per 100 ml",
+            "Energy 185 kJ / 44 kcal",
+            "Fat 0 g",
+            "Carbohydrate 10 g",
+            "Protein 0.4 g",
+        ])
+        XCTAssertEqual(reading.calories, 44)
+        XCTAssertEqual(reading.servingSizeText, "100 ml")
+        XCTAssertEqual(reading.servingWeight, 100)
+        XCTAssertTrue(reading.servingIsMilliliters)
+    }
+
     func testCaloriesPrintedOnTheRowBelowTheWord() {
         let reading = NutritionLabelParser.parse(lines: [
             "Serving size 2/3 cup (55g)",
@@ -373,6 +426,21 @@ final class NutritionLabelParserTests: XCTestCase {
         XCTAssertEqual(Set(form.missingFields), [.calories, .fat, .carbs, .protein])
         form.calories = "abc"
         XCTAssertTrue(form.unreadableFields.contains(.calories))
+    }
+
+    func testEmptyServingsEatenIsReported() {
+        var form = NutritionLabelForm(reading: NutritionLabelParser.parse(lines: cerealLabel), name: "Cheerios")
+        form.servingsEaten = ""
+        XCTAssertNil(form.values)
+        XCTAssertTrue(form.issues.contains { $0.field == .servingsEaten && $0.severity == .blocking })
+    }
+
+    func testMisreadAddedSugarsBlockOnTheirOwnField() {
+        var lines = cerealLabel
+        lines[lines.firstIndex(of: "Includes 2g Added Sugars 4%")!] = "Includes 29 Added Sugars 4%"
+        let form = NutritionLabelForm(reading: NutritionLabelParser.parse(lines: lines), name: "Cheerios")
+        XCTAssertEqual(form.addedSugars, "29")
+        XCTAssertTrue(form.issues.contains { $0.field == .addedSugars && $0.severity == .blocking })
     }
 
     func testFormAcceptsFractionsAndUnits() {
