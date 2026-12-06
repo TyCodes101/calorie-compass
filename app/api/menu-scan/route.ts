@@ -13,6 +13,8 @@ import { bodyErrorResponse, boundedJson } from '@/lib/rate-limit/body';
 import { limits } from '@/lib/rate-limit/config';
 import { aiLogIdentity, guardRoute } from '@/lib/rate-limit/route';
 import { finalizeFoodItem } from '@/lib/nutrition/trust/finalize';
+import { applyHotfixToItem } from '@/lib/nutrition/trust/hotfixes';
+import { loadFoodHotfixes } from '@/lib/nutrition/trust/hotfixStore';
 
 export const maxDuration = 60;
 
@@ -72,11 +74,12 @@ export async function POST(request: Request) {
       budgetKnown: Boolean(remaining),
     });
 
+    const hotfixes = await loadFoodHotfixes();
     const response: MenuScanResponse = {
       restaurant,
       matchedChain: chain,
       remaining,
-      dishes: ranked.map((dish) => ({ ...dish, reviewItem: finalizeFoodItem(dish.reviewItem) })),
+      dishes: ranked.map((dish) => ({ ...dish, reviewItem: applyHotfixToItem(finalizeFoodItem(dish.reviewItem), hotfixes) })),
       notice: chain
         ? `Dishes marked Verified use ${chain}'s published nutrition. Everything else is an AI estimate from the menu, so check portions in review.`
         : 'These are AI estimates from the menu text. Restaurant portions vary, so check each one in review before saving.',
