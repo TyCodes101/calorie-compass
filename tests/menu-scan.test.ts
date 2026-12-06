@@ -155,6 +155,13 @@ describe('menu nutrition', () => {
     expect(salad).toMatchObject({ calories: 450 });
   });
 
+  it('does not add oil again when the menu already lists the fat', () => {
+    const menu = parseMenuModelOutput(menuJson([
+      { ...dish('Shrimp Scampi', 700, 30, 60, 35), description: 'shrimp sautéed in garlic butter', estimate: { kcal: 700, proteinG: 30, carbsG: 60, fatG: 35, portion: '1 plate with linguine' } },
+    ], "Joe's Bistro"));
+    expect(resolveMenuNutrition(menu).dishes[0]).toMatchObject({ calories: 700, fat: 35 });
+  });
+
   it('uses the user hint when the menu does not show a name', () => {
     const menu = parseMenuModelOutput(menuJson([dish('Big Mac', 560, 24, 44, 31)]));
     expect(resolveMenuNutrition(menu, 'mcdonalds').chain).toBe("McDonald's");

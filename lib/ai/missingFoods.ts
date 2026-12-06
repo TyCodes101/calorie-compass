@@ -25,7 +25,13 @@ const stopWords = new Set([
   'small', 'medium', 'large', 'big', 'bowl', 'plate', 'glass', 'can', 'bottle', 'bag', 'pack', 'serving', 'servings',
   'cooked', 'plain', 'fresh', 'raw', 'lean', 'whole', 'about', 'around', 'like', 'just', 'also', 'then', 'today', 'lunch',
   'dinner', 'breakfast', 'snack',
+  // Nutrition notes about a food, not foods: "a banana, 105 calories", "shake, 30g protein".
+  'calories', 'calorie', 'cal', 'cals', 'kcal', 'kcals', 'protein', 'carbs', 'carb', 'fat', 'fats', 'fiber', 'sodium', 'macros',
 ]);
+
+/** Only a turn that logs food can miss one: removals, edits and questions name foods on purpose. */
+const loggingIntents = new Set(['new_food_item', 'add_to_current_meal', 'clarification_answer', 'start_new_meal', 'unknown']);
+const editOrQuestion = /\b(?:remove|delete|take (?:off|out)|drop|change|swap|replace|update|make (?:it|that|them)|instead of|how (?:many|much)|what|which|should|could|can i|is (?:it|that|there))\b|\?/i;
 
 function words(text: string) {
   return text.toLowerCase().replace(/[’']s\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
@@ -56,13 +62,17 @@ export function findMissingFoods(message: string, itemTexts: string[]): string[]
   if (parts.length < 2) return [];
   const covered = words(itemTexts.join(' ')).map(stem);
   const coveredCompact = covered.join('');
-  return parts.filter((part) => {
+  return parts.filter((part, index) => {
     const content = words(part).filter((word) => word.length >= 3 && !stopWords.has(word) && !/^\d/.test(word));
-    if (!content.length || content.every((word) => restatementWords.has(word))) return false;
+    if (!content.length) return false;
+    // "nutter butters, 2 cookies" or "wings, 6 of them" restate the food before them, which had no amount;
+    // "a banana and two cookies" lists a second food.
+    const previous = parts[index - 1];
+    if (content.every((word) => restatementWords.has(word)) && (!previous || !amountCue.test(previous))) return false;
     if (!amountCue.test(part) && content.length < 2) return false;
     // Covered when any of its food words is in a logged item ("cooked shrimp" -> "Shrimp, cooked").
     return !content.some((word) => {
-      const forms = [stem(word), ...(sameFood[stem(word)] ?? sameFood[word] ?? [])];
+      const forms = [stem(word), ...(sameFood[word] ?? sameFood[stem(word)] ?? sameFood[word.replace(/s$/, '')] ?? [])];
       if (forms.some((form) => covered.includes(form))) return true;
       if (word.length >= 5 && coveredCompact.includes(stem(word))) return true;
       // "nugget" inside "mcnuggets", "strawberr" inside "strawberries".
@@ -79,6 +89,7 @@ function listNames(parts: string[]) {
 export function noteMissingFoods(response: MealAssistantResponse, message: string): MealAssistantResponse {
   const items = response.meal?.items ?? [];
   if (!items.length || response.next_state.pendingClarification) return response;
+  if (!loggingIntents.has(response.intent) || editOrQuestion.test(message)) return response;
   // Only the item's own name and the words it was parsed from; original_user_text can be the whole message.
   const missing = findMissingFoods(message, items.map((item) => [item.food_name, item.userTextSpan !== message ? item.userTextSpan : null].filter(Boolean).join(' ')));
   if (!missing.length) return response;

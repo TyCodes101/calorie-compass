@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { findMissingFoods } from '@/lib/ai/missingFoods';
+import { findMissingFoods, noteMissingFoods } from '@/lib/ai/missingFoods';
 import { chatConversations } from './fixtures/chat-conversations-1000.mjs';
 
 describe('findMissingFoods', () => {
@@ -42,5 +42,31 @@ describe('findMissingFoods', () => {
     }
     expect(checked).toBeGreaterThan(1000);
     expect(flagged).toEqual([]);
+  });
+});
+
+describe('review findings', () => {
+  it('treats calorie and macro notes as notes, not foods', () => {
+    expect(findMissingFoods('I had a banana, 105 calories', ['Banana'])).toEqual([]);
+    expect(findMissingFoods('a protein shake, 30g protein', ['Protein shake'])).toEqual([]);
+  });
+
+  it('still notices cookies or a bar listed after a food with its own amount', () => {
+    expect(findMissingFoods('a banana and two cookies', ['Banana'])).toEqual(['two cookies']);
+    expect(findMissingFoods('nutter butters, 2 cookies', ['Nutter Butter Cookies'])).toEqual([]);
+  });
+
+  it('maps plural aliases ("noodles" logged as pasta)', () => {
+    expect(findMissingFoods('a cup of noodles and a banana', ['Pasta, cooked', 'Banana'])).toEqual([]);
+  });
+
+  it('says nothing on removals, edits or questions', () => {
+    const response = {
+      intent: 'remove_item', assistant_reply: 'Removed the fries.', meal: { items: [{ food_name: 'Burger' }] },
+      next_state: { pendingClarification: null, lastAssistantReply: 'Removed the fries.' },
+    } as unknown as Parameters<typeof noteMissingFoods>[0];
+    expect(noteMissingFoods(response, 'remove fries and make it two burgers')).toBe(response);
+    const logging = { ...response, intent: 'new_food_item' } as typeof response;
+    expect(noteMissingFoods(logging, 'how many calories in a burger and a large fries?')).toBe(logging);
   });
 });
