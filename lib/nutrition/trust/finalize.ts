@@ -2,18 +2,22 @@ import type { ParsedFoodItem } from '@/lib/ai/types';
 import type { FoodSearchResult } from '@/lib/food-search';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityGuard';
+import { isReferenceChecked, referenceRangeMiss, referenceReason } from '@/lib/nutrition/trust/referenceRanges';
 
 /**
  * The last check before food leaves the server, on every route that returns it. It can only demote
  * a label or add a reason, never promote one:
  * - numbers that can't come from their own macros are never Verified or Matched;
  * - an AI estimate is always labeled Estimated;
- * - an amount nobody said (over 3,000 kcal, 2,000 g or 24 servings) goes back to one serving, Needs Review.
+ * - an amount nobody said (over 3,000 kcal, 2,000 g or 24 servings) goes back to one serving, Needs Review;
+ * - a plainly named food whose numbers fall outside its category's range ("coffee" at 400 kcal per
+ *   100 g, a slice of bread at 5 kcal) is never Verified or Matched.
  */
 const impossibleReason = "These label numbers don't add up. Check them before saving.";
 const estimateLabels = new Set(['ai_estimate', 'generic_estimate']);
 
-type LabeledItem = Pick<ParsedFoodItem, 'calories' | 'protein' | 'carbs' | 'fat' | 'confidence_label' | 'source_type' | 'match_type' | 'review_status' | 'notes'>;
+type LabeledItem = Pick<ParsedFoodItem, 'calories' | 'protein' | 'carbs' | 'fat' | 'confidence_label' | 'source_type' | 'match_type' | 'review_status' | 'notes'>
+  & Partial<Pick<ParsedFoodItem, 'food_name' | 'quantity' | 'unit' | 'matched_query' | 'userTextSpan' | 'normalizedGrams' | 'nutrition_basis' | 'provider_used' | 'source_name' | 'is_trusted'>>;
 
 export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string | null): T {
   const item = guardAbsurdAmount(input, said);
@@ -28,6 +32,15 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
       confidence_label: 'Needs Review',
       review_status: 'required',
       notes: [item.notes, impossibleReason].filter(Boolean).join(' '),
+    };
+  }
+  if ((item.confidence_label === 'Verified' || item.confidence_label === 'Matched') && isReferenceChecked(item) && referenceRangeMiss(item)) {
+    return {
+      ...item,
+      confidence_label: 'Needs Review',
+      review_status: 'required',
+      ...(item.is_trusted ? { is_trusted: false } : {}),
+      notes: [item.notes, referenceReason].filter(Boolean).join(' '),
     };
   }
   return item;

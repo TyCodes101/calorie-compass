@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+
+import { referenceTables } from './fixtures/chat-conversations-1000.mjs';
+import { finalizeFoodItem, finalizeSearchResults } from '@/lib/nutrition/trust/finalize';
+import { referenceRangeMiss, referenceReason } from '@/lib/nutrition/trust/referenceRanges';
+
+const record = {
+  protein: 0,
+  carbs: 0,
+  fat: 0,
+  notes: null,
+  review_status: null,
+  match_type: 'verified_database' as const,
+  source_type: 'GENERIC_REFERENCE' as const,
+  provider_used: 'usda',
+  confidence_label: 'Verified' as const,
+  is_trusted: true,
+};
+
+describe('category reference ranges', () => {
+  it('catches a look-alike record for a plainly named food', () => {
+    // "coffee" matched to coffee cake: 410 kcal per 100 g.
+    expect(referenceRangeMiss({ food_name: 'Coffee cake', matched_query: 'coffee', calories: 410, normalizedGrams: 100 })?.id).toBe('black_coffee');
+    // "water" matched to watermelon, "milk" to milk chocolate, "honey" to Honey Nut Cheerios.
+    expect(referenceRangeMiss({ food_name: 'Watermelon', matched_query: 'water', calories: 46, normalizedGrams: 152 })?.id).toBe('water');
+    expect(referenceRangeMiss({ food_name: 'Milk chocolate bar', matched_query: 'milk', calories: 235, normalizedGrams: 44 })?.id).toBe('milk');
+    expect(referenceRangeMiss({ food_name: 'Honey Nut Cheerios', matched_query: 'honey', calories: 140, normalizedGrams: 37 })?.id).toBe('honey');
+  });
+
+  it('catches unit blow-ups on counted foods', () => {
+    // "make that 2" kept one record but divided: two slices of bread at 5 kcal.
+    expect(referenceRangeMiss({ food_name: 'Whole wheat bread', quantity: 2, unit: 'slices', calories: 5 })?.kind).toBe('unit');
+    expect(referenceRangeMiss({ food_name: 'eggs', quantity: 3, unit: '', calories: 650 })?.id).toBe('egg');
+    // Butter logged from a per-tbsp number spread over 100 g.
+    expect(referenceRangeMiss({ food_name: 'Butter', quantity: 100, unit: 'g', calories: 102, normalizedGrams: 100 })?.id).toBe('butter');
+  });
+
+  it('leaves mixed dishes and branded names alone', () => {
+    expect(referenceRangeMiss({ food_name: 'Broccoli cheddar soup', calories: 360, normalizedGrams: 245 })).toBeNull();
+    expect(referenceRangeMiss({ food_name: 'Garlic bread', quantity: 1, unit: 'slice', calories: 190 })).toBeNull();
+    expect(referenceRangeMiss({ food_name: 'Iced tea', calories: 90, normalizedGrams: 355 })).toBeNull();
+    expect(referenceRangeMiss({ food_name: 'Peanut butter', calories: 190, normalizedGrams: 32 })).toBeNull();
+  });
+
+  it('agrees with every sourced USDA reference value in the 1,000-chat corpus', () => {
+    const cupGrams: Record<string, number> = { rice: 158, brownrice: 195, broccoli: 156, oatmeal: 234, wholemilk: 244, skim: 245 };
+    const misses: string[] = [];
+    for (const food of (referenceTables as { GENERIC: Array<{ id: string; nouns: Array<string | string[]>; units: Record<string, { kcal: number; q: number[] }> }> }).GENERIC) {
+      const nouns = food.nouns.map((noun) => (Array.isArray(noun) ? noun[0]! : noun));
+      for (const [unit, spec] of Object.entries(food.units)) {
+        for (const noun of nouns) {
+          for (const q of spec.q) {
+            const grams = unit === 'g' ? q : unit === 'oz' ? q * 28.35 : unit === 'cup' ? (cupGrams[food.id] ?? 0) * q : 0;
+            const item = { food_name: noun, quantity: q, unit: unit === 'each' ? '' : unit, calories: spec.kcal * q, normalizedGrams: grams || null };
+            const miss = referenceRangeMiss(item);
+            if (miss) misses.push(`${food.id} ${q} ${unit}: ${JSON.stringify(miss)}`);
+          }
+        }
+      }
+    }
+    expect(misses).toEqual([]);
+  });
+});
+
+describe('exit check uses the reference ranges', () => {
+  it('demotes a trusted out-of-range record to Needs Review', () => {
+    const item = finalizeFoodItem({ ...record, food_name: 'Coffee cake', matched_query: 'coffee', calories: 410, normalizedGrams: 100 });
+    expect(item.confidence_label).toBe('Needs Review');
+    expect(item.review_status).toBe('required');
+    expect(item.is_trusted).toBe(false);
+    expect(item.notes).toContain(referenceReason);
+  });
+
+  it('keeps numbers the person entered or scanned', () => {
+    const custom = { ...record, provider_used: 'custom-food', food_name: 'Butter', calories: 30, normalizedGrams: 100 };
+    expect(finalizeFoodItem(custom)).toBe(custom);
+    const label = { ...record, provider_used: 'nutrition-label', food_name: 'Butter', calories: 30, normalizedGrams: 100 };
+    expect(finalizeFoodItem(label)).toBe(label);
+  });
+
+  it('leaves in-range records and estimates alone', () => {
+    const banana = { ...record, food_name: 'Banana', quantity: 1, unit: 'medium', calories: 105, normalizedGrams: 118 };
+    expect(finalizeFoodItem(banana)).toBe(banana);
+    const estimate = { ...record, confidence_label: 'Estimated' as const, food_name: 'Bread', quantity: 2, unit: 'slices', calories: 5 };
+    expect(finalizeFoodItem(estimate).confidence_label).toBe('Estimated');
+  });
+
+  it('flags a search result whose item falls outside its range', () => {
+    const [result] = finalizeSearchResults([{
+      id: 'x', name: 'Coffee cake', brand: null, restaurant: null, sourceLabel: 'Verified', sourceType: 'GENERIC_REFERENCE', sourceName: 'USDA',
+      providerId: null, servingQuantity: 100, servingUnit: 'g', calories: 410, protein: 5, carbs: 50, fat: 21, barcode: null, mealType: 'snack',
+      confidenceScore: 0.9, estimated: false, needsReview: false, reason: null, sourceReusableMealId: null,
+      items: [{ ...record, food_name: 'Coffee cake', matched_query: 'coffee', quantity: 100, unit: 'g', calories: 410, protein: 5, carbs: 50, fat: 21, fiber: 0, sugar: 0, sodium: 0, normalizedGrams: 100 }],
+    }]);
+    expect(result!.needsReview).toBe(true);
+    expect(result!.items[0]!.confidence_label).toBe('Needs Review');
+  });
+});
