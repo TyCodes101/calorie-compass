@@ -77,3 +77,24 @@ describe('finalizeFoodItem', () => {
     expect(results).toEqual([]);
   });
 });
+
+it('keeps the search summary and serving aligned after guarding a scaled result', () => {
+  const item = {
+    food_name: '100 Grand Bar', quantity: 100, unit: 'bar', calories: 46800, protein: 250, carbs: 7100, fat: 1930,
+    fiber: 0, sugar: 0, sodium: 0, source_type: 'GENERIC_REFERENCE' as const, confidence_label: 'Verified' as const,
+    nutrition_basis: {
+      type: 'per_serving' as const, provider_quantity: 1, provider_unit: 'bar', scale_factor: 100,
+      base_nutrition: { calories: 468, protein: 2.5, carbs: 71, fat: 19.3, fiber: 0, sugar: 0, sodium: 0 },
+    },
+  };
+  const [result] = finalizeSearchResults([{
+    id: '100-grand', name: item.food_name, brand: null, restaurant: null, sourceLabel: 'USDA verified', sourceType: 'GENERIC_REFERENCE',
+    sourceName: 'USDA', providerId: 'usda-fdc', servingQuantity: 100, servingUnit: 'bar',
+    calories: item.calories, protein: item.protein, carbs: item.carbs, fat: item.fat, barcode: null,
+    mealType: 'snack', confidenceScore: 0.9, estimated: false, needsReview: false, reason: null,
+    sourceReusableMealId: null, items: [item],
+  }]);
+  expect(result).toMatchObject({
+    calories: 468, protein: 3, carbs: 71, fat: 19, servingQuantity: 1, servingUnit: 'bar', needsReview: true,
+  });
+});
