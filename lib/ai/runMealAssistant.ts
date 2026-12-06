@@ -1488,7 +1488,7 @@ async function applyDecisionOperations(args: {
       if (replacementItems.length) {
         // A swap that states no amount keeps the amount already logged, and must be the food named.
         const statedAmount = deterministicParse(args.message).some((ir) => ir.amount || ir.fraction || (ir.count && ir.count.value !== 1));
-        const amountKept = isUntargetedWholeMealReplacement(args.message, operation)
+        const amountKept = isUntargetedWholeMealReplacement(args.message, operation) && nextItems.length > 1
           ? replacementItems
           : matchSwapAmount(replacementItems, targetItem, replacementText || operationLookupMessage, statedAmount);
         const displayReplacementItems = preserveFrySizeCorrectionLabel(amountKept, args.message, targetItem);
@@ -7278,7 +7278,10 @@ function itemGrams(item: ParsedFoodItem) {
   const grams = Number(item.normalizedGrams ?? 0);
   if (grams > 0) return grams;
   const basis = item.nutrition_basis;
-  return basis?.provider_weight_grams && basis.scale_factor > 0 ? basis.provider_weight_grams * basis.scale_factor : null;
+  if (basis?.provider_weight_grams && basis.scale_factor > 0) return basis.provider_weight_grams * basis.scale_factor;
+  const perUnit: Record<string, number> = { g: 1, gram: 1, grams: 1, oz: 28.35, ounce: 28.35, ounces: 28.35, lb: 453.6, lbs: 453.6, kg: 1000 };
+  const unitGrams = perUnit[(item.unit ?? '').trim().toLowerCase()];
+  return unitGrams && item.quantity > 0 ? unitGrams * item.quantity : null;
 }
 
 /**
@@ -7580,8 +7583,11 @@ async function buildFoodIdentityFollowUpReply(
 function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItems: ParsedFoodItem[]): MealAssistantResponse | null {
   const correction = parseCountOnlyCorrection(input.message);
   const index = currentItems.length - 1;
-  const targetItem = currentItems[index];
-  if (!correction || !targetItem || currentItems.length !== 1) return null;
+  const loggedItem = currentItems[index];
+  if (!correction || !loggedItem || currentItems.length !== 1) return null;
+  // "3 12 oz beers" logged as 1,068 g with no text of its own: the count is in the person's last message.
+  const lastUserText = [...(input.conversationHistory ?? [])].reverse().find((entry) => entry.role === 'user' && entry.text.trim() !== input.message.trim())?.text ?? null;
+  const targetItem = loggedItem.userTextSpan || loggedItem.original_user_text || !lastUserText ? loggedItem : { ...loggedItem, original_user_text: lastUserText };
   const updated = applyCountCorrection(targetItem, correction);
   if (!updated) return null;
   const nextItems = currentItems.map((item, position) => (position === index ? updated : item));

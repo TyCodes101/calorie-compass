@@ -66,8 +66,19 @@ function sumTotals(items: Array<LabeledItem & Partial<Pick<ParsedFoodItem, 'fibe
   return { calories: Math.round(add('calories')), protein: add('protein'), carbs: add('carbs'), fat: add('fat'), fiber: add('fiber'), sugar: add('sugar'), sodium: Math.round(add('sodium')) };
 }
 
+const homemadeCue = /\b(?:home ?made|i made|made (?:it )?at home|my (?:mom|mum|dad|grandma|wife|husband|partner)'?s?|cooked at home)\b/i;
+const homemadeReason = 'Homemade, so the recipe and portion are estimated.';
+
+/** A homemade dish's recipe and portion are unknowable, so none of its parts can be Verified or Matched. */
+function asHomemade<T extends LabeledItem>(item: T): T {
+  if (item.confidence_label !== 'Verified' && item.confidence_label !== 'Matched') return item;
+  if (!isReferenceChecked(item)) return item;
+  return { ...item, confidence_label: 'Estimated', ...(item.is_trusted ? { is_trusted: false } : {}), notes: [item.notes, homemadeReason].filter(Boolean).join(' ') };
+}
+
 export function finalizeMealResponse<T extends { items: LabeledItem[]; totals?: Totals }>(meal: T, said?: string | null): T {
-  const items = meal.items.map((item) => finalizeFoodItem(item, said));
+  const homemade = Boolean(said && homemadeCue.test(said));
+  const items = meal.items.map((item) => finalizeFoodItem(homemade ? asHomemade(item) : item, said));
   // Totals follow the items only when the absurdity guard changed an amount.
   const amountsChanged = items.some((item, index) => item.calories !== meal.items[index]!.calories);
   return { ...meal, items, ...(amountsChanged && meal.totals ? { totals: sumTotals(items) } : {}) };

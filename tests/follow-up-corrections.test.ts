@@ -6,7 +6,7 @@ import { applyCountCorrection, parseCountOnlyCorrection } from '@/lib/ai/mealCon
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import { deterministicParse } from '@/lib/nutrition/ir/deterministicParse';
-import { finalizeFoodItem } from '@/lib/nutrition/trust/finalize';
+import { finalizeFoodItem, finalizeMealResponse } from '@/lib/nutrition/trust/finalize';
 import { checkIdentity } from '@/lib/nutrition/trust/identityGate';
 
 function item(overrides: Partial<ParsedFoodItem> & Pick<ParsedFoodItem, 'food_name' | 'calories'>): ParsedFoodItem {
@@ -59,6 +59,19 @@ describe('follow-up parsing', () => {
     expect(checkIdentity({ query: 'brown rice', recordName: 'Brown rice, puffed' }).verdict).toBe('conflict');
     expect(checkIdentity({ query: 'protein bar', recordName: 'Nutrition bar (Snickers Marathon Protein Bar)' }).verdict).toBe('conflict');
     expect(checkIdentity({ query: 'brown rice', recordName: 'Rice, brown, long-grain, cooked' }).verdict).toBe('exact');
+  });
+
+  it('keeps the product form and flavor the person named', () => {
+    expect(checkIdentity({ query: 'quest chocolate chip cookie dough bar', recordName: 'Quest Chocolate Chip Cookie' }).verdict).toBe('conflict');
+    expect(checkIdentity({ query: 'quest cookies and cream', recordName: 'Quest Chocolate Chip Cookie' }).verdict).toBe('conflict');
+    expect(checkIdentity({ query: 'quest chocolate chip cookie dough bar', recordName: 'Quest Chocolate Chip Cookie Dough Protein Bar' }).verdict).toBe('exact');
+    expect(checkIdentity({ query: 'quest cookies and cream bar', recordName: 'Quest Cookies & Cream Protein Bar' }).verdict).toBe('exact');
+  });
+
+  it('never trusts the parts of a homemade dish', () => {
+    const butter = item({ food_name: 'Butter', quantity: 1, unit: 'tbsp', calories: 102, normalizedGrams: 14.2 });
+    const [logged] = finalizeMealResponse({ items: [butter] }, 'homemade sourdough with butter').items;
+    expect(logged?.confidence_label).toBe('Estimated');
   });
 });
 
@@ -151,6 +164,23 @@ describe('meal assistant follow-ups', () => {
     const puffed = item({ food_name: 'Brown rice, puffed', quantity: 100, unit: 'g', calories: 377, carbs: 80, normalizedGrams: 100 });
     const response = await reply('oops i meant brown rice', [white], { 'brown rice': puffed });
     expect(['Verified', 'Matched']).not.toContain(response.meal.items[0]?.confidence_label);
+  });
+
+  it('counts from the last message when "only had 2" follows a weighed log', async () => {
+    const beer = item({ food_name: 'Beer', quantity: 1068, unit: 'g', calories: 459, normalizedGrams: 1068 });
+    const response = await runMealAssistant({
+      message: 'wait i only had 2',
+      state: state([beer]),
+      conversationHistory: [{ role: 'user', text: '3 12 oz beers' }],
+    } as Parameters<typeof runMealAssistant>[0], {});
+    expect(response.meal.items[0]?.calories).toBe(306);
+  });
+
+  it('keeps 4 oz when "sorry, baked salmon" replaces 4 oz of chicken', async () => {
+    const chicken = item({ food_name: 'Chicken, Breast, Roasted', quantity: 4, unit: 'oz', calories: 187, confidence_label: 'Estimated', source_type: 'AI_ESTIMATE' });
+    const salmon = item({ food_name: 'Fish, salmon, baked or broiled', quantity: 1, unit: 'cup', calories: 370, normalizedGrams: 180 });
+    const response = await reply('oops i meant baked salmon', [chicken], { salmon });
+    expect(response.meal.items[0]?.calories).toBeLessThan(312);
   });
 });
 

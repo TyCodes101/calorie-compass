@@ -57,6 +57,9 @@ const synonyms: Record<string, string[]> = {
   pop: ['soft', 'drink', 'cola', 'soda'],
 };
 
+/** Multi-word flavors that name a different product of the same brand. */
+const flavorPhrases = ['cookies and cream', 'cookies n cream', 'chocolate chip cookie dough', 'chocolate chip', 'peanut butter', 'birthday cake', 'smores', 'mint chocolate', 'salted caramel', 'cinnamon roll', 'white chocolate', 'double chocolate', 'chocolate peanut butter', 'cookie dough', 'blueberry muffin', 'lemon cake'].sort((a, b) => b.length - a.length);
+
 /** Forms that change a food wherever they appear in the record's name, even after a comma. */
 const tailFormWords = ['puffed', 'flour', 'flakes', 'crackers', 'cakes'];
 
@@ -336,6 +339,24 @@ export function foodIdentityViolations(query: string, candidateName: string, can
   if (!queryHas('toddler', 'infant', 'babyfood', 'stage') && !/\bbaby food\b/.test(normalizeIdentityText(query))
     && (/\b(?:toddler|infant|babyfood|baby food)\b/.test(candidateText) || /\bstage [1-4]\b/.test(candidateText))) {
     violations.push({ code: 'ID', detail: 'record is baby food' });
+  }
+
+  // 3a. The thing the person named last is what they ate: "quest chocolate chip cookie dough bar"
+  // is a bar, so a Quest cookie record is a different product even though it says "cookie".
+  const queryTokens = tokenize(query);
+  const lastToken = queryTokens[queryTokens.length - 1];
+  if (lastToken && formWords.has(lastToken) && !candidateHas(candidateStems, lastToken)
+    && !candidateTokens.some((token) => token.includes(stem(lastToken)))
+    && candidateTokens.some((token) => formWords.has(token) && queryHas(token))) {
+    violations.push({ code: 'ID', detail: `record is "${candidateTokens.find((token) => formWords.has(token) && queryHas(token))}" form, not "${lastToken}"` });
+  }
+  // 3c. Two named flavors: "cookies and cream" is not "chocolate chip".
+  const queryText = ` ${queryTokens.join(' ')} `;
+  const recordText = ` ${candidateTokens.join(' ')} `;
+  const queryFlavor = flavorPhrases.find((phrase) => queryText.includes(` ${phrase} `));
+  const recordFlavor = flavorPhrases.find((phrase) => recordText.includes(` ${phrase} `));
+  if (queryFlavor && recordFlavor && queryFlavor !== recordFlavor && !recordText.includes(` ${queryFlavor} `)) {
+    violations.push({ code: 'VAR', detail: `record is ${recordFlavor}, you said ${queryFlavor}` });
   }
 
   // 3b. Texture forms anywhere in the name, including after the comma ("Brown rice, puffed" is
