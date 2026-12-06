@@ -226,6 +226,16 @@ function spokenItemCount(item: ParsedFoodItem) {
   return count && count >= 1 && count <= 24 ? count : null;
 }
 
+const leadingCount = /^\s*(?:\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+/i;
+
+/** The person's words at the new count ("3 12 oz beers" -> "2 12 oz beers"), so the next correction starts from it. */
+function respokenAtCount<T extends ParsedFoodItem>(item: T, count: number): Partial<T> {
+  const key = item.userTextSpan ? 'userTextSpan' : 'original_user_text';
+  const text = item[key];
+  if (!text || !leadingCount.test(text)) return {};
+  return { [key]: text.replace(leadingCount, `${count} `) } as Partial<T>;
+}
+
 /** The logged item at the corrected count, from its own numbers (no new lookup). */
 export function applyCountCorrection<T extends ParsedFoodItem>(item: T, correction: CountCorrection): T | null {
   const unit = (item.unit ?? '').trim();
@@ -252,5 +262,6 @@ export function applyCountCorrection<T extends ParsedFoodItem>(item: T, correcti
     normalizedOunces: typeof item.normalizedOunces === 'number' ? Math.round(item.normalizedOunces * factor * 100) / 100 : item.normalizedOunces,
     nutrition_basis: item.nutrition_basis ? { ...item.nutrition_basis, scale_factor: item.nutrition_basis.scale_factor * factor } : item.nutrition_basis,
     userQuantity: measured ? (userCountable ? nextCount : item.userQuantity) : nextCount,
+    ...(spokenCount ? respokenAtCount(item, nextCount) : {}),
   };
 }

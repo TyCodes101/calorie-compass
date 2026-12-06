@@ -1487,7 +1487,7 @@ async function applyDecisionOperations(args: {
 
       if (replacementItems.length) {
         // A swap that states no amount keeps the amount already logged, and must be the food named.
-        const statedAmount = deterministicParse(args.message).some((ir) => ir.amount || ir.fraction || (ir.count && ir.count.value !== 1));
+        const statedAmount = statesAmount(args.message);
         const amountKept = isUntargetedWholeMealReplacement(args.message, operation) && nextItems.length > 1
           ? replacementItems
           : matchSwapAmount(replacementItems, targetItem, replacementText || operationLookupMessage, statedAmount);
@@ -7290,6 +7290,11 @@ function itemGrams(item: ParsedFoodItem) {
  * rescaled to the weight already logged. A replacement that isn't the food they named ("brown
  * rice" -> puffed brown rice cereal) can't keep a Verified or Matched label.
  */
+/** Whether the person said an amount for this food: digits, or words like "two tuna steaks" and "half a cup". */
+function statesAmount(text: string) {
+  return /\d/.test(text) || deterministicParse(text).some((ir) => Boolean(ir.amount || ir.fraction || (ir.count && ir.count.value !== 1)));
+}
+
 function matchSwapAmount(items: ParsedFoodItem[], target: ParsedFoodItem, foodText: string, statedAmount: boolean): ParsedFoodItem[] {
   if (items.length !== 1) return items;
   let item = items[0]!;
@@ -7542,7 +7547,7 @@ async function buildFoodIdentityFollowUpReply(
     reply = `Got it, I switched that to ${record.food_name} (${Math.round(record.calories)} calories).${record.confidence_label === 'Needs Review' ? ' Check the flavor or size before saving.' : ''}`;
   } else if (prep && fatAddingPrep.test(prep)) {
     // No record for the fried version: keep the food and add typical frying fat and breading.
-    const grams = Number(target.normalizedGrams ?? 0) || (target.nutrition_basis?.provider_weight_grams ?? 0) * (target.nutrition_basis?.scale_factor ?? 1) || 120;
+    const grams = itemGrams(target) || 120;
     const addedFat = Math.round(grams * 0.1 * 10) / 10;
     const addedCarbs = /\b(?:breaded|battered|chicken fried|crispy)\b/.test(prep) || /\b(?:chicken|fish|shrimp|pork)\b/i.test(target.food_name) ? Math.round(grams * 0.08 * 10) / 10 : 0;
     replacement = {
@@ -7637,6 +7642,8 @@ function resizeWithoutRecord(item: ParsedFoodItem, size: string, message: string
       ...item,
       food_name: withSize(item.food_name, size),
       unit: new RegExp(`\\b${current}\\b`, 'i').test(item.unit) ? size : item.unit,
+      // 16 fl oz becomes 20 fl oz; a count ("1 grande") stays a count.
+      quantity: /^(?:fl ?oz|fluid ounces?|oz|ounces?|ml|g|grams?)$/i.test(item.unit.trim()) ? Math.round(item.quantity * factor * 100) / 100 : item.quantity,
       calories: Math.round(item.calories * factor),
       protein: r1(item.protein),
       carbs: r1(item.carbs),
@@ -7790,7 +7797,7 @@ async function buildAdaptiveMealMutationReply(
       action: 'replace',
       quantity: swapTargetItem.quantity,
       unit: swapTargetItem.unit,
-    }), swapTargetItem, swapReplacement.replacement, /\d/.test(swapReplacement.replacement));
+    }), swapTargetItem, swapReplacement.replacement, statesAmount(swapReplacement.replacement));
 
     if (replacementItems.length) {
       const nextItems = [
@@ -7939,7 +7946,7 @@ async function buildAdaptiveMealMutationReply(
       action: 'replace',
       quantity: targetItem.quantity,
       unit: targetItem.unit,
-    }), targetItem, replacementFoodText, /\d/.test(replacementFoodText));
+    }), targetItem, replacementFoodText, statesAmount(replacementFoodText));
 
     if (replacementItems.length) {
       const displayReplacementItems = preserveFrySizeCorrectionLabel(replacementItems, input.message, targetItem);

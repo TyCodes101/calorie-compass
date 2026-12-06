@@ -76,9 +76,23 @@ function asHomemade<T extends LabeledItem>(item: T): T {
   return { ...item, confidence_label: 'Estimated', ...(item.is_trusted ? { is_trusted: false } : {}), notes: [item.notes, homemadeReason].filter(Boolean).join(' ') };
 }
 
-export function finalizeMealResponse<T extends { items: LabeledItem[]; totals?: Totals }>(meal: T, said?: string | null): T {
-  const homemade = Boolean(said && homemadeCue.test(said));
-  const items = meal.items.map((item) => finalizeFoodItem(homemade ? asHomemade(item) : item, said));
+/**
+ * Homemade is about one dish, not the whole conversation: the item's own words decide, else the
+ * current message (never an earlier meal's "homemade bread" for today's canned Coke).
+ */
+function isHomemadeItem(item: LabeledItem, message?: string | null) {
+  const own = [item.userTextSpan, item.original_user_text].filter((text): text is string => Boolean(text?.trim()));
+  if (own.length) return own.some((text) => homemadeCue.test(text));
+  return Boolean(message && homemadeCue.test(message));
+}
+
+/** `said` is the person's words (this message and earlier turns); `message` is this message alone. */
+function finalizeItemInMeal<T extends LabeledItem>(item: T, said?: string | null, message?: string | null): T {
+  return finalizeFoodItem(isHomemadeItem(item, message ?? said) ? asHomemade(item) : item, said);
+}
+
+export function finalizeMealResponse<T extends { items: LabeledItem[]; totals?: Totals }>(meal: T, said?: string | null, message?: string | null): T {
+  const items = meal.items.map((item) => finalizeItemInMeal(item, said, message));
   // Totals follow the items only when the absurdity guard changed an amount.
   const amountsChanged = items.some((item, index) => item.calories !== meal.items[index]!.calories);
   return { ...meal, items, ...(amountsChanged && meal.totals ? { totals: sumTotals(items) } : {}) };
@@ -86,25 +100,29 @@ export function finalizeMealResponse<T extends { items: LabeledItem[]; totals?: 
 
 /**
  * `said` is the person's own words (this message and earlier user turns), the only text that can
- * allow a large amount. Runs the absurdity guard over everything a meal-assistant reply carries (the meal, the pending
- * meal and the items kept for follow-ups), before the implausible-amount check writes its reply.
+ * allow a large amount. Runs the whole exit check over everything a meal-assistant reply carries
+ * (the meal, the pending meal and the items kept for follow-ups), so a label the check took away
+ * can't come back when the pending meal is saved. Runs before the implausible-amount check writes its reply.
  */
 export function guardAssistantAmounts<T extends {
   meal: { items: ParsedFoodItem[]; totals: Totals };
   next_state: { currentMealItems?: ParsedFoodItem[] | null; pendingMeal?: { items?: ParsedFoodItem[] | null; totals?: Totals } | null };
-}>(response: T, said?: string | null): T {
-  const meal = finalizeMealResponse(response.meal, said);
-  if (meal.items.every((item, index) => item === response.meal.items[index])) return response;
+}>(response: T, said?: string | null, message?: string | null): T {
+  const meal = finalizeMealResponse(response.meal, said, message);
   const state = response.next_state;
-  const pending = state.pendingMeal?.items
-    ? { ...state.pendingMeal, items: state.pendingMeal.items.map((item) => guardAbsurdAmount(item, said)), ...(state.pendingMeal.totals ? { totals: sumTotals(state.pendingMeal.items.map((item) => guardAbsurdAmount(item, said))) } : {}) }
+  const current = state.currentMealItems?.map((item) => finalizeItemInMeal(item, said, message));
+  const pendingItems = state.pendingMeal?.items?.map((item) => finalizeItemInMeal(item, said, message));
+  const same = (next: ParsedFoodItem[] | undefined, prev: ParsedFoodItem[] | null | undefined) => !next || next.every((item, index) => item === prev?.[index]);
+  if (same(meal.items, response.meal.items) && same(current, state.currentMealItems) && same(pendingItems, state.pendingMeal?.items)) return response;
+  const pending = pendingItems && state.pendingMeal
+    ? { ...state.pendingMeal, items: pendingItems, ...(state.pendingMeal.totals ? { totals: sumTotals(pendingItems) } : {}) }
     : state.pendingMeal;
   return {
     ...response,
     meal,
     next_state: {
       ...state,
-      ...(state.currentMealItems ? { currentMealItems: state.currentMealItems.map((item) => guardAbsurdAmount(item, said)) } : {}),
+      ...(current ? { currentMealItems: current } : {}),
       ...(pending ? { pendingMeal: pending } : {}),
     },
   };

@@ -15,7 +15,7 @@ import { deterministicParse } from '@/lib/nutrition/ir/deterministicParse';
  * dish is never judged by one of its ingredients.
  */
 
-type DensityRange = { id: string; name: RegExp; per100: [number, number]; /** More than this in one sitting is not a real portion. */ maxGrams?: number };
+type DensityRange = { id: string; name: RegExp; per100: [number, number]; /** Range is for the cooked food; raw or dry is 3x denser. */ cookedOnly?: boolean; /** More than this in one sitting is not a real portion. */ maxGrams?: number };
 type UnitRange = { id: string; name: RegExp; unit: RegExp; perUnit: [number, number] };
 
 // Words that describe a plain food without changing what it is. "Iced" and "hot" are left out on
@@ -42,8 +42,8 @@ export const densityRanges: DensityRange[] = [
   { id: 'soda', name: anchored(String.raw`coke|coca cola|pepsi|sprite|dr pepper|mountain dew|root beer|ginger ale|soda`), per100: [25, 60] },
   { id: 'milk', name: anchored(String.raw`(?:whole |2% |1% |skim |nonfat |fat free |low fat |reduced fat )?milk`), per100: [25, 75] },
   { id: 'plant_milk', name: anchored(String.raw`(?:oat|almond|soy|coconut|cashew) milk`), per100: [8, 80] },
-  { id: 'rice', name: anchored(String.raw`(?:white |brown |jasmine |basmati )?rice`), per100: [90, 200] },
-  { id: 'pasta', name: anchored(String.raw`pasta|spaghetti|penne|macaroni|linguine|fettuccine`), per100: [100, 200] },
+  { id: 'rice', name: anchored(String.raw`(?:white |brown |jasmine |basmati )?rice`), per100: [90, 200], cookedOnly: true },
+  { id: 'pasta', name: anchored(String.raw`pasta|spaghetti|penne|macaroni|linguine|fettuccine`), per100: [100, 200], cookedOnly: true },
   { id: 'chicken_breast', name: anchored(String.raw`(?:skinless )?chicken breast`), per100: [95, 260] },
   { id: 'egg', name: anchored(String.raw`(?:hard boiled |scrambled |fried |poached )?egg`), per100: [120, 230] },
   { id: 'egg_white', name: anchored(String.raw`(?:liquid )?egg white`), per100: [40, 65] },
@@ -211,8 +211,10 @@ export function referenceRangeMiss(item: RangeItem, said?: string | null): Refer
   // 300 g of olive oil or 600 g of butter, eaten on its own, is a typo or a joke (checked above).
   if (grams && grams >= 15) {
     const per100 = (calories / grams) * 100;
+    const rawForm = names.some((name) => /\b(?:raw|dry|dried|uncooked)\b/.test(name));
     for (const range of densityRanges) {
       if (!names.some((name) => range.name.test(name))) continue;
+      if (range.cookedOnly && rawForm) continue;
       // Near-zero drinks: 100 g of black coffee rounds to 0-2 kcal; only flag clearly caloric ones.
       const [low, high] = range.per100;
       if (per100 < low * 0.9 - 1 || per100 > high * 1.1 + 1) return { id: range.id, kind: 'density', value: Math.round(per100), range: range.per100 };

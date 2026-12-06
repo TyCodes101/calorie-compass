@@ -52,7 +52,12 @@ describe('follow-up parsing', () => {
     expect(deterministicParse('3 12 oz beers')[0]?.count?.value).toBe(3);
     expect(parseCountOnlyCorrection('wait i only had 2')).toEqual({ count: 2 });
     const beers = item({ food_name: 'Beer', quantity: 36, unit: 'fl oz', calories: 459, userTextSpan: '3 12 oz beers', normalizedGrams: 1065 });
-    expect(applyCountCorrection(beers, { count: 2 })?.calories).toBe(306);
+    const two = applyCountCorrection(beers, { count: 2 })!;
+    expect(two.calories).toBe(306);
+    // A second correction starts from the corrected count, not the first spoken one.
+    const one = applyCountCorrection(two, { count: 1 })!;
+    expect(one.quantity).toBe(12);
+    expect(one.calories).toBe(153);
   });
 
   it('never calls puffed cereal or a branded bar the plain food', () => {

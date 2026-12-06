@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { referenceTables } from './fixtures/chat-conversations-1000.mjs';
-import { finalizeFoodItem, finalizeSearchResults } from '@/lib/nutrition/trust/finalize';
+import { finalizeFoodItem, finalizeMealResponse, finalizeSearchResults, guardAssistantAmounts } from '@/lib/nutrition/trust/finalize';
 import { referenceRangeMiss, referenceReason } from '@/lib/nutrition/trust/referenceRanges';
 
 const record = {
@@ -116,6 +116,31 @@ describe('exit check uses the reference ranges', () => {
     expect(finalizeFoodItem(banana)).toBe(banana);
     const estimate = { ...record, confidence_label: 'Estimated' as const, food_name: 'Bread', quantity: 2, unit: 'slices', calories: 5 };
     expect(finalizeFoodItem(estimate).confidence_label).toBe('Estimated');
+  });
+
+  it('leaves explicitly raw rice and pasta to their own density', () => {
+    expect(referenceRangeMiss({ food_name: 'Rice, white, long-grain, regular, raw, enriched', userTextSpan: 'raw rice', calories: 675, normalizedGrams: 185 })).toBeNull();
+    expect(referenceRangeMiss({ food_name: 'Pasta, dry, enriched', userTextSpan: 'dry pasta', calories: 300, normalizedGrams: 81 })).toBeNull();
+    expect(referenceRangeMiss({ food_name: 'Rice', calories: 675, normalizedGrams: 185 })).toMatchObject({ id: 'rice' });
+  });
+
+  it('scopes homemade to the dish the person called homemade', () => {
+    const coke = { ...record, food_name: 'Coca-Cola', calories: 140, normalizedGrams: 368, userTextSpan: 'a can of coke' };
+    const meal = finalizeMealResponse({ items: [coke] }, 'a can of coke, homemade bread', 'a can of coke');
+    expect(meal.items[0]!.confidence_label).toBe('Verified');
+    const bread = { ...record, food_name: 'Bread, white', quantity: 2, unit: 'slices', calories: 150, userTextSpan: 'homemade bread' };
+    const both = finalizeMealResponse({ items: [coke, bread] }, 'a can of coke and homemade bread', 'a can of coke and homemade bread');
+    expect(both.items.map((item) => item.confidence_label)).toEqual(['Verified', 'Estimated']);
+  });
+
+  it('carries a demotion into the pending meal so saving keeps it', () => {
+    const bread = { ...record, food_name: 'Bread', quantity: 2, unit: 'slices', calories: 5, protein: 0, carbs: 1, fat: 0, fiber: 0, sugar: 0, sodium: 0 };
+    const totals = { calories: 5, protein: 0, carbs: 1, fat: 0, fiber: 0, sugar: 0, sodium: 0 };
+    const response = { meal: { items: [bread], totals }, next_state: { currentMealItems: [bread], pendingMeal: { items: [bread], totals } } };
+    const guarded = guardAssistantAmounts(response as never, '2 slices of bread', '2 slices of bread') as unknown as typeof response;
+    expect(guarded.meal.items[0]!.confidence_label).toBe('Needs Review');
+    expect(guarded.next_state.currentMealItems[0]!.confidence_label).toBe('Needs Review');
+    expect(guarded.next_state.pendingMeal.items[0]!.confidence_label).toBe('Needs Review');
   });
 
   it('flags a search result whose item falls outside its range', () => {
