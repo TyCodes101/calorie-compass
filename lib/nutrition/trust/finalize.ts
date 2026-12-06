@@ -18,7 +18,7 @@ const statedAmountReason = "That's far more than one sitting usually holds. Chec
 const estimateLabels = new Set(['ai_estimate', 'generic_estimate']);
 
 type LabeledItem = Pick<ParsedFoodItem, 'calories' | 'protein' | 'carbs' | 'fat' | 'confidence_label' | 'source_type' | 'match_type' | 'review_status' | 'notes'>
-  & Partial<Pick<ParsedFoodItem, 'food_name' | 'quantity' | 'unit' | 'matched_query' | 'userTextSpan' | 'normalizedGrams' | 'nutrition_basis' | 'provider_used' | 'source_name' | 'is_trusted'>>;
+  & Partial<Pick<ParsedFoodItem, 'food_name' | 'original_user_text' | 'quantity' | 'unit' | 'matched_query' | 'userTextSpan' | 'normalizedGrams' | 'nutrition_basis' | 'provider_used' | 'source_name' | 'is_trusted'>>;
 
 export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string | null): T {
   const item = guardAbsurdAmount(input, said);

@@ -1,5 +1,6 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import { rungOf } from '@/lib/nutrition/trust/sourceLadder';
+import { deterministicParse } from '@/lib/nutrition/ir/deterministicParse';
 
 /**
  * Category reference ranges: what a plainly named food can possibly weigh in at. Curated databases
@@ -63,10 +64,48 @@ export const unitRanges: UnitRange[] = [
   { id: 'bagel', name: anchored(String.raw`(?:plain |everything |sesame )?bagel`), unit: countUnit, perUnit: [150, 450] },
 ];
 
+/**
+ * Grams in one stated cup of a food whose weight per cup is well known (USDA portion weights, with
+ * margin). "1 1/2 cups of oatmeal" logged as 234 g is one cup, so the calories are a third short.
+ * `record` must name the cooked or liquid form, so a dry-oats record (80 g a cup) is never judged.
+ */
+type CupRange = { id: string; said: RegExp; record: RegExp; gramsPerCup: [number, number] };
+const cupRanges: CupRange[] = [
+  { id: 'oatmeal_cooked', said: /\b(?:oatmeal|porridge|grits|cream of wheat)\b/, record: /^(?:oatmeal|cereals?,? (?:oats|quaker|cream of wheat)|grits|porridge)\b(?!.*\b(?:dry|raw|uncooked|instant,? (?:dry|packet)|bar|cookie)\b)(?=.*\b(?:cooked|made with|prepared)\b|$)/, gramsPerCup: [200, 265] },
+  { id: 'rice_cooked', said: /\brice\b(?!\s*(?:cakes?|crackers?|krispies|milk|noodles?))/, record: /^rice\b(?!.*\b(?:raw|dry|uncooked|flour|cakes?|crackers?|puffed|noodles?|milk)\b).*\bcooked\b/, gramsPerCup: [135, 215] },
+  { id: 'pasta_cooked', said: /\b(?:pasta|spaghetti|penne|macaroni|noodles)\b/, record: /^(?:pasta|spaghetti|macaroni|noodles)\b(?!.*\b(?:dry|raw|uncooked|salad|cheese|sauce)\b).*\bcooked\b/, gramsPerCup: [95, 180] },
+  { id: 'milk', said: /\bmilk\b/, record: /^milk\b(?!.*\b(?:dry|powder|condensed|evaporated|shake|chocolate)\b)/, gramsPerCup: [225, 260] },
+];
+
+/** Cups the person said for this item, read from their own words for it (never the model's). */
+function statedCups(item: RangeItem): { cups: number; text: string } | null {
+  for (const text of [item.userTextSpan, item.original_user_text]) {
+    if (!text) continue;
+    const parsed = deterministicParse(text);
+    if (parsed.length !== 1) continue;
+    const amount = parsed[0]!.amount?.value;
+    if (amount && /^cups?$/i.test(amount.unit) && amount.qty > 0) return { cups: amount.qty, text };
+  }
+  return null;
+}
+
+function cupMiss(item: RangeItem, grams: number | null): ReferenceMiss | null {
+  if (!grams) return null;
+  const stated = statedCups(item);
+  if (!stated) return null;
+  const record = clean(item.food_name);
+  const said = clean(stated.text);
+  const range = cupRanges.find((entry) => entry.record.test(record) && entry.said.test(said));
+  if (!range) return null;
+  const perCup = grams / stated.cups;
+  const [low, high] = range.gramsPerCup;
+  return perCup < low || perCup > high ? { id: range.id, kind: 'amount', value: Math.round(perCup), range: range.gramsPerCup } : null;
+}
+
 export const referenceReason = "These numbers don't look right for this food. Check them before saving.";
 
 type RangeItem = Partial<Pick<ParsedFoodItem,
-  'food_name' | 'quantity' | 'unit' | 'matched_query' | 'userTextSpan' | 'normalizedGrams' | 'nutrition_basis'
+  'food_name' | 'original_user_text' | 'quantity' | 'unit' | 'matched_query' | 'userTextSpan' | 'normalizedGrams' | 'nutrition_basis'
   | 'source_type' | 'match_type' | 'provider_used' | 'source_name'>>
   & Pick<ParsedFoodItem, 'calories'>;
 
@@ -97,6 +136,8 @@ function gramsOf(item: RangeItem) {
   if (grams > 0) return grams;
   const basis = item.nutrition_basis;
   if (basis?.provider_weight_grams && basis.scale_factor > 0) return basis.provider_weight_grams * basis.scale_factor;
+  const quantity = Number(item.quantity ?? 0);
+  if (quantity > 0 && /^(?:g|grams?)$/.test(clean(item.unit))) return quantity;
   return null;
 }
 
@@ -113,6 +154,8 @@ export function referenceRangeMiss(item: RangeItem): ReferenceMiss | null {
   const calories = Number(item.calories) || 0;
   const grams = gramsOf(item);
   const amountGrams = grams ?? measuredGrams(item);
+  const cups = cupMiss(item, grams);
+  if (cups) return cups;
   if (amountGrams) {
     for (const range of densityRanges) {
       if (range.maxGrams && amountGrams > range.maxGrams && names.some((name) => range.name.test(name))) {

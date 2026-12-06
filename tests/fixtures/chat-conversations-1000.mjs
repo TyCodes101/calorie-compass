@@ -43,7 +43,7 @@ function mulberry32(seed) {
 const GENERIC = [
   { id: 'egg', re: 'egg', nouns: [['egg', 'eggs'], ['large egg', 'large eggs'], ['hard boiled egg', 'hard boiled eggs']], units: { each: { kcal: 72, q: [1, 2, 3, 4, 6] } }, src: 'USDA egg, whole, large 50 g = 72', not: 'egg ?roll|eggplant|egg ?nog' },
   { id: 'scrambled', re: 'egg', nouns: [['scrambled egg', 'scrambled eggs']], units: { each: { kcal: 91, q: [2, 3, 4] } }, src: 'USDA egg, scrambled, 1 large = 91', tol: 0.3 },
-  { id: 'eggwhite', re: 'egg white', nouns: [['egg white', 'egg whites']], units: { each: { kcal: 17, q: [3, 4, 6] }, cup: { kcal: 126, q: [0.5, 1] } }, src: 'USDA egg white, raw, 1 large = 17; 1 cup = 126', mass: 'liquid egg whites' },
+  { id: 'eggwhite', re: 'egg,? whites?', nouns: [['egg white', 'egg whites']], units: { each: { kcal: 17, q: [3, 4, 6] }, cup: { kcal: 126, q: [0.5, 1] } }, src: 'USDA egg white, raw, 1 large = 17; 1 cup = 126', mass: 'liquid egg whites' },
   { id: 'banana', re: 'banana', nouns: [['banana', 'bananas'], ['medium banana', 'medium bananas']], units: { each: { kcal: 105, q: [0.5, 1, 2] } }, src: 'USDA banana, raw, medium 118 g = 105', not: 'banana (bread|split|pudding|muffin|pepper)' },
   { id: 'apple', re: 'apple', nouns: [['apple', 'apples'], ['medium apple', 'medium apples']], units: { each: { kcal: 95, q: [1, 2] } }, src: 'USDA apple, raw, medium 182 g = 95', not: 'apple ?(pie|juice|sauce|crisp|jacks)|pineapple' },
   { id: 'orange', re: 'orange', nouns: [['orange', 'oranges'], ['navel orange', 'navel oranges']], units: { each: { kcal: 62, q: [1, 2] } }, src: 'USDA orange, raw, medium 131 g = 62', not: 'orange (juice|chicken|soda)|fanta' },

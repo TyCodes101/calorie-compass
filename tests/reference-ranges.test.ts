@@ -42,6 +42,18 @@ describe('category reference ranges', () => {
     expect(referenceRangeMiss({ food_name: 'Peanut butter', calories: 190, normalizedGrams: 32 })).toBeNull();
   });
 
+  it('catches a stated cup count logged at the wrong weight', () => {
+    const oatmeal = { food_name: 'Oatmeal, regular or quick, made with water, no added fat', quantity: 234, unit: 'g', calories: 150 };
+    expect(referenceRangeMiss({ ...oatmeal, original_user_text: 'and 1 1/2 cups of oatmeal made with water' })).toMatchObject({ id: 'oatmeal_cooked', kind: 'amount', value: 156 });
+    expect(referenceRangeMiss({ ...oatmeal, quantity: 351, calories: 225, userTextSpan: '1 1/2 cups of oatmeal made with water' })).toBeNull();
+    expect(referenceRangeMiss({ ...oatmeal, userTextSpan: '1 cup oatmeal' })).toBeNull();
+    // Dry oats weigh 80 g a cup, and a spoken gram amount is not a cup count.
+    expect(referenceRangeMiss({ food_name: 'Oats, raw', quantity: 80, unit: 'g', calories: 300, userTextSpan: '1 cup oats' })).toBeNull();
+    expect(referenceRangeMiss({ ...oatmeal, userTextSpan: '234 g oatmeal' })).toBeNull();
+    expect(referenceRangeMiss({ food_name: 'Rice, white, long-grain, regular, enriched, cooked', normalizedGrams: 158, calories: 205, userTextSpan: '2 cups of white rice' })).toMatchObject({ id: 'rice_cooked' });
+    expect(referenceRangeMiss({ food_name: 'Rice, white, long-grain, regular, enriched, cooked', normalizedGrams: 316, calories: 410, userTextSpan: '2 cups of white rice' })).toBeNull();
+  });
+
   it('agrees with every sourced USDA reference value in the 1,000-chat corpus', () => {
     const cupGrams: Record<string, number> = { rice: 158, brownrice: 195, broccoli: 156, oatmeal: 234, wholemilk: 244, skim: 245 };
     const misses: string[] = [];
