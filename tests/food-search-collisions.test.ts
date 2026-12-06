@@ -47,6 +47,13 @@ it('returns plain Snickers for a plain bar request and preserves an explicitly r
   expect(gateFoodSearchResults(['snickers pumpkin bar'], [pumpkin])).toEqual([pumpkin]);
 });
 
+it('keeps Reese’s Pieces candy and excludes the cookie sold with the candy name', () => {
+  const candy = record("The Hershey Company REESE'S, PIECES, PEANUT CANDY", { calories: 210, servingQuantity: 42, servingUnit: 'g' });
+  const cookies = record("CSM Bakery Products REESE'S PIECES, REESE'S PIECES COOKIES", { calories: 190, servingQuantity: 43, servingUnit: 'g' });
+  expect(gateFoodSearchResults(["reese's pieces"], [candy, cookies])).toEqual([candy]);
+  expect(gateFoodSearchResults(["reese's pieces cookies"], [cookies])).toEqual([cookies]);
+});
+
 it('does not accept a multi-word brand from its first word alone', () => {
   for (const entry of brandLexicon) {
     const parts = normalizeBrandText(entry.canonical).trim().split(' ');

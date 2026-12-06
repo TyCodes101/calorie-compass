@@ -438,8 +438,8 @@ function scoreUsdaFood(food: UsdaFood, searchText: string, brandHint: string | n
   return score;
 }
 
-async function fetchJson<T>(url: string, init?: RequestInit, timeoutMs = 3500) {
-  if (!await allowPreviewUsdaRequest()) return null;
+async function fetchJson<T>(url: string, init?: RequestInit, { timeoutMs = 3500, waitForSlot = false } = {}) {
+  if (!await allowPreviewUsdaRequest({ waitForSlot })) return null;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -470,7 +470,7 @@ function getUsdaApiKey() {
   return process.env.USDA_FDC_API_KEY?.trim() || process.env.FDC_API_KEY?.trim() || null;
 }
 
-async function searchUsdaFoods(query: string, dataType: string[]) {
+async function searchUsdaFoods(query: string, dataType: string[], waitForSlot = false) {
   const apiKey = getUsdaApiKey();
   if (!apiKey) return [];
   // The same query and data types always return the same list until USDA's next data release,
@@ -484,7 +484,7 @@ async function searchUsdaFoods(query: string, dataType: string[]) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query, pageSize: 12, dataType }),
-      });
+      }, { waitForSlot });
       return payload ? slimUsdaFoods(payload.foods ?? []) : null;
     },
   });
@@ -501,7 +501,7 @@ async function fetchUsdaFoodPortions(fdcId: number, apiKey: string) {
       const details = await fetchJson<UsdaFoodDetails>(
         `https://api.nal.usda.gov/fdc/v1/food/${fdcId}?api_key=${apiKey}`,
         undefined,
-        1500,
+        { timeoutMs: 1500 },
       );
       if (!details) return null;
       return (details.foodPortions ?? []).map((portion) => ({
@@ -546,10 +546,11 @@ function buildUsdaResponse(
   const brand = /\bpremier protein\b/.test(normalizeText(bestMatch.brandName ?? ''))
     ? bestMatch.brandName
     : bestMatch.brandOwner;
+  const description = bestMatch.description?.trim().replace(/^(Reese['’]s),\s+(Pieces)(?=,\s+Peanut Candy\b)/i, '$1 $2');
   const baseItem = {
     food_name: brand
-      ? `${brand} ${bestMatch.description ?? ''}`.trim()
-      : bestMatch.description?.trim() || normalizedQuery.matchedQuery,
+      ? `${brand} ${description ?? ''}`.trim()
+      : description || normalizedQuery.matchedQuery,
     quantity: servingQuantity,
     unit: servingUnit,
     calories: calories * nutrientScale,
@@ -606,7 +607,7 @@ async function searchUsdaCandidates(normalizedQuery: ReturnType<typeof normalize
   if (!getUsdaApiKey()) return [];
   const named = Boolean(normalizedQuery.brandHint) || namedWordsInQuery(normalizedQuery.searchText).length > 0;
   const dataTypes = named ? allUsdaDataTypes : genericUsdaDataTypes;
-  const primaryFoods = await searchUsdaFoods(normalizedQuery.searchText, dataTypes);
+  const primaryFoods = await searchUsdaFoods(normalizedQuery.searchText, dataTypes, true);
   const scoredPrimary = primaryFoods
     .map((food) => ({
       food,

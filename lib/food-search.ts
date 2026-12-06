@@ -1504,6 +1504,9 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
       && ![result.brand, result.name].some((text) => /\bpremier protein\b/.test(normalizeSearchText(text ?? '')))) continue;
     if (/\bsnickers?\b/.test(typedName) && /\bsnickers?\b/.test(candidateName)
       && [/\bpumpkin\b/, /\b(?:marathon|protein)\b/].some((variant) => variant.test(candidateName) && !variant.test(typedName))) continue;
+    const reesesPieces = /\b(?:reese s|reeses) pieces\b/;
+    if (reesesPieces.test(typedName) && reesesPieces.test(candidateName)
+      && [/\bcookies?\b/, /\bcereal\b/, /\bice cream\b/].some((variant) => variant.test(typedName) !== variant.test(candidateName))) continue;
     if (contradictsNamedForm(typedName, candidateName, Boolean(result.brand && !result.restaurant))) continue;
     // "mike and ikes" names the candy: Jersey Mike's is a different brand, never a match.
     const namedBrand = brandConflict(queries[0]!, result);
