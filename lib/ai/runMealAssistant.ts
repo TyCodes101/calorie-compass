@@ -54,6 +54,7 @@ import { normalizeServingUnit as normalizeNutritionServingUnit, scaleNutritionIt
 import { buildLearnedFoodItem, isLearnedFoodItem, type LearnedFood } from '@/lib/nutrition/learnedFoods';
 import { splitHomemadeDish } from '@/lib/nutrition/homemadeDishes';
 import { applyStandardPortion } from '@/lib/nutrition/standardPortions';
+import { resolveExplicitMeal } from '@/lib/nutrition/trust/explicitMeal';
 import { withPlausibleCount } from '@/lib/nutrition/countSanity';
 import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib/nutrition/namedToppings';
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
@@ -10472,23 +10473,34 @@ function rescaleToEstimatedWeight(resolved: ParsedFoodItem, grams: number): Pars
  * A weight-based record is rescaled to the estimated weight first; if it still disagrees, the estimate is used
  * and labeled Estimated, so a wrong record never shows up as a confident match.
  */
-function reconcileWithModelEstimate(item: MealAssistantItem, resolvedItems: ParsedFoodItem[]): ParsedFoodItem[] {
+function reconcileWithModelEstimate(item: MealAssistantItem, resolvedItems: ParsedFoodItem[], message = ''): ParsedFoodItem[] {
   const estimate = item.estimate;
-  if (!estimate || !resolvedItems.length) return resolvedItems;
+  const cleanItem = removeInternalGuardrailModifiers(item);
+  const query = [cleanItem.brand ?? '', cleanItem.name].filter(Boolean).join(' ');
+  const [first] = resolvedItems;
+  // The parser may add a dairy variant or omit its estimate. Neither provides the user's fat level.
+  if (resolvedItems.length === 1 && first && /\bgreek yogurt\b/i.test(message) && /\byogurt\b/i.test(first.food_name)
+    && recordAddsUnrequestedPrep(message, first.food_name) && (!estimate || !recordAddsUnrequestedPrep(query, first.food_name))) {
+    return [{
+      ...first,
+      confidence_label: 'Needs Review',
+      review_status: 'required',
+      notes: [first.notes, 'Check the fat level on the yogurt label before saving.'].filter(Boolean).join(' '),
+    }];
+  }
+  if (!estimate || !first) return resolvedItems;
   if (resolvedItems.length > 1) {
     // The parser named one food; several records only stand if together they fit its portion.
     const total = resolvedItems.reduce((sum, resolvedItem) => sum + resolvedItem.calories, 0);
     if (caloriesAgree(total, estimate.calories)) return resolvedItems;
     return [buildModelEstimateItem(item, 'The database split this into records that did not fit the portion, so this is an estimate.') ?? resolvedItems[0]];
   }
-  const [resolved] = resolvedItems;
+  const resolved = first;
 
   if (resolved.source_type === 'AI_ESTIMATE') {
     return [buildModelEstimateItem(item, 'Estimated from your description because no database record matched.') ?? resolved];
   }
 
-  const cleanItem = removeInternalGuardrailModifiers(item);
-  const query = [cleanItem.brand ?? '', cleanItem.name].filter(Boolean).join(' ');
   // checkIdentity is foodIdentityViolations plus the brand lexicon: a named brand implies its form
   // ("core power elite" is a shake) and a different brand is a conflict.
   const identityProblems = checkIdentity({ query, recordName: resolved.food_name }).violations
@@ -10721,6 +10733,7 @@ async function resolveAssistantItemsWithClarification(
       const repairedItems = reconcileWithModelEstimate(
         item,
         response.items.map((resolvedItem) => repairResolvedNutritionItem(item, resolvedItem)),
+        message,
       );
       if (resolvedItemsViolateGuardrails(item, repairedItems)) {
         const second = await searchByDatabaseName(item, mealType, resolveItemNutrition);
@@ -11456,6 +11469,18 @@ export async function runMealAssistant(
       },
       message: workingInput.message,
       activeQuestion: state.pendingClarification,
+    }), workingInput, context);
+  }
+
+  const explicitMeal = resolveExplicitMeal(rawInput.message, state);
+  if (explicitMeal) {
+    return finalizeResponse(buildDirectFoodEstimateResponse({
+      input: workingInput,
+      state,
+      items: explicitMeal.items,
+      intent: explicitMeal.replacesCurrentItem ? 'clarification_answer' : undefined,
+      followUpMessage: mixedIntent.followUpMessage,
+      context,
     }), workingInput, context);
   }
 

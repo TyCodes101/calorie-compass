@@ -1,8 +1,9 @@
 // Runs the adversarial Food Search and chat-logging queries against a live deployment and grades
 // every result for wrong foods, false "exact/verified" labels, impossible macros and wrong portions.
 // Usage: SIM_BASE_URL=https://<deployment> SWEEP=search|chat|all node scripts/sweep-adversarial.mjs
-import { chatCases, gradeChat, gradeSearch, searchCases } from '../tests/fixtures/adversarial-food-queries.mjs';
+import { chatCases, gradeChat, gradeSearch, hasSearchReleaseFailure, searchCases } from '../tests/fixtures/adversarial-food-queries.mjs';
 import { gradeMeal } from '../tests/fixtures/simulated-users.mjs';
+import baseline from '../tests/fixtures/search-coverage-baseline.json' with { type: 'json' };
 
 const baseUrl = (process.env.SIM_BASE_URL ?? '').trim().replace(/\/$/, '');
 if (!baseUrl) {
@@ -11,6 +12,10 @@ if (!baseUrl) {
 }
 const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim();
 const sweep = (process.env.SWEEP ?? 'all').trim();
+const preview = new URL(baseUrl);
+const diagnosticsToken = preview.protocol === 'https:' && /^calorie-compass-[a-z0-9]+-tyler-cox-s-projects1\.vercel\.app$/.test(preview.hostname)
+  ? process.env.SWEEP_DIAGNOSTICS_TOKEN?.trim()
+  : undefined;
 const concurrency = Number(process.env.SIM_CONCURRENCY ?? 4);
 // Food Search spends AI budget per request (20 per user per minute). Pace searches like a person
 // so results reflect the normal AI-assisted path, not the rate-limited fallback.
@@ -40,7 +45,9 @@ async function call(path, init) {
   let waited = 0;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      const response = await fetch(`${baseUrl}${path}`, { ...init, headers: headers(Boolean(init?.body)), signal: AbortSignal.timeout(45_000) });
+      const requestHeaders = headers(Boolean(init?.body));
+      if (diagnosticsToken && path.startsWith('/api/food-search?')) requestHeaders['x-sweep-diagnostics'] = diagnosticsToken;
+      const response = await fetch(`${baseUrl}${path}`, { ...init, headers: requestHeaders, redirect: 'error', signal: AbortSignal.timeout(45_000) });
       const setCookie = response.headers.get('set-cookie');
       if (setCookie && !cookie) cookie = setCookie.split(';')[0];
       if (response.status === 429 && waited < 240_000) {
@@ -97,7 +104,9 @@ if (sweep === 'all' || sweep === 'search') {
       return out;
     }, Promise.resolve([]))
     : pool(jobs, run));
-  const results = await searchPool(searchCases, async (testCase) => {
+  const failingQueries = new Set(baseline.map(({ q }) => q));
+  const cases = process.env.SWEEP_ONLY === 'failing' ? searchCases.filter(({ q }) => failingQueries.has(q)) : searchCases;
+  const results = await searchPool(cases, async (testCase) => {
     const { body, error, status } = await call(`/api/food-search?q=${encodeURIComponent(testCase.q)}`);
     const grade = body ? gradeSearch(testCase, body) : { outcome: 'error', issues: [{ code: 'HTTP', detail: error ?? `status ${status}` }], results: [] };
     const record = {
@@ -111,10 +120,10 @@ if (sweep === 'all' || sweep === 'search') {
   });
   const summary = tally(results);
   process.stdout.write(`SWEEPSEARCHSUMMARY ${JSON.stringify(summary)}\n`);
-  const confidentWrong = summary.issue_codes.WRONG_CONFIDENT ?? 0;
+  const confidentWrong = results.filter(hasSearchReleaseFailure).length;
   const searchErrors = summary.outcomes.error ?? 0;
   const searchEmpty = summary.outcomes.empty ?? 0;
-  if (confidentWrong > limit('SWEEP_MAX_CONFIDENT_WRONG', 0)) failures.push(`search: ${confidentWrong} wrong while shown as a confident match`);
+  if (confidentWrong > limit('SWEEP_MAX_CONFIDENT_WRONG', 0)) failures.push(`search: ${confidentWrong} critical identity, label, or nutrition failures`);
   if (searchErrors > limit('SWEEP_MAX_ERRORS', 10)) failures.push(`search: ${searchErrors} HTTP errors`);
   // Open Food Facts rate-limits under sweep load, so empties get a generous ceiling.
   if (searchEmpty > limit('SWEEP_MAX_EMPTY', 110)) failures.push(`search: ${searchEmpty} empty`);

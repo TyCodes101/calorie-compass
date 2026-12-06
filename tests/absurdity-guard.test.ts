@@ -92,6 +92,16 @@ describe('absurdity guard', () => {
     expect(meal.totals.calories).toBe(295);
   });
 
+  it('guards pending and follow-up items when the visible meal is empty', () => {
+    const totals = { calories: 11_400, protein: 1260, carbs: 1320, fat: 480, fiber: 840, sugar: 60, sodium: 13_800 };
+    const response = guardAssistantAmounts({
+      meal: { items: [] },
+      next_state: { currentMealItems: [blownUpQuest], pendingMeal: { items: [blownUpQuest], totals } },
+    });
+    expect(response.next_state.currentMealItems[0]?.calories).toBe(190);
+    expect(response.next_state.pendingMeal.totals.calories).toBe(190);
+  });
+
   it('guardAssistantAmounts fixes meal, pending meal and follow-up items', () => {
     const totals = { calories: 11_400, protein: 1260, carbs: 1320, fat: 480, fiber: 840, sugar: 60, sodium: 13_800 };
     const response = guardAssistantAmounts({

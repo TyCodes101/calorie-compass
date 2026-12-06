@@ -119,7 +119,7 @@ function findWholeItem(text: string) {
 }
 
 function findBrand(text: string): BrandEntry | null {
-  return detectBrands(text)[0] ?? null;
+  return detectBrands(text).find(({ canonical }) => canonical !== 'Chipotle' || /\b(?:(?:from|at) chipotle|chipotle mexican grill)\b/.test(text)) ?? null;
 }
 
 function findNutrientLine(text: string, brand: BrandEntry | null) {

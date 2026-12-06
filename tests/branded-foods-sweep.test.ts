@@ -65,6 +65,7 @@ function toItem(food: BrandedFood): ParsedFoodItem {
     is_trusted: true,
     source_type: 'GENERIC_REFERENCE',
     source_name: 'Open Food Facts',
+    source_brand: food.brand,
     confidence_label: 'Matched',
     provider_used: 'open-food-facts',
     used_ai_fallback: false,

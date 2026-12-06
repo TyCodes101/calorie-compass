@@ -55,13 +55,32 @@ describe('food search route diagnostics', () => {
 
   it('never exposes pipeline diagnostics in production', async () => {
     vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('SWEEP_DIAGNOSTICS_TOKEN', 'test-token');
     vi.stubEnv('FOOD_SEARCH_DEBUG', '1');
 
-    const response = await GET(new Request('http://localhost/api/food-search?q=Kit'));
+    const response = await GET(new Request('http://localhost/api/food-search?q=Kit', {
+      headers: { 'x-sweep-diagnostics': 'test-token' },
+    }));
     const body = await response.json();
 
     expect(body).not.toHaveProperty('pipeline_debug');
     expect(mocks.searchFoodIntelligence).toHaveBeenCalledWith(expect.anything(), { search: expect.objectContaining({ diagnostics: undefined }) });
+  });
+
+  it('requires the preview token and excludes search text and candidate names from diagnostics', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('SWEEP_DIAGNOSTICS_TOKEN', 'test-token');
+    const url = 'http://localhost/api/food-search?q=Kit';
+    const invalid = await GET(new Request(url, { headers: { 'x-sweep-diagnostics': 'wrong-token' } }));
+    expect(await invalid.json()).not.toHaveProperty('pipeline_debug');
+    const valid = await GET(new Request(url, { headers: { 'x-sweep-diagnostics': 'test-token' } }));
+    const { pipeline_debug: debug } = await valid.json();
+    expect(debug).toMatchObject({ finalCandidateCount: 0, providers: [] });
+    expect(debug).not.toHaveProperty('query');
+    expect(debug).not.toHaveProperty('winningCandidate');
+    expect(valid.headers.get('cache-control')).toBe('private, no-store');
   });
 
   it('charges the AI budget only when search actually calls the resolver', async () => {

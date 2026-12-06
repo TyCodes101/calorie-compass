@@ -13,6 +13,7 @@ export type BrandEntry = {
   canonical: string;
   aliases: string[];
   kind: BrandKind;
+  naturalUnit?: 'bar' | 'pack';
   /** Words that are part of this product's own name, not a diet variant ("Michelob Ultra ... Light Beer"). */
   ownVariantWords?: string[];
   /** False when the canonical name alone is an ordinary word ("prime" rib, "ghost" pepper, "chipotle" mayo). */
@@ -21,8 +22,8 @@ export type BrandEntry = {
 
 const entries: BrandEntry[] = [
   // Restaurants
-  { canonical: "McDonald's", aliases: ['mcdonalds', 'mcdonald', 'mcd', 'mcds', 'mickey ds'], kind: 'restaurant' },
-  { canonical: 'Burger King', aliases: ['burger king', 'bk'], kind: 'restaurant' },
+  { canonical: "McDonald's", aliases: ['mcdonalds', 'mcdonald', 'mcd', 'mcds', 'mickey ds', 'big mac', 'mcdouble', 'mcchicken'], kind: 'restaurant' },
+  { canonical: 'Burger King', aliases: ['burger king', 'bk', 'whopper sandwich'], kind: 'restaurant' },
   { canonical: "Wendy's", aliases: ['wendys'], kind: 'restaurant' },
   { canonical: 'Taco Bell', aliases: ['taco bell', 'tacobell'], kind: 'restaurant' },
   { canonical: 'Chick-fil-A', aliases: ['chick fil a', 'chickfila', 'chikfila', 'chik fil a', 'chic fil a', 'chickfilla', 'cfa'], kind: 'restaurant' },
@@ -35,7 +36,7 @@ const entries: BrandEntry[] = [
   { canonical: "Jersey Mike's", aliases: ['jersey mikes', 'jersey mike'], kind: 'restaurant' },
   { canonical: "Jimmy John's", aliases: ['jimmy johns', 'jimmy john'], kind: 'restaurant' },
   { canonical: 'Subway', aliases: ['subway'], kind: 'restaurant' },
-  { canonical: 'Chipotle', aliases: ['chipotle mexican grill'], kind: 'restaurant', matchCanonical: false },
+  { canonical: 'Chipotle', aliases: ['chipotle mexican grill', 'chipotle bowl', 'chipotle burrito', 'chipotle chicken bowl', 'from chipotle'], kind: 'restaurant', matchCanonical: false },
   { canonical: 'Panera', aliases: ['panera', 'panera bread'], kind: 'restaurant' },
   { canonical: 'Panda Express', aliases: ['panda express'], kind: 'restaurant' },
   { canonical: 'KFC', aliases: ['kfc', 'kentucky fried chicken'], kind: 'restaurant' },
@@ -44,13 +45,13 @@ const entries: BrandEntry[] = [
   { canonical: "Domino's", aliases: ['dominos'], kind: 'restaurant' },
   { canonical: 'Pizza Hut', aliases: ['pizza hut'], kind: 'restaurant' },
   { canonical: "Papa John's", aliases: ['papa johns', 'papa john'], kind: 'restaurant' },
-  { canonical: 'Cinnabon', aliases: ['cinnabon', 'cinnabons'], kind: 'restaurant' },
   { canonical: "Papa Murphy's", aliases: ['papa murphys', 'papa murphy'], kind: 'restaurant' },
   { canonical: 'Little Caesars', aliases: ['little caesars', 'little caesar', 'little ceasars'], kind: 'restaurant' },
   { canonical: "Dunkin'", aliases: ['dunkin', 'dunkin donuts', 'dunkins'], kind: 'restaurant' },
   { canonical: 'Starbucks', aliases: ['starbucks', 'sbux', 'starbux'], kind: 'restaurant' },
   { canonical: 'Tim Hortons', aliases: ['tim hortons', 'tim horton', 'timmies'], kind: 'restaurant' },
-  { canonical: 'Krispy Kreme', aliases: ['krispy kreme'], kind: 'restaurant' },
+  { canonical: 'Krispy Kreme', aliases: ['krispy kreme', 'kk donut', 'kk doughnut'], kind: 'restaurant' },
+  { canonical: 'Cinnabon', aliases: ['cinnabon', 'cinnabons'], kind: 'restaurant' },
   { canonical: 'Dairy Queen', aliases: ['dairy queen', 'dq'], kind: 'restaurant' },
   { canonical: "Auntie Anne's", aliases: ['auntie annes', 'auntie anne'], kind: 'restaurant' },
   { canonical: "Chili's", aliases: ['chilis'], kind: 'restaurant' },
@@ -63,6 +64,8 @@ const entries: BrandEntry[] = [
   { canonical: "Famous Dave's", aliases: ['famous daves'], kind: 'restaurant' },
   { canonical: "Dave's Hot Chicken", aliases: ['daves hot chicken'], kind: 'restaurant' },
   { canonical: 'CAVA', aliases: ['cava'], kind: 'restaurant' },
+  { canonical: 'Qdoba', aliases: ['qdoba'], kind: 'restaurant' },
+  { canonical: 'Texas Roadhouse', aliases: ['texas roadhouse'], kind: 'restaurant' },
   { canonical: 'Sweetgreen', aliases: ['sweetgreen', 'sweet green'], kind: 'restaurant' },
   { canonical: "Culver's", aliases: ['culvers'], kind: 'restaurant' },
   { canonical: 'Sonic', aliases: ['sonic drive in'], kind: 'restaurant', matchCanonical: false },
@@ -77,23 +80,38 @@ const entries: BrandEntry[] = [
   { canonical: 'Heath', aliases: ['heath bar', 'heath'], kind: 'candy' },
   { canonical: 'Whoppers', aliases: ['whoppers malted', 'whoppers malted milk balls', 'whoppers candy'], kind: 'candy', matchCanonical: false },
   { canonical: 'Sugar Daddy', aliases: ['sugar daddy'], kind: 'candy' },
+  { canonical: 'SweeTARTS', aliases: ['sweet tarts', 'sweetarts'], kind: 'candy' },
+  { canonical: 'DOTS', aliases: ['dots candy', 'dots gumdrops'], kind: 'candy', matchCanonical: false },
+  { canonical: 'Big League Chew', aliases: ['big league chew'], kind: 'candy' },
+  { canonical: 'Boston Baked Beans Candy', aliases: ['boston baked beans candy'], kind: 'candy', matchCanonical: false },
   { canonical: 'Jelly Belly', aliases: ['jelly belly', 'jelly bellys'], kind: 'candy' },
   { canonical: 'Milk Duds', aliases: ['milk duds'], kind: 'candy' },
   { canonical: 'Junior Mints', aliases: ['junior mints'], kind: 'candy' },
   { canonical: 'Hot Tamales', aliases: ['hot tamales'], kind: 'candy' },
   { canonical: "Reese's", aliases: ['reeses', 'reese'], kind: 'candy' },
   { canonical: 'KitKat', aliases: ['kit kat', 'kitkat'], kind: 'candy' },
-  { canonical: 'Snickers', aliases: ['snickers', 'snicker'], kind: 'candy' },
-  { canonical: "M&M's", aliases: ['mms', 'm and ms', 'm and m'], kind: 'candy' },
-  { canonical: 'Skittles', aliases: ['skittles', 'skittle'], kind: 'candy' },
+  { canonical: 'Snickers', aliases: ['snickers', 'snicker'], kind: 'candy', naturalUnit: 'bar' },
+  { canonical: "M&M's", aliases: ['mms', 'm and ms', 'm and m'], kind: 'candy', naturalUnit: 'pack' },
+  { canonical: 'Skittles', aliases: ['skittles', 'skittle'], kind: 'candy', naturalUnit: 'pack' },
   { canonical: 'Little Debbie', aliases: ['little debbie', 'little debbies'], kind: 'packaged' },
   { canonical: 'Hostess', aliases: ['hostess'], kind: 'packaged' },
+  { canonical: 'Ho Hos', aliases: ['ho hos'], kind: 'packaged' },
+  { canonical: 'Tim Tam', aliases: ['tim tams', 'tim tam'], kind: 'packaged' },
+  { canonical: 'Orville Redenbacher', aliases: ['orville redenbacher', 'orville redenbachers'], kind: 'packaged' },
+  { canonical: 'Cup Noodles', aliases: ['cup noodles', 'cup noodle'], kind: 'packaged' },
+  { canonical: 'H-E-B', aliases: ['h e b', 'heb'], kind: 'packaged' },
+  { canonical: 'A&W', aliases: ['a and w', 'a w'], kind: 'beverage', matchCanonical: false },
+  { canonical: 'Kodiak', aliases: ['kodiak', 'kodiak cakes'], kind: 'packaged' },
+  { canonical: "GT's", aliases: ['gts', 'gt s'], kind: 'beverage' },
+  { canonical: 'LesserEvil', aliases: ['lesserevil', 'lesser evil'], kind: 'packaged' },
+  { canonical: "Ben & Jerry's", aliases: ['ben and jerrys', 'ben jerrys'], kind: 'packaged' },
   { canonical: 'Goldfish', aliases: ['goldfish', 'gold fish'], kind: 'packaged' },
   { canonical: 'Cheez-It', aliases: ['cheez it', 'cheezit', 'cheez its', 'cheezits'], kind: 'packaged' },
   { canonical: 'Doritos', aliases: ['doritos', 'dorito'], kind: 'packaged' },
   { canonical: 'Cheetos', aliases: ['cheetos', 'cheeto'], kind: 'packaged' },
   { canonical: "Lay's", aliases: ['lays'], kind: 'packaged' },
   { canonical: 'Funyuns', aliases: ['funyuns', 'funyun'], kind: 'packaged' },
+  { canonical: 'Lunchables', aliases: ['lunchables'], kind: 'packaged' },
   { canonical: 'Smartfood', aliases: ['smartfood', 'smart food'], kind: 'packaged' },
   { canonical: "Mike's Popcorn", aliases: ['mikes popcorn'], kind: 'packaged' },
   { canonical: 'Oreo', aliases: ['oreo', 'oreos'], kind: 'packaged' },
@@ -110,8 +128,8 @@ const entries: BrandEntry[] = [
   // Protein bars, shakes and powders
   { canonical: 'Fairlife', aliases: ['fairlife', 'fair life'], kind: 'beverage' },
   { canonical: 'Core Power', aliases: ['core power', 'corepower'], kind: 'beverage' },
-  { canonical: 'Premier Protein', aliases: ['premier protein', 'premier'], kind: 'beverage' },
-  { canonical: 'Muscle Milk', aliases: ['muscle milk'], kind: 'beverage' },
+  { canonical: 'Premier Protein', aliases: ['premier protein', 'premier nutrition', 'premier'], kind: 'beverage' },
+  { canonical: 'Muscle Milk', aliases: ['muscle milk', 'musclemilk'], kind: 'beverage' },
   { canonical: 'OWYN', aliases: ['owyn'], kind: 'beverage' },
   { canonical: 'Orgain', aliases: ['orgain'], kind: 'beverage' },
   { canonical: 'Iconic', aliases: ['iconic protein', 'iconic'], kind: 'beverage' },
@@ -145,6 +163,7 @@ const entries: BrandEntry[] = [
   { canonical: 'Snack Pack', aliases: ['snack pack', 'snackpack'], kind: 'packaged' },
   { canonical: 'Fiber One', aliases: ['fiber one', 'fibre one'], kind: 'packaged' },
   { canonical: 'Protein One', aliases: ['protein one'], kind: 'packaged' },
+  { canonical: 'ONE', aliases: ['one bar birthday cake', 'one protein bar birthday cake', 'one brands', 'one birthday cake'], kind: 'packaged', matchCanonical: false },
   { canonical: 'Oui', aliases: ['oui by yoplait', 'oui yogurt'], kind: 'packaged', matchCanonical: false },
   { canonical: 'Yoplait', aliases: ['yoplait'], kind: 'packaged' },
   { canonical: 'Nutter Butter', aliases: ['nutter butter', 'nutter butters'], kind: 'packaged' },
@@ -238,6 +257,9 @@ export function recordHasBrand(entry: BrandEntry, recordText: string) {
   const compact = haystack.replace(/\s+/g, '');
   const target = compiled.find((candidate) => candidate.canonical === entry.canonical);
   // A record's own brand field can use the bare name ("KIND", "Ghost") even when a query can't.
-  const phrases = [normalizeBrandText(entry.canonical).trim(), ...(target?.phrases ?? [])];
+  const canonical = normalizeBrandText(entry.canonical).trim();
+  const firstWord = canonical.split(' ')[0];
+  if (canonical === 'clif bar' && /\bclif\b[^\n]*\benergy bars?\b/.test(haystack)) return true;
+  const phrases = [canonical, ...(target?.phrases ?? []).filter((phrase) => phrase !== firstWord || phrase === canonical)];
   return phrases.some((phrase) => haystack.includes(` ${phrase} `) || (phrase.length >= 5 && compact.includes(phrase.replace(/\s+/g, ''))));
 }

@@ -11,7 +11,8 @@ describe('vague amounts become plain amounts (estimate, do not ask)', () => {
     ['a sliver of pie', 'half a slice of pie'],
     ['a large pizza by myself', 'a whole large pizza (8 slices)'],
     ['ate a whole large pizza', 'ate a whole large pizza (8 slices)'],
-    ['a mini snickers', '1 snickers Minis piece (about 9 g, 42 kcal)'],
+    ['a mini snickers', '1 snickers Minis piece'],
+    ['a mini twix', '1 twix Minis piece'],
     ['a heaping plate of fried rice', '1.5 plates of fried rice'],
     ['big plate of spaghetti and meatballs', '1.5 plates of spaghetti and meatballs'],
   ])('%s', (message, expected) => {
