@@ -1,6 +1,6 @@
 const intervalMs = 12_200;
 const deploymentLimit = 390;
-const maxSearchWaitMs = 6_000;
+const maxSearchWaitMs = 10_000;
 const sharedKey = 'preview-nutrition:usda-pacing';
 
 export async function allowPreviewUsdaRequest({
