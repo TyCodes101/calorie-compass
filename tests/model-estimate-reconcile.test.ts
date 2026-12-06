@@ -458,6 +458,14 @@ describe('adversarial chat sweep findings', () => {
     expect(logged.confidence_label).toBe(label);
   });
 
+  it('"quest cookies and cream bar" never logs the Quest cookie', async () => {
+    const parsed = item('quest cookies and cream protein bar', 1, 'bar', { grams: 60, calories: 190, protein: 21, carbs: 22, fat: 8 }, 'Quest');
+    const [logged] = await logWith('quest cookies and cream bar', [parsed], { [parsed.name]: createQaItem({ food_name: 'Quest Chocolate Chip Cookie', quantity: 1, unit: 'serving', calories: 250 }) });
+    expect(logged.food_name).not.toMatch(/cookie$/i);
+    // A Quest bar of any flavor is 170-210 kcal; the cookie is 250.
+    expect(logged.calories).toBeLessThan(230);
+  });
+
   it('"a mini snickers" keeps the mini portion when the parser names the full bar', async () => {
     const fullBar = item('Snickers Bar', 1, 'bar', { grams: 52, calories: 250, protein: 4, carbs: 33, fat: 12 }, 'Snickers');
     const [logged] = await logWith('a mini snickers', [fullBar], { 'Snickers Bar': createQaItem({ food_name: 'Snickers Bar', quantity: 1, unit: 'bar', calories: 250 }) });

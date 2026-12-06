@@ -1,3 +1,4 @@
+import { checkIdentity } from '@/lib/nutrition/trust/identityGate';
 import type { ParsedFoodItem, ParsedMealResponse } from '@/lib/ai/types';
 import type { MealTypeValue } from '@/lib/ai/orchestrate';
 import {
@@ -607,6 +608,12 @@ function matchPackagedSegment(segment: string): ParsedFoodItem[] {
   if (!match) {
     return [];
   }
+  // Alias overlap isn't identity: "quest chocolate chip cookie dough bar" contains the cookie's alias.
+  // Only the form and flavor rules here: typo'd queries ("diet cooe") fail word coverage but are the product.
+  const identity = checkIdentity({ query: packagedSearch, recordName: match.food.canonicalName, recordBrand: match.food.brand });
+  if (identity.violations.some((violation) => /, you said /.test(violation.detail))) {
+    return [];
+  }
 
   const food = match.food;
   const quantity = extractPackagedQuantity(segment, food.servingUnit);
@@ -731,7 +738,9 @@ function matchGenericSegment(segment: string): ParsedFoodItem[] {
     if (bagel) items.push(scaleCatalogFood(bagel, quantityMatch(segment, /(\d+(?:\.\d+)?)\s*(?:bagel|bagels)/, 1), 'bagel'));
   }
 
-  if (segment.includes('quest') && segment.includes('cookie')) {
+  // Only the cookie itself: "quest cookies and cream" and "quest chocolate chip cookie dough bar" are bars.
+  if (segment.includes('quest') && /\bcookies?\b/.test(segment) && !/\bbars?\b/.test(segment)
+    && !/\bcookies?\s*(?:and|&|n|'n)\s*cream\b|\bcookie dough\b/.test(segment)) {
     const cookie = findCatalogFoodById('quest_chocolate_chip_cookie');
     if (cookie) items.push(scaleCatalogFood(cookie, extractPackagedQuantity(segment, 'cookie'), 'cookie'));
   }
@@ -844,7 +853,8 @@ function estimateFallbackSegment(segment: string): ParsedFoodItem | null {
 }
 
 export function getTrustedCatalogEstimate(text: string, mealType: MealTypeValue): ParsedMealResponse | null {
-  const normalized = normalizeRestaurantText(text);
+  // "cookies and cream" is one flavor, not two foods to split on "and".
+  const normalized = normalizeRestaurantText(text).replace(/\bcookies?\s*(?:and|&|n|'n)\s*cream\b/g, 'cookies n cream');
   if (/\bdavid\b/.test(normalized) && /\branch\b/.test(normalized) && /\b(?:flavou?r|sunflower|seeds?)\b/.test(normalized)) {
     const davidSeeds = findCatalogFoodById('david_sunflower_seeds');
     if (davidSeeds) {

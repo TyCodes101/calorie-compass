@@ -146,7 +146,11 @@ function readQuantity(text: string, isDrink: boolean) {
     if (qty !== null) {
       const amount = field({ qty, unit }, 'deterministic');
       // "3 rolls", "2 slices": a count of that unit as well.
-      const count = countUnits.has(unit) ? field(qty, 'deterministic') : null;
+      let count = countUnits.has(unit) ? field(qty, 'deterministic') : null;
+      // "3 12 oz beers", "two 16 oz cans": a count of containers, each that size.
+      const before = new RegExp(`^(?:i\\s+(?:had|ate|drank)\\s+)?(${qp})\\s*$`).exec(text.slice(0, measured.index));
+      const containers = before && !/^(?:a|an)$/.test(before[1]!) ? readNumber(before[1]!) : null;
+      if (!count && containers && containers >= 1 && containers <= 24) count = field(containers, 'deterministic');
       return { amount, count };
     }
   }

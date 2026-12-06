@@ -29,3 +29,7 @@ Second chat passed all 127 cases with zero independently flagged confident error
 Third search completed 436 cases with 310 right, 125 empty, one critical query and zero transport errors. The threshold is 110 empties. The remaining wrong query, “100 Grand Bar,” was parsed as 100 servings. Item-level safety corrected portions while the search summary retained macro totals for the inflated count. This follow-up keeps the number in the product name and updates the entire search summary when the portion changes. The older search baseline was right on this query. The expanded run did not establish an Open Food Facts 429. [Third search](https://github.com/TyCodes101/calorie-compass/actions/runs/47616281910/job/145977027774)
 
 Third chat completed 167 cases with zero confidently wrong and zero transport errors. The search still fell short of release. The portion follow-up passed 4,626 local tests, 833 accuracy cases, and isolated smoke. The simulation on that follow-up checks chat transport and trust independently of the search gate. [Third chat](https://github.com/TyCodes101/calorie-compass/actions/runs/47616281910/job/145977027824) · [Portion-fix smoke](https://github.com/TyCodes101/calorie-compass/actions/runs/47619834804)
+
+## Additional isolated search
+
+The expanded third run had 100 empties in the original query set and 25 in the 60 new cases. The targeted rerun uses a 15-second interval. Primary preview search retains its six-second wait and the 12.2-second reservation interval. The release gate counts real coverage regressions after a single retry.

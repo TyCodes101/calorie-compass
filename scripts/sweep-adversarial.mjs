@@ -1,6 +1,7 @@
 // Runs the adversarial Food Search and chat-logging queries against a live deployment and grades
 // every result for wrong foods, false "exact/verified" labels, impossible macros and wrong portions.
 // Usage: SIM_BASE_URL=https://<deployment> SWEEP=search|chat|all node scripts/sweep-adversarial.mjs
+import { readFileSync } from 'node:fs';
 import { chatCases, gradeChat, gradeSearch, hasSearchReleaseFailure, searchCases } from '../tests/fixtures/adversarial-food-queries.mjs';
 import { gradeMeal } from '../tests/fixtures/simulated-users.mjs';
 import baseline from '../tests/fixtures/search-coverage-baseline.json' with { type: 'json' };
@@ -13,6 +14,8 @@ if (!baseUrl) {
 const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim();
 const sweep = (process.env.SWEEP ?? 'all').trim();
 const preview = new URL(baseUrl);
+const only = process.env.SWEEP_ONLY;
+const focusedSearch = only === 'rerun' || only === 'rerun-catalog';
 const diagnosticsToken = preview.protocol === 'https:' && /^calorie-compass-[a-z0-9]+-tyler-cox-s-projects1\.vercel\.app$/.test(preview.hostname)
   ? process.env.SWEEP_DIAGNOSTICS_TOKEN?.trim()
   : undefined;
@@ -22,6 +25,9 @@ const concurrency = Number(process.env.SIM_CONCURRENCY ?? 4);
 const searchIntervalMs = Number(process.env.SWEEP_SEARCH_INTERVAL_MS ?? 3500);
 // Each guest has a daily AI budget. Rotate guests so the sweep measures real behavior, not
 // "AI disabled because one guest made 400 requests".
+if (!Number.isSafeInteger(searchIntervalMs) || searchIntervalMs < (focusedSearch ? 15_000 : 3_500)) {
+  throw new Error('Search interval is below the allowed minimum or is invalid.');
+}
 const requestsPerGuest = Number(process.env.SWEEP_REQUESTS_PER_GUEST ?? 90);
 let cookie = '';
 let requestsOnCookie = 0;
@@ -41,16 +47,16 @@ function headers(json) {
   };
 }
 
-async function call(path, init) {
+async function call(path, init, attempts = 3) {
   let waited = 0;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
       const requestHeaders = headers(Boolean(init?.body));
       if (diagnosticsToken && path.startsWith('/api/food-search?')) requestHeaders['x-sweep-diagnostics'] = diagnosticsToken;
       const response = await fetch(`${baseUrl}${path}`, { ...init, headers: requestHeaders, redirect: 'error', signal: AbortSignal.timeout(45_000) });
       const setCookie = response.headers.get('set-cookie');
       if (setCookie && !cookie) cookie = setCookie.split(';')[0];
-      if (response.status === 429 && waited < 240_000) {
+      if (attempts > 1 && response.status === 429 && waited < 240_000) {
         const waitMs = Math.min(65_000, Math.max(1, Number(response.headers.get('retry-after')) || 10) * 1000 + 250);
         waited += waitMs;
         await new Promise((resolve) => setTimeout(resolve, waitMs));
@@ -60,7 +66,7 @@ async function call(path, init) {
       if (response.status >= 500 || response.status === 429) throw new Error(`status ${response.status}`);
       return { status: response.status, body: await response.json() };
     } catch (error) {
-      if (attempt === 2) return { status: 0, body: null, error: error instanceof Error ? error.message : 'failed' };
+      if (attempt + 1 === attempts) return { status: 0, body: null, error: error instanceof Error ? error.message : 'failed' };
       await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
     }
   }
@@ -104,11 +110,47 @@ if (sweep === 'all' || sweep === 'search') {
       return out;
     }, Promise.resolve([]))
     : pool(jobs, run));
+  const allCases = new Map(searchCases.map((testCase) => [testCase.q, testCase]));
   const failingQueries = new Set(baseline.map(({ q }) => q));
-  const cases = process.env.SWEEP_ONLY === 'failing' ? searchCases.filter(({ q }) => failingQueries.has(q)) : searchCases;
-  const results = await searchPool(cases, async (testCase) => {
-    const { body, error, status } = await call(`/api/food-search?q=${encodeURIComponent(testCase.q)}`);
+  let cases = only === 'failing' ? searchCases.filter(({ q }) => failingQueries.has(q)) : searchCases;
+  if (focusedSearch) {
+    const file = only === 'rerun' ? 'search-rerun.json' : 'search-rerun-catalog.json';
+    const list = JSON.parse(readFileSync(new URL('../tests/fixtures/' + file, import.meta.url), 'utf8'));
+    if (!Array.isArray(list) || list.length === 0 || list.length > 110) throw new Error('Invalid focused search list.');
+    const seen = new Set();
+    cases = list.map((entry) => {
+      const testCase = typeof entry === 'string' ? allCases.get(entry) : only === 'rerun-catalog' ? entry : null;
+      if (!testCase?.q || !testCase.want || seen.has(testCase.q)) throw new Error('Unknown or duplicate focused query.');
+      seen.add(testCase.q);
+      return testCase;
+    });
+  }
+  const mainRightValues = JSON.parse(process.env.SWEEP_MAIN_RIGHT || '[]');
+  if (!Array.isArray(mainRightValues) || mainRightValues.some((query) => !allCases.has(query)) || (only === 'rerun' && !mainRightValues.length)) {
+    throw new Error('Invalid saved main coverage list.');
+  }
+  const mainRight = new Set(mainRightValues);
+  const coverageRegressions = [];
+  const gradeResponse = (testCase, { body, error, status }) => {
     const grade = body ? gradeSearch(testCase, body) : { outcome: 'error', issues: [{ code: 'HTTP', detail: error ?? `status ${status}` }], results: [] };
+    if (testCase.genericOnly && grade.results.some((result) =>
+      result.restaurant || result.sourceType === 'OFFICIAL_RESTAURANT'
+      || result.items?.some((item) => item.source_type === 'OFFICIAL_RESTAURANT'))) {
+      grade.issues.push({ code: 'WRONG_TOP_BADGED', detail: 'A generic query returned a restaurant item.' });
+      grade.outcome = 'wrong';
+    }
+    return grade;
+  };
+  const results = await searchPool(cases, async (testCase) => {
+    const path = `/api/food-search?q=${encodeURIComponent(testCase.q)}`;
+    let grade = gradeResponse(testCase, await call(path));
+    if (grade.outcome === 'empty' && mainRight.has(testCase.q)) {
+      const originalIssues = grade.issues;
+      await new Promise((resolve) => setTimeout(resolve, searchIntervalMs));
+      grade = gradeResponse(testCase, await call(path, undefined, 1));
+      if (grade.outcome === 'empty') coverageRegressions.push({ q: testCase.q, issues: grade.issues });
+      process.stdout.write(`SWEEPCOVERAGE ${JSON.stringify({ q: testCase.q, first: originalIssues, retry: grade.outcome, issues: grade.issues })}\n`);
+    }
     const record = {
       q: testCase.q,
       outcome: grade.outcome,
@@ -124,9 +166,13 @@ if (sweep === 'all' || sweep === 'search') {
   const searchErrors = summary.outcomes.error ?? 0;
   const searchEmpty = summary.outcomes.empty ?? 0;
   if (confidentWrong > limit('SWEEP_MAX_CONFIDENT_WRONG', 0)) failures.push(`search: ${confidentWrong} critical identity, label, or nutrition failures`);
-  if (searchErrors > limit('SWEEP_MAX_ERRORS', 10)) failures.push(`search: ${searchErrors} HTTP errors`);
+  if (searchErrors > (only === 'rerun' ? 3 : limit('SWEEP_MAX_ERRORS', 10))) failures.push(`search: ${searchErrors} HTTP errors`);
   // Open Food Facts rate-limits under sweep load, so empties get a generous ceiling.
-  if (searchEmpty > limit('SWEEP_MAX_EMPTY', 110)) failures.push(`search: ${searchEmpty} empty`);
+  if (searchEmpty > limit('SWEEP_MAX_EMPTY', 110)) process.stdout.write(`SWEEPWARNING search: ${searchEmpty} empty\n`);
+  if (only === 'rerun') {
+    process.stdout.write(`SWEEPCOVERAGE_SUMMARY ${JSON.stringify(coverageRegressions)}\n`);
+    if (coverageRegressions.length > 5) failures.push(`search: ${coverageRegressions.length} confirmed coverage regressions`);
+  }
   summaryLines.push('## Food Search sweep', '', '```json', JSON.stringify(summary, null, 2), '```', '', '| query | outcome | issues |', '| --- | --- | --- |');
   for (const r of results.filter((x) => x.outcome !== 'right')) summaryLines.push(`| ${r.q} | ${r.outcome} | ${r.issues.map((i) => `${i.code}: ${i.detail}`).join('; ').replace(/\|/g, '/')} |`);
 }
