@@ -9,6 +9,9 @@ export async function register() {
     ]);
     // Spend counters need a database or Redis; without either, usage is still logged.
     installOpenAIUsageTracking(() => (process.env.DATABASE_URL || process.env.UPSTASH_REDIS_REST_URL ? sharedCounterStore() : null));
+    // Test sweeps only (never on Vercel): answer OpenAI and provider calls from a recorded store so runs cost $0.
+    // Installed outside the usage tracker, so replayed answers aren't counted as spend.
+    if (process.env.MACROMESH_REPLAY) (await import('./lib/testing/replay-fetch')).installReplayFetch();
   }
 }
 

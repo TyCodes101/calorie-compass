@@ -3,12 +3,11 @@ name: Simulated Users
 # Sends 100 simulated people's meals through a live deployment's chat logging
 # (real AI parsing + real nutrition lookups) and grades the foods it logs.
 # Runs on preview deploys whose commit message contains [simulate-users], or by hand.
+#
+# Every job here spends real OpenAI money on the deployment's key (a full chat1000 is about $2-3).
+# For free reruns use Replay Sweeps (replay-sweeps.yml), which also owns the nightly accuracy watch now.
 on:
   deployment_status:
-  # Nightly accuracy watch on production: the adversarial search sweep, paced slowly so it stays
-  # well inside the shared USDA key's 1,000 requests/hour, then the chat sweep.
-  schedule:
-    - cron: '17 9 * * *'
   workflow_dispatch:
     inputs:
       base_url:
@@ -70,7 +69,6 @@ jobs:
   # Search and chat run as separate jobs so each gets its own runner and AI budget.
   adversarial:
     if: >-
-      github.event_name == 'schedule' ||
       (github.event_name == 'workflow_dispatch' && (github.event.inputs.suite == 'adversarial' || github.event.inputs.suite == 'all')) ||
       (github.event_name == 'deployment_status' &&
        github.event.deployment_status.state == 'success' &&

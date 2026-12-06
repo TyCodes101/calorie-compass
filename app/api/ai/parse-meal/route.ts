@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { parseMealText } from '@/lib/ai/openai';
 import { parsedFoodItemSchema } from '@/lib/ai/types';
 import { finalizeMealResponse } from '@/lib/nutrition/trust/finalize';
+import { applyHotfixesToMeal } from '@/lib/nutrition/trust/hotfixes';
+import { loadFoodHotfixes } from '@/lib/nutrition/trust/hotfixStore';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
 import { bodyErrorResponse, boundedJson, capFoodMatchText } from '@/lib/rate-limit/body';
 import { aiLogIdentity, guardRoute } from '@/lib/rate-limit/route';
@@ -61,7 +63,9 @@ export async function POST(request: Request) {
       allowAI: !limited,
       conversation,
     });
-    return NextResponse.json(parsed && 'items' in parsed && Array.isArray(parsed.items) ? finalizeMealResponse(parsed, text) : parsed);
+    return NextResponse.json(parsed && 'items' in parsed && Array.isArray(parsed.items)
+      ? applyHotfixesToMeal(finalizeMealResponse(parsed, text), await loadFoodHotfixes(), text)
+      : parsed);
   } catch (error) {
     const invalid = bodyErrorResponse(error);
     if (invalid) return invalid;

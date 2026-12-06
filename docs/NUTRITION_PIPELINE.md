@@ -206,3 +206,18 @@ Example:
 ## Product Principle
 
 The pipeline should feel fast first and trustworthy always. Ask when it matters. Estimate when it helps. Make corrections effortless.
+
+## Production hotfixes (no deploy)
+
+A reported wrong food can be fixed in production in about a minute with a `FoodHotfix` row
+(`lib/nutrition/trust/hotfixes.ts`, applied after the exit check on food search, chat, parse-meal,
+barcode and menu scan; cached per server for 60 s). Actions:
+
+- `block`: the record is wrong for the query. Search drops it; chat, barcode and menu scan send it to Needs Review.
+- `review`: Needs Review everywhere; search keeps it.
+- `replace`: new numbers per 100 g, applied only when grams are known (otherwise Needs Review). Never Verified.
+
+`recordMatch` is whole words of the record name (with brand), or `id:<record id>` for one exact record.
+`queryMatch` (optional) limits the fix to queries containing those words. Add, list and turn off fixes with
+`scripts/food-hotfix.ts`. The weekly accuracy digest lists suggested fixes for critical groups. Each
+hotfix should be followed by a code fix and a regression case, then turned off or given `--expires-days`.

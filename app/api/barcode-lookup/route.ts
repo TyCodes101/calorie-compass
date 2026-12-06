@@ -5,6 +5,8 @@ import { getCustomFoods } from '@/lib/custom-foods';
 import { lookupBarcodeFoodIntelligence } from '@/lib/food-intelligence/engine';
 import { apiFailure } from '@/lib/observability/log';
 import { finalizeSearchResults } from '@/lib/nutrition/trust/finalize';
+import { applyHotfixesToSearch } from '@/lib/nutrition/trust/hotfixes';
+import { loadFoodHotfixes } from '@/lib/nutrition/trust/hotfixStore';
 import { guardRoute } from '@/lib/rate-limit/route';
 
 export async function GET(request: Request) {
@@ -21,7 +23,11 @@ export async function GET(request: Request) {
     const lookup = await lookupBarcodeFoodIntelligence(barcode, {
       customFoods: await getCustomFoods(),
     });
-    return NextResponse.json(lookup.result ? { ...lookup, result: finalizeSearchResults([lookup.result])[0] } : lookup);
+    // A scanned product is the exact item, so a blocked record is flagged for review rather than hidden.
+    const result = lookup.result
+      ? applyHotfixesToSearch(finalizeSearchResults([lookup.result]), await loadFoodHotfixes(), barcode, { dropBlocked: false })[0]
+      : null;
+    return NextResponse.json(lookup.result ? { ...lookup, result } : lookup);
   } catch {
     return apiFailure('/api/barcode-lookup');
   }

@@ -62,6 +62,29 @@ model AppEvent {
   @@index([installId, createdAt])
 }
 
+// Production food fixes that take effect without a deploy (read by search, chat, barcode and menu
+// scan through lib/nutrition/trust/hotfixes.ts, cached for a minute). Rows are written by a person
+// reviewing a "wrong food" report; nothing in the app writes them.
+model FoodHotfix {
+  id          String    @id @default(cuid())
+  /** block (search drops it, chat sends it to review), review (Needs Review), replace (new numbers per 100 g). */
+  action      String
+  /** Whole words the record's name (with brand) must contain, e.g. "puffed brown rice". */
+  recordMatch String
+  /** Whole words the person's words must contain; null applies to every query. */
+  queryMatch  String?
+  /** For replace: { kcal, proteinG, carbsG, fatG } per 100 g plus sourceName and sourceUrl. */
+  replacement Json?
+  note        String
+  reportRef   String?
+  active      Boolean   @default(true)
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([active])
+}
+
 model User {
   id            String         @id @default(cuid())
   name          String
