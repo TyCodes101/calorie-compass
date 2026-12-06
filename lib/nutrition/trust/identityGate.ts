@@ -348,7 +348,7 @@ export function foodIdentityViolations(query: string, candidateName: string, can
   if (lastToken && formWords.has(lastToken) && !candidateHas(candidateStems, lastToken)
     && !candidateTokens.some((token) => token.includes(stem(lastToken)))
     && candidateTokens.some((token) => formWords.has(token) && queryHas(token))) {
-    violations.push({ code: 'ID', detail: `record is "${candidateTokens.find((token) => formWords.has(token) && queryHas(token))}" form, not "${lastToken}"` });
+    violations.push({ code: 'ID', detail: `record is a ${candidateTokens.find((token) => formWords.has(token) && queryHas(token))}, you said ${lastToken}` });
   }
   // 3c. Two named flavors: "cookies and cream" is not "chocolate chip".
   const queryText = ` ${queryTokens.join(' ')} `;

@@ -4722,7 +4722,7 @@ function suppressNearDuplicateResolvedItems(items: ParsedFoodItem[], message: st
   const normalizedMessage = normalizeFoodText(message);
   let nextItems = [...items];
 
-  if (/\bquest\b/.test(normalizedMessage) && /\bcookie\b/.test(normalizedMessage)) {
+  if (/\bquest\b/.test(normalizedMessage) && /\bcookie\b/.test(normalizedMessage) && !/\bbars?\b/.test(normalizedMessage)) {
     const hasQuestCookie = nextItems.some((item) => /\bquest\b/i.test(item.food_name) && /\bcookie\b/i.test(item.food_name));
     if (hasQuestCookie) {
       nextItems = nextItems.filter((item) => !(/\bquest\b/i.test(item.food_name) && /\bbar\b/i.test(item.food_name)));
