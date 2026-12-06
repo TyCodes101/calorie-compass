@@ -7310,7 +7310,12 @@ function matchSwapAmount(items: ParsedFoodItem[], target: ParsedFoodItem, foodTe
   }
   const targetGrams = itemGrams(target);
   const itemGramsNow = itemGrams(item);
-  if (!statedAmount && targetGrams && itemGramsNow && Math.abs(itemGramsNow - targetGrams) / targetGrams > 0.15) {
+  // "a cup of strawberries" -> "blueberries": a cup is a cup, and each food has its own weight per cup.
+  const sameMeasure = (item.unit ?? '').trim().toLowerCase() === (target.unit ?? '').trim().toLowerCase()
+    && Math.abs(Number(item.quantity) - Number(target.quantity)) < 0.01
+    && !/^(?:g|grams?|oz|ounces?|lbs?|kg)$/i.test((item.unit ?? '').trim());
+  const targetTrusted = target.confidence_label === 'Verified' || target.confidence_label === 'Matched';
+  if (!statedAmount && !sameMeasure && targetGrams && itemGramsNow && Math.abs(itemGramsNow - targetGrams) / targetGrams > 0.15) {
     const factor = targetGrams / itemGramsNow;
     const r1 = (value: number | null | undefined) => Math.round((value ?? 0) * factor * 10) / 10;
     item = {
@@ -7328,6 +7333,8 @@ function matchSwapAmount(items: ParsedFoodItem[], target: ParsedFoodItem, foodTe
       normalizedOunces: Math.round((targetGrams / 28.35) * 100) / 100,
       nutrition_basis: item.nutrition_basis ? { ...item.nutrition_basis, scale_factor: item.nutrition_basis.scale_factor * factor } : item.nutrition_basis,
       notes: [item.notes, `Kept the amount you logged (${formatDisplayQuantity(target.quantity)} ${target.unit}).`].filter(Boolean).join(' '),
+      // The weight came from an estimate, so the rescaled amount is one too.
+      ...(!targetTrusted && (item.confidence_label === 'Verified' || item.confidence_label === 'Matched') ? { confidence_label: 'Estimated' as const, is_trusted: false } : {}),
     };
   } else if (!statedAmount && targetGrams && !itemGramsNow && (item.confidence_label === 'Verified' || item.confidence_label === 'Matched')) {
     // The replacement came back in a unit we can't weigh ("1 cup" of salmon for 4 oz of chicken),

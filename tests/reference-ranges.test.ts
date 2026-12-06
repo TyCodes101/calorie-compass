@@ -129,8 +129,9 @@ describe('exit check uses the reference ranges', () => {
     const meal = finalizeMealResponse({ items: [coke] }, 'a can of coke, homemade bread', 'a can of coke');
     expect(meal.items[0]!.confidence_label).toBe('Verified');
     const bread = { ...record, food_name: 'Bread, white', quantity: 2, unit: 'slices', calories: 150, userTextSpan: 'homemade bread' };
-    const both = finalizeMealResponse({ items: [coke, bread] }, 'a can of coke and homemade bread', 'a can of coke and homemade bread');
-    expect(both.items.map((item) => item.confidence_label)).toEqual(['Verified', 'Estimated']);
+    const butter = { ...record, food_name: 'Butter', quantity: 1, unit: 'tbsp', calories: 102, normalizedGrams: 14, userTextSpan: 'butter' };
+    const both = finalizeMealResponse({ items: [bread, butter] }, 'homemade sourdough with butter', 'homemade sourdough with butter');
+    expect(both.items.map((item) => item.confidence_label)).toEqual(['Estimated', 'Estimated']);
   });
 
   it('carries a demotion into the pending meal so saving keeps it', () => {

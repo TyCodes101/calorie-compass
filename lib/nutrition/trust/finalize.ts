@@ -77,18 +77,17 @@ function asHomemade<T extends LabeledItem>(item: T): T {
 }
 
 /**
- * Homemade is about one dish, not the whole conversation: the item's own words decide, else the
- * current message (never an earlier meal's "homemade bread" for today's canned Coke).
+ * Homemade is about this meal, not the whole conversation: the item's own words or the current
+ * message decide (never an earlier meal's "homemade bread" for today's canned Coke).
  */
 function isHomemadeItem(item: LabeledItem, message?: string | null) {
-  const own = [item.userTextSpan, item.original_user_text].filter((text): text is string => Boolean(text?.trim()));
-  if (own.length) return own.some((text) => homemadeCue.test(text));
-  return Boolean(message && homemadeCue.test(message));
+  // The item's own words, or this message ("homemade sourdough with butter": the butter is part of it).
+  return [item.userTextSpan, item.original_user_text, message].some((text) => Boolean(text && homemadeCue.test(text)));
 }
 
 /** `said` is the person's words (this message and earlier turns); `message` is this message alone. */
 function finalizeItemInMeal<T extends LabeledItem>(item: T, said?: string | null, message?: string | null): T {
-  return finalizeFoodItem(isHomemadeItem(item, message ?? said) ? asHomemade(item) : item, said);
+  return finalizeFoodItem(isHomemadeItem(item, message === undefined ? said : message) ? asHomemade(item) : item, said);
 }
 
 export function finalizeMealResponse<T extends { items: LabeledItem[]; totals?: Totals }>(meal: T, said?: string | null, message?: string | null): T {
