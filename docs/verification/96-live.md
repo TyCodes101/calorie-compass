@@ -11,3 +11,9 @@ Search hit its two-hour limit after 313 of 376 cases. The partial results record
 Chat completed 127 cases with zero confidently wrong and 86 transport timeouts. Both jobs passed the database probe before running. The run left two of the earlier sauce cases unobserved when search timed out. [Chat](https://github.com/TyCodes101/calorie-compass/actions/runs/47578872665/job/145858484909)
 
 The follow-up rejects unrequested Snickers variants and requires the Premier Protein product brand in the returned name or brand field. It also removes the retry wait from the preview quota gate while keeping the outbound limit. The reason for all transport timeouts remains unverified. A fresh isolated cycle must pass before catalog landing.
+
+## Second isolated adversarial cycle
+
+The reviewed code passed lint, typecheck, 4,503 tests, 830 accuracy-gate cases, food release checks, build with migrations disabled, and the secret scan. Its preview passed the database probe and smoke before this opt-in. [Pre-sweep smoke](https://github.com/TyCodes101/calorie-compass/actions/runs/47602339101)
+
+Compare search with the saved main run, including the full six-query replay and checks for transport errors and rate limits. Confirm chat coverage before counting zero confidently wrong as a pass. Run simulations after both adversarial jobs finish and the daily budget permits.
