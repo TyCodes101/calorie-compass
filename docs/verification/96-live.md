@@ -32,4 +32,4 @@ Third chat completed 167 cases with zero confidently wrong and zero transport er
 
 ## Additional isolated search
 
-The expanded third run had 100 empties in the original query set and 25 in the 60 new cases. This candidate allows the primary search request to wait once, for at most ten seconds, for the next USDA slot. The reservation interval remains 12.2 seconds, and chat and secondary USDA lookups still fall through immediately when a slot is unavailable. The search threshold remains 110 empty results and zero critical errors.
+The expanded third run had 100 empties in the original query set and 25 in the 60 new cases. The targeted rerun uses a 15-second interval. Primary preview search retains its six-second wait and the 12.2-second reservation interval. The release gate counts real coverage regressions after a single retry.

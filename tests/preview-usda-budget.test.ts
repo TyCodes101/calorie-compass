@@ -25,14 +25,14 @@ it('leaves production alone and accepts an immediately available preview slot', 
 });
 
 it('waits once for a near-term search slot and reserves again before sending', async () => {
-  const reserve = vi.fn<() => Promise<number | null>>().mockResolvedValueOnce(10_000).mockResolvedValueOnce(0);
+  const reserve = vi.fn<() => Promise<number | null>>().mockResolvedValueOnce(2_000).mockResolvedValueOnce(0);
   const sleep = vi.fn(async () => {});
   expect(await allowPreviewUsdaRequest({ env: preview, reserve, waitForSlot: true, sleep })).toBe(true);
-  expect(sleep).toHaveBeenCalledExactlyOnceWith(10_000);
+  expect(sleep).toHaveBeenCalledExactlyOnceWith(2_000);
   expect(reserve).toHaveBeenCalledTimes(2);
 });
 
-it.each([null, 10_001])('keeps search moving when the next slot is unavailable or distant (%s)', async (retryMs) => {
+it.each([null, 6_001])('keeps search moving when the next slot is unavailable or distant (%s)', async (retryMs) => {
   const reserve = vi.fn(async () => retryMs);
   const sleep = vi.fn(async () => {});
   expect(await allowPreviewUsdaRequest({ env: preview, reserve, waitForSlot: true, sleep })).toBe(false);
