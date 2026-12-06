@@ -52,14 +52,27 @@ describe('asking instead of guessing', () => {
   it('uses only the words for that food in a longer message', () => {
     expect(askedPhrase(item({ userTextSpan: '2 mcdonalds hash browns' }), 'for lunch i had 2 mcdonalds hash browns and a coke', 2)).toBe('mcdonalds hash browns');
   });
+
+  it("quotes the person's words, not a span rebuilt from the record", () => {
+    const rebuilt = item({ userTextSpan: "1 burger McDonald's Cheeseburger", matched_query: 'mcdonalds quarter pounder' });
+    expect(askedPhrase(rebuilt, 'a mcdonalds quarter pounder and a large coke', 2)).toBe('mcdonalds quarter pounder');
+  });
+
+  it('keeps a save acknowledgment instead of asking about a saved meal', () => {
+    const saved = response([item()], { assistant_reply: 'Saved.', should_save_meal: true });
+    expect(askAboutUncertainFood(saved, 'save')).toBe(saved);
+    const done = response([item()]);
+    const savedState = { ...done, next_state: { ...done.next_state, saved: true } };
+    expect(askAboutUncertainFood(savedState, 'save')).toBe(savedState);
+  });
 });
 
 describe('remembering the answer', () => {
   const picked = item({ food_name: "McDonald's Quarter Pounder with Cheese", calories: 520, protein: 30, carbs: 42, fat: 26, confidence_label: 'Verified', notes: null, is_trusted: true });
 
-  it('remembers the picked database food under the words they used, without the brand', () => {
+  it('remembers the picked database food under the words they used, scoped to the brand', () => {
     const food = chosenFoodToRemember('mcdonalds quarter pounder with cheese', [item()], [picked]);
-    expect(food).toMatchObject({ matchKey: 'quarter pounder with cheese', foodName: "McDonald's Quarter Pounder with Cheese", calories: 520 });
+    expect(food).toMatchObject({ matchKey: 'mcdonald quarter pounder with cheese', foodName: "McDonald's Quarter Pounder with Cheese", calories: 520 });
     // Next time: the parser names it with the brand split out, and the remembered food carries that brand.
     expect(findLearnedFood({ name: 'quarter pounder with cheese', brand: "McDonald's", quantity: 1, unit: null }, [food!])?.foodName).toBe("McDonald's Quarter Pounder with Cheese");
     expect(findLearnedFood({ name: "McDonald's quarter pounder with cheese", brand: "McDonald's", quantity: 1, unit: null }, [food!])).not.toBeNull();
@@ -87,8 +100,22 @@ describe('remembering the answer', () => {
     expect(chosenFoodToRemember('quarter pounder with cheese', [item({ confidence_label: 'Verified', notes: null })], [picked])).toBeNull();
   });
 
-  it('keys drop brand words and plurals', () => {
-    expect(choiceKey('mcdonalds hash browns')).toBe('hash brown');
+  it('keys keep the brand in one spelling and drop plurals', () => {
+    expect(choiceKey('mcdonalds hash browns')).toBe('mcdonald hash brown');
+    expect(choiceKey('mcd hash browns')).toBe(choiceKey("McDonald's hash browns"));
+    // Each chain's answer is its own memory: one can't overwrite the other.
+    expect(choiceKey('mcdonalds chicken sandwich')).not.toBe(choiceKey('chick fil a chicken sandwich'));
+  });
+
+  it('never remembers a neighbour when the questioned food was removed or items moved', () => {
+    const vanilla = item({ food_name: 'Premier Protein Vanilla Shake', calories: 160, protein: 30, carbs: 5, fat: 3, confidence_label: 'Verified', notes: null });
+    const questioned = item({ food_name: 'Premier Protein Chocolate Shake' });
+    // "remove the first one": the vanilla shake moves into the questioned slot.
+    expect(chosenFoodToRemember('chocolate protein shake', [questioned, vanilla], [vanilla])).toBeNull();
+    // Same length but another item changed too: not a clean answer.
+    expect(chosenFoodToRemember('quarter pounder with cheese', [item(), vanilla], [picked, item({ food_name: 'Fries', confidence_label: 'Verified', notes: null })])).toBeNull();
+    // The questioned food unchanged: nothing was answered.
+    expect(chosenFoodToRemember('quarter pounder with cheese', [item()], [item({ confidence_label: 'Verified', notes: null })])).toBeNull();
   });
 });
 

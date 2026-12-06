@@ -1,6 +1,6 @@
 import type { MealAssistantResponse, MealAssistantState } from '@/lib/ai/mealAssistantSchema';
 import type { ParsedFoodItem } from '@/lib/ai/types';
-import { isPlausibleLearnedFood, learnedFoodMatchKey, shouldRememberUnderLoggedName, type LearnedFood } from '@/lib/nutrition/learnedFoods';
+import { brandScopedMatchKey, isPlausibleLearnedFood, learnedFoodMatchKey, shouldRememberUnderLoggedName, type LearnedFood } from '@/lib/nutrition/learnedFoods';
 import { detectBrands, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
 
 /**
@@ -27,9 +27,23 @@ const amountWords = /^(?:\s*(?:\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|se
 const leadIn = /^\s*(?:(?:for|at)\s+(?:breakfast|lunch|dinner|a snack|snack)\s*,?\s*)?(?:i\s+)?(?:just\s+)?(?:had|ate|got|log(?:ged)?)?\s*/i;
 
 /** The person's own words for the uncertain food, without amounts: "2 mcdonalds hash browns" -> "mcdonalds hash browns". */
+const words = (text: string | null | undefined) => new Set(normalizeBrandText(text ?? '').trim().split(' ').filter((word) => word.length > 2));
+
+/**
+ * The part of the person's message that names this food. `userTextSpan` can be rebuilt from the record
+ * ("1 burger McDonald's Cheeseburger"), so it only picks which part of the message to quote.
+ */
+function messagePartFor(item: ParsedFoodItem, message: string) {
+  const parts = message.split(/\s*(?:,|;|\+|&|\band\b|\bplus\b|\bwith\b)\s*/i).map((part) => part.trim()).filter(Boolean);
+  if (parts.length <= 1) return message;
+  const hints = new Set([...words(item.original_user_text), ...words(item.matched_query), ...words(item.userTextSpan), ...words(item.food_name)]);
+  const scored = parts.map((part) => ({ part, score: [...words(part)].filter((word) => hints.has(word)).length }));
+  const best = scored.reduce((top, next) => (next.score > top.score ? next : top));
+  return best.score > 0 && scored.filter((entry) => entry.score === best.score).length === 1 ? best.part : null;
+}
+
 export function askedPhrase(item: ParsedFoodItem, message: string, itemCount: number) {
-  const span = item.userTextSpan?.trim();
-  const source = span && span.length < message.length ? span : itemCount === 1 ? message : item.matched_query ?? item.food_name;
+  const source = itemCount === 1 ? message : messagePartFor(item, message) ?? item.matched_query ?? item.food_name;
   return source.replace(leadIn, '').replace(amountWords, '').replace(/[.!?]+$/, '').trim().slice(0, 80) || item.food_name;
 }
 
@@ -43,7 +57,8 @@ export type FoodChoice = { askedFor: string; options: string[] };
 /** Turn 1: ask about the first uncertain food (one question at a time). */
 export function askAboutUncertainFood(response: MealAssistantResponse, message: string): MealAssistantResponse & { food_choice?: FoodChoice } {
   const items = response.meal?.items ?? [];
-  if (!items.length || response.next_state.pendingClarification) return response;
+  // A save already happened (or is happening): keep its acknowledgment, there's no draft left to fix.
+  if (!items.length || response.next_state.pendingClarification || response.next_state.saved || response.should_save_meal) return response;
   const target = items.find(isUncertainIdentity);
   if (!target) return response;
   const askedFor = askedPhrase(target, message, items.length);
@@ -65,8 +80,14 @@ export function pendingChoicePhrase(state: Pick<MealAssistantState, 'lastAssista
 
 const trustedLabels = new Set(['Verified', 'Matched']);
 
-/** Brand names are dropped from the remembered key; the brand is checked on the food instead. */
+/** The remembered key keeps the brand, in its canonical spelling, so each chain's answer is its own. */
 export function choiceKey(phrase: string) {
+  const brand = detectBrands(phrase)[0];
+  return brand ? brandScopedMatchKey(phrase, brand.canonical) : learnedFoodMatchKey(phrase);
+}
+
+/** The head-word check compares food words only, without any brand. */
+function foodWordsKey(phrase: string) {
   let text = normalizeBrandText(phrase);
   for (const brand of detectBrands(phrase)) {
     for (const alias of [brand.canonical, ...brand.aliases]) text = text.split(` ${normalizeBrandText(alias).trim()} `).join(' ');
@@ -81,12 +102,17 @@ export function choiceKey(phrase: string) {
 export function chosenFoodToRemember(phrase: string, previous: ParsedFoodItem[], next: ParsedFoodItem[]): LearnedFood | null {
   const before = previous.findIndex(isUncertainIdentity);
   if (before < 0) return null;
-  const candidate = next[before] ?? (next.length === 1 ? next[0] : undefined);
-  if (!candidate || !trustedLabels.has(candidate.confidence_label ?? '') || candidate.source_type === 'AI_ESTIMATE') return null;
+  // Only an answer that replaced the questioned food, in place, with everything else unchanged. A
+  // removal or an added item shifts positions, and the neighbour must never be remembered as the answer.
+  if (next.length !== previous.length) return null;
+  const candidate = next[before];
+  const name = (item: ParsedFoodItem | undefined) => item?.food_name.trim().toLowerCase() ?? '';
+  if (!candidate || name(candidate) === name(previous[before])) return null;
+  if (next.some((item, index) => index !== before && name(item) !== name(previous[index]))) return null;
+  if (!trustedLabels.has(candidate.confidence_label ?? '') || candidate.source_type === 'AI_ESTIMATE') return null;
   if (candidate.used_ai_fallback || isUncertainIdentity(candidate)) return null;
   const key = choiceKey(phrase);
-  const named = choiceKey(candidate.food_name);
-  if (!key || !shouldRememberUnderLoggedName(key, named)) return null;
+  if (!key || !shouldRememberUnderLoggedName(foodWordsKey(phrase), foodWordsKey(candidate.food_name))) return null;
   const food: LearnedFood = {
     matchKey: key,
     foodName: candidate.food_name.trim(),
