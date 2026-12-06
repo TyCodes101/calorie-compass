@@ -59,6 +59,8 @@ import { findMissingNamedToppings, standardizeNamedToppingPortions } from '@/lib
 import { applyRestaurantPlate } from '@/lib/nutrition/restaurantPlates';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { gramsNameProteinLine, labelRungs, rungOf } from '@/lib/nutrition/trust/sourceLadder';
+import { deterministicParse } from '@/lib/nutrition/ir/deterministicParse';
+import { fatAddingPrep, parseBrandReveal, parsePrepCorrection, withPrep } from '@/lib/ai/followUpCorrections';
 import { applyCountCorrection, applyStatedProteinLine, parseCountOnlyCorrection, parseSizeOnlyCorrection, withSize } from '@/lib/ai/mealContract';
 
 const greetingRegex = /^(?:hi|hello|hey|yo|sup|good morning|good afternoon|good evening)\b/i;
@@ -1484,7 +1486,12 @@ async function applyDecisionOperations(args: {
       }
 
       if (replacementItems.length) {
-        const displayReplacementItems = preserveFrySizeCorrectionLabel(replacementItems, args.message, targetItem);
+        // A swap that states no amount keeps the amount already logged, and must be the food named.
+        const statedAmount = statesAmount(args.message);
+        const amountKept = isUntargetedWholeMealReplacement(args.message, operation) && nextItems.length > 1
+          ? replacementItems
+          : matchSwapAmount(replacementItems, targetItem, replacementText || operationLookupMessage, statedAmount);
+        const displayReplacementItems = preserveFrySizeCorrectionLabel(amountKept, args.message, targetItem);
         if (isUntargetedWholeMealReplacement(args.message, operation)) {
           nextItems.splice(0, nextItems.length, ...displayReplacementItems);
         } else {
@@ -4715,7 +4722,7 @@ function suppressNearDuplicateResolvedItems(items: ParsedFoodItem[], message: st
   const normalizedMessage = normalizeFoodText(message);
   let nextItems = [...items];
 
-  if (/\bquest\b/.test(normalizedMessage) && /\bcookie\b/.test(normalizedMessage)) {
+  if (/\bquest\b/.test(normalizedMessage) && /\bcookie\b/.test(normalizedMessage) && !/\bbars?\b/.test(normalizedMessage)) {
     const hasQuestCookie = nextItems.some((item) => /\bquest\b/i.test(item.food_name) && /\bcookie\b/i.test(item.food_name));
     if (hasQuestCookie) {
       nextItems = nextItems.filter((item) => !(/\bquest\b/i.test(item.food_name) && /\bbar\b/i.test(item.food_name)));
@@ -7262,7 +7269,84 @@ function parseCorrectionFoodReplacement(message: string) {
     foodText,
     quantity,
     unit,
+    // "oops i meant brown rice" says no amount: the amount already logged carries over.
+    statedAmount: Boolean(match) && !/^(?:a|an)$/i.test(match?.[1] ?? ''),
   };
+}
+
+function itemGrams(item: ParsedFoodItem) {
+  const grams = Number(item.normalizedGrams ?? 0);
+  if (grams > 0) return grams;
+  const basis = item.nutrition_basis;
+  if (basis?.provider_weight_grams && basis.scale_factor > 0) return basis.provider_weight_grams * basis.scale_factor;
+  const perUnit: Record<string, number> = { g: 1, gram: 1, grams: 1, oz: 28.35, ounce: 28.35, ounces: 28.35, lb: 453.6, lbs: 453.6, kg: 1000 };
+  const unitGrams = perUnit[(item.unit ?? '').trim().toLowerCase()];
+  return unitGrams && item.quantity > 0 ? unitGrams * item.quantity : null;
+}
+
+/**
+ * A swap names a different food, not a different amount ("4 oz of chicken breast" then "sorry,
+ * baked salmon" is 4 oz of salmon). When the person didn't say a new amount, the replacement is
+ * rescaled to the weight already logged. A replacement that isn't the food they named ("brown
+ * rice" -> puffed brown rice cereal) can't keep a Verified or Matched label.
+ */
+/** Whether the person said an amount for this food: digits, or words like "two tuna steaks" and "half a cup". */
+function statesAmount(text: string) {
+  return /\d/.test(text) || deterministicParse(text).some((ir) => Boolean(ir.amount || ir.fraction || (ir.count && ir.count.value !== 1)));
+}
+
+function matchSwapAmount(items: ParsedFoodItem[], target: ParsedFoodItem, foodText: string, statedAmount: boolean): ParsedFoodItem[] {
+  if (items.length !== 1) return items;
+  let item = items[0]!;
+  const verdict = checkIdentity({ query: foodText, recordName: item.food_name }).verdict;
+  if (verdict === 'conflict' && (item.confidence_label === 'Verified' || item.confidence_label === 'Matched')) {
+    item = {
+      ...item,
+      confidence_label: 'Needs Review',
+      review_status: 'required',
+      is_trusted: false,
+      notes: [item.notes, `This may not be the ${foodText} you meant. Check it before saving.`].filter(Boolean).join(' '),
+    };
+  }
+  const targetGrams = itemGrams(target);
+  const itemGramsNow = itemGrams(item);
+  // "a cup of strawberries" -> "blueberries": a cup is a cup, and each food has its own weight per cup.
+  const sameMeasure = (item.unit ?? '').trim().toLowerCase() === (target.unit ?? '').trim().toLowerCase()
+    && Math.abs(Number(item.quantity) - Number(target.quantity)) < 0.01
+    && !/^(?:g|grams?|oz|ounces?|lbs?|kg)$/i.test((item.unit ?? '').trim());
+  const targetTrusted = target.confidence_label === 'Verified' || target.confidence_label === 'Matched';
+  if (!statedAmount && !sameMeasure && targetGrams && itemGramsNow && Math.abs(itemGramsNow - targetGrams) / targetGrams > 0.15) {
+    const factor = targetGrams / itemGramsNow;
+    const r1 = (value: number | null | undefined) => Math.round((value ?? 0) * factor * 10) / 10;
+    item = {
+      ...item,
+      quantity: target.quantity,
+      unit: target.unit,
+      calories: Math.round(item.calories * factor),
+      protein: r1(item.protein),
+      carbs: r1(item.carbs),
+      fat: r1(item.fat),
+      fiber: r1(item.fiber),
+      sugar: r1(item.sugar),
+      sodium: Math.round((item.sodium ?? 0) * factor),
+      normalizedGrams: Math.round(targetGrams),
+      normalizedOunces: Math.round((targetGrams / 28.35) * 100) / 100,
+      nutrition_basis: item.nutrition_basis ? { ...item.nutrition_basis, scale_factor: item.nutrition_basis.scale_factor * factor } : item.nutrition_basis,
+      notes: [item.notes, `Kept the amount you logged (${formatDisplayQuantity(target.quantity)} ${target.unit}).`].filter(Boolean).join(' '),
+      // The weight came from an estimate, so the rescaled amount is one too.
+      ...(!targetTrusted && (item.confidence_label === 'Verified' || item.confidence_label === 'Matched') ? { confidence_label: 'Estimated' as const, is_trusted: false } : {}),
+    };
+  } else if (!statedAmount && targetGrams && !itemGramsNow && (item.confidence_label === 'Verified' || item.confidence_label === 'Matched')) {
+    // The replacement came back in a unit we can't weigh ("1 cup" of salmon for 4 oz of chicken),
+    // so its amount is a guess, not the one the person logged.
+    item = {
+      ...item,
+      confidence_label: 'Estimated',
+      is_trusted: false,
+      notes: [item.notes, `Check the amount: you logged ${formatDisplayQuantity(target.quantity)} ${target.unit} before.`].filter(Boolean).join(' '),
+    };
+  }
+  return [item];
 }
 
 async function resolveFoodTextForMealMutation(args: {
@@ -7424,12 +7508,107 @@ function applySubwayLengthCorrection(items: ParsedFoodItem[], target: SubwayServ
   ];
 }
 
+/**
+ * "it was a premier protein" (brand reveal) or "it was fried" (cooking method) after an item is logged.
+ * The item is looked up again as the named product or preparation. When no database record fits,
+ * the old numbers can't stay Verified or Matched: the item is flagged for review (brand) or the
+ * cooking fat is estimated on top (fried, breaded), labeled Estimated.
+ */
+async function buildFoodIdentityFollowUpReply(
+  input: MealAssistantRunInput,
+  currentItems: ParsedFoodItem[],
+  resolveItemNutrition: NutritionResolver,
+): Promise<MealAssistantResponse | null> {
+  const index = currentItems.length - 1;
+  const target = currentItems[index];
+  if (!target) return null;
+  // The person's own words for the item ("a chocolate protein shake") keep details the record name drops.
+  const spoken = (target.userTextSpan ?? (currentItems.length === 1 ? target.original_user_text : null) ?? '').trim();
+  const baseName = spoken && spoken.split(/\s+/).length <= 6 && !/\d/.test(spoken) ? spoken.replace(/^(?:a|an|the|some)\s+/i, '') : target.food_name;
+  const reveal = parseBrandReveal(input.message, `${target.food_name} ${baseName}`);
+  const prep = reveal ? null : parsePrepCorrection(input.message);
+  if (!reveal && !prep) return null;
+
+  const query = reveal
+    ? `${reveal.brand} ${baseName.replace(new RegExp(`\\b(?:${reveal.brand.split(/\s+/).join('|')})\\b`, 'gi'), ' ').replace(/\s+/g, ' ').trim()}`.trim()
+    : withPrep(baseName, prep!);
+  let lookedUp: ParsedMealResponse | null = null;
+  try {
+    lookedUp = await resolveItemNutrition({
+      item: { name: query, brand: reveal?.brand ?? null, quantity: target.quantity, unit: target.unit ?? null, modifiers: [], action: 'replace' },
+      mealType: input.state.mealType,
+    });
+  } catch {
+    lookedUp = null;
+  }
+  const record = lookedUp?.items.length === 1 && !lookedUp.needs_clarification ? lookedUp.items[0]! : null;
+  const identity = record ? checkIdentity({ query, recordName: record.food_name }).verdict : null;
+  const brandOk = !reveal || (record ? detectBrands(`${record.food_name} ${record.source_name ?? ''}`).some((entry) => entry.canonical === reveal.brand) : false);
+  const prepOk = !prep || (record ? new RegExp(`\\b${prep.split(' ').pop()}`, 'i').test(record.food_name) || !fatAddingPrep.test(prep) : false);
+  const usable = record && !hasImpossibleMacros(record) && (identity === 'exact' || identity === 'compatible') && brandOk && prepOk;
+
+  let replacement: ParsedFoodItem;
+  let reply: string;
+  if (usable) {
+    replacement = { ...record, userTextSpan: target.userTextSpan ?? record.userTextSpan, original_user_text: target.original_user_text ?? record.original_user_text };
+    reply = `Got it, I switched that to ${record.food_name} (${Math.round(record.calories)} calories).${record.confidence_label === 'Needs Review' ? ' Check the flavor or size before saving.' : ''}`;
+  } else if (prep && fatAddingPrep.test(prep)) {
+    // No record for the fried version: keep the food and add typical frying fat and breading.
+    const grams = itemGrams(target) || 120;
+    const addedFat = Math.round(grams * 0.1 * 10) / 10;
+    const addedCarbs = /\b(?:breaded|battered|chicken fried|crispy)\b/.test(prep) || /\b(?:chicken|fish|shrimp|pork)\b/i.test(target.food_name) ? Math.round(grams * 0.08 * 10) / 10 : 0;
+    replacement = {
+      ...target,
+      food_name: withPrep(target.food_name, prep),
+      calories: Math.round(target.calories + addedFat * 9 + addedCarbs * 4),
+      fat: Math.round((target.fat + addedFat) * 10) / 10,
+      carbs: Math.round((target.carbs + addedCarbs) * 10) / 10,
+      confidence_label: 'Estimated',
+      is_trusted: false,
+      source_type: 'AI_ESTIMATE',
+      match_type: 'generic_estimate',
+      review_status: 'recommended',
+      notes: [target.notes, `You said it was ${prep}: added about ${Math.round(addedFat)} g of frying fat${addedCarbs ? ' and breading' : ''}. Adjust if it was different.`].filter(Boolean).join(' '),
+    };
+    reply = `Got it, ${prep}. I added the frying fat${addedCarbs ? ' and breading' : ''}, so that's about ${Math.round(replacement.calories)} calories now (estimated).`;
+  } else {
+    replacement = {
+      ...target,
+      confidence_label: 'Needs Review',
+      review_status: 'required',
+      is_trusted: false,
+      notes: [target.notes, `You said "${input.message.trim()}". Pick the exact ${reveal ? 'product' : 'version'} before saving.`].filter(Boolean).join(' '),
+    };
+    reply = reveal
+      ? `I couldn't find that exact ${reveal.brand} product in the database. Tap "Not right?" on it to pick it before saving.`
+      : `I couldn't find a ${prep} version in the database, so check the numbers before saving.`;
+  }
+
+  const nextItems = currentItems.map((item, position) => (position === index ? replacement : item));
+  const baseState: MealAssistantState = {
+    ...input.state,
+    currentMealItems: nextItems,
+    currentMealText: buildMealTextFromItems(nextItems),
+    userCorrections: [...input.state.userCorrections, input.message],
+    confidenceScore: getConfidenceScore(nextItems),
+    pendingClarification: null,
+    pendingClarificationDetails: null,
+    lastAssistantQuestion: null,
+    saved: false,
+  };
+  const nextState = createReadyPendingMeal({ state: baseState, items: nextItems, rawText: baseState.currentMealText, replace: true });
+  return buildDirectResponse({ intent: 'correction', assistantReply: reply, nextState, message: input.message });
+}
+
 /** "make that 2", "i had 2 of those actually", "double it": only the count changes, on the same item. */
 function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItems: ParsedFoodItem[]): MealAssistantResponse | null {
   const correction = parseCountOnlyCorrection(input.message);
   const index = currentItems.length - 1;
-  const targetItem = currentItems[index];
-  if (!correction || !targetItem || currentItems.length !== 1) return null;
+  const loggedItem = currentItems[index];
+  if (!correction || !loggedItem || currentItems.length !== 1) return null;
+  // "3 12 oz beers" logged as 1,068 g with no text of its own: the count is in the person's last message.
+  const lastUserText = [...(input.conversationHistory ?? [])].reverse().find((entry) => entry.role === 'user' && entry.text.trim() !== input.message.trim())?.text ?? null;
+  const targetItem = loggedItem.userTextSpan || loggedItem.original_user_text || !lastUserText ? loggedItem : { ...loggedItem, original_user_text: lastUserText };
   const updated = applyCountCorrection(targetItem, correction);
   if (!updated) return null;
   const nextItems = currentItems.map((item, position) => (position === index ? updated : item));
@@ -7457,6 +7636,48 @@ function buildCountOnlyCorrectionReply(input: MealAssistantRunInput, currentItem
   });
 }
 
+/** Fluid ounces per drink size word (Starbucks hot sizes; venti iced is 24, scaled conservatively). */
+const drinkSizeOunces: Record<string, number> = { short: 8, tall: 12, grande: 16, venti: 20, trenta: 30 };
+
+function resizeWithoutRecord(item: ParsedFoodItem, size: string, message: string): ParsedFoodItem | null {
+  const current = Object.keys(drinkSizeOunces).find((word) => new RegExp(`\\b${word}\\b`, 'i').test(`${item.food_name} ${item.unit}`));
+  const target = drinkSizeOunces[size];
+  if (current && target && current !== size) {
+    const factor = target / drinkSizeOunces[current]!;
+    const r1 = (value: number | null | undefined) => Math.round((value ?? 0) * factor * 10) / 10;
+    return {
+      ...item,
+      food_name: withSize(item.food_name, size),
+      unit: new RegExp(`\\b${current}\\b`, 'i').test(item.unit) ? size : item.unit,
+      // 16 fl oz becomes 20 fl oz; a count ("1 grande") stays a count.
+      quantity: /^(?:fl ?oz|fluid ounces?|oz|ounces?|ml|g|grams?)$/i.test(item.unit.trim()) ? Math.round(item.quantity * factor * 100) / 100 : item.quantity,
+      calories: Math.round(item.calories * factor),
+      protein: r1(item.protein),
+      carbs: r1(item.carbs),
+      fat: r1(item.fat),
+      fiber: r1(item.fiber),
+      sugar: r1(item.sugar),
+      sodium: Math.round((item.sodium ?? 0) * factor),
+      normalizedGrams: typeof item.normalizedGrams === 'number' ? Math.round(item.normalizedGrams * factor) : item.normalizedGrams,
+      nutrition_basis: item.nutrition_basis ? { ...item.nutrition_basis, scale_factor: item.nutrition_basis.scale_factor * factor } : item.nutrition_basis,
+      confidence_label: 'Estimated',
+      is_trusted: false,
+      review_status: 'recommended',
+      notes: [item.notes, `Scaled from ${current} (${drinkSizeOunces[current]} oz) to ${size} (${target} oz).`].filter(Boolean).join(' '),
+    };
+  }
+  // Only a sized product ("McDonald's medium fries") is wrong at the old size. An unsized plate
+  // ("it was large" about a dinner) is left to the portion handlers.
+  if (!/\b(?:kids?|mini|small|medium|regular|large|extra large|xl|short|tall|grande|venti|trenta)\b/i.test(`${item.food_name} ${item.unit}`)) return null;
+  return {
+    ...item,
+    confidence_label: 'Needs Review',
+    review_status: 'required',
+    is_trusted: false,
+    notes: [item.notes, `You said "${message.trim()}". The ${withSize('', size).trim()} size wasn't found, so check these numbers before saving.`].filter(Boolean).join(' '),
+  };
+}
+
 /** "large fries" then "it was a small actually": only the size changes, on the same item. */
 async function buildSizeOnlyCorrectionReply(
   input: MealAssistantRunInput,
@@ -7477,8 +7698,12 @@ async function buildSizeOnlyCorrectionReply(
   const replacement = replacementItems.length === 1 ? replacementItems[0]! : null;
   // Only a record that carries the new size; otherwise the usual correction path handles it.
   const sizeWord = withSize('', correctedSize).trim().split(' ')[0]!;
-  if (!replacement || replacement.calories <= 0 || !new RegExp(`\\b${sizeWord}\\b`, 'i').test(`${replacement.food_name} ${replacement.unit}`)) return null;
-  const nextItems = currentItems.map((item, position) => (position === index ? replacement : item));
+  const carriesSize = replacement && replacement.calories > 0 && new RegExp(`\\b${sizeWord}\\b`, 'i').test(`${replacement.food_name} ${replacement.unit}`);
+  // No record for the new size. The logged size is no longer what the person had, so it can't stay
+  // Verified or Matched: drink sizes scale by their ounces (Estimated), anything else is flagged.
+  const resized = carriesSize ? replacement : resizeWithoutRecord(targetItem, correctedSize, input.message);
+  if (!resized) return null;
+  const nextItems = currentItems.map((item, position) => (position === index ? resized : item));
   const nextState: MealAssistantState = {
     ...input.state,
     currentMealItems: nextItems,
@@ -7491,7 +7716,11 @@ async function buildSizeOnlyCorrectionReply(
   };
   return buildDirectResponse({
     intent: 'correction',
-    assistantReply: `Got it, I changed that to ${formatParsedItemLabel(replacement)}. About ${Math.round(sumTotals(nextItems).calories)} calories total.`,
+    assistantReply: carriesSize
+      ? `Got it, I changed that to ${formatParsedItemLabel(resized)}. About ${Math.round(sumTotals(nextItems).calories)} calories total.`
+      : resized.confidence_label === 'Estimated'
+        ? `Got it, ${withSize('', correctedSize).trim()}. I scaled it by size, so that's about ${Math.round(sumTotals(nextItems).calories)} calories total (estimated).`
+        : `I couldn't find the ${withSize('', correctedSize).trim()} size in the database. Check the numbers on it before saving.`,
     nextState,
     message: input.message,
   });
@@ -7568,14 +7797,14 @@ async function buildAdaptiveMealMutationReply(
     const swapTargetIndex = findOperationTargetIndexByHint(swapReplacement.target, currentItems);
     const swapTargetItem = currentItems[swapTargetIndex] ?? targetItem;
     const resolvedSwapIndex = swapTargetIndex >= 0 ? swapTargetIndex : targetIndex;
-    const replacementItems = await resolveFoodTextForMealMutation({
+    const replacementItems = matchSwapAmount(await resolveFoodTextForMealMutation({
       foodText: swapReplacement.replacement,
       state: input.state,
       resolveItemNutrition,
       action: 'replace',
       quantity: swapTargetItem.quantity,
       unit: swapTargetItem.unit,
-    });
+    }), swapTargetItem, swapReplacement.replacement, statesAmount(swapReplacement.replacement));
 
     if (replacementItems.length) {
       const nextItems = [
@@ -7717,14 +7946,14 @@ async function buildAdaptiveMealMutationReply(
       /\bsandwich\b/i.test(targetItem.food_name) && /\bgrilled chicken\b/i.test(replacementCorrection.replacement) && !/\bsandwich\b/i.test(replacementCorrection.replacement)
         ? `${replacementCorrection.replacement} sandwich`
         : replacementCorrection.replacement;
-    const replacementItems = await resolveFoodTextForMealMutation({
+    const replacementItems = matchSwapAmount(await resolveFoodTextForMealMutation({
       foodText: replacementFoodText,
       state: input.state,
       resolveItemNutrition,
       action: 'replace',
       quantity: targetItem.quantity,
       unit: targetItem.unit,
-    });
+    }), targetItem, replacementFoodText, statesAmount(replacementFoodText));
 
     if (replacementItems.length) {
       const displayReplacementItems = preserveFrySizeCorrectionLabel(replacementItems, input.message, targetItem);
@@ -7760,14 +7989,15 @@ async function buildAdaptiveMealMutationReply(
       return null;
     }
 
-    const replacementItems = await resolveFoodTextForMealMutation({
+    const keepAmount = !correctionFoodReplacement.statedAmount;
+    const replacementItems = matchSwapAmount(await resolveFoodTextForMealMutation({
       foodText: correctionFoodReplacement.foodText,
       state: input.state,
       resolveItemNutrition,
       action: 'replace',
-      quantity: correctionFoodReplacement.quantity,
-      unit: correctionFoodReplacement.unit,
-    });
+      quantity: keepAmount ? targetItem.quantity : correctionFoodReplacement.quantity,
+      unit: keepAmount ? targetItem.unit : correctionFoodReplacement.unit,
+    }), targetItem, correctionFoodReplacement.foodText, correctionFoodReplacement.statedAmount);
 
     if (replacementItems.length) {
       const nextItems = [
@@ -11528,6 +11758,11 @@ export async function runMealAssistant(
         context,
       }), workingInput, context);
     }
+  }
+
+  if (state.currentMealItems.length && !state.saved) {
+    const identityFollowUp = await buildFoodIdentityFollowUpReply(statefulWorkingInput, state.currentMealItems, resolveItemNutrition);
+    if (identityFollowUp) return finalizeResponse(identityFollowUp, workingInput, context);
   }
 
   if (state.currentMealItems.length === 1 && !state.saved && parseCountOnlyCorrection(workingInput.message)) {

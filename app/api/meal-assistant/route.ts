@@ -139,8 +139,8 @@ export async function POST(request: Request) {
     const environment = getFoodPipelineEnvironmentStatus();
     // Only the person's own words can allow a large amount: this message and their earlier turns.
     const said = [message, ...(conversationHistory ?? []).filter((entry) => entry.role === 'user').map((entry) => entry.text)].join(', ');
-    const screened = flagImplausibleAmounts(guardAssistantAmounts(applyMealContract(screenAssistantAdvice(response), message), said));
-    const screenedResponse = { ...screened, meal: finalizeMealResponse(screened.meal, said) };
+    const screened = flagImplausibleAmounts(guardAssistantAmounts(applyMealContract(screenAssistantAdvice(response), message), said, message));
+    const screenedResponse = { ...screened, meal: finalizeMealResponse(screened.meal, said, message) };
     const responseBody = environment.foodPipelineDebug && environment.nodeEnv !== 'production'
       ? { ...screenedResponse, pipeline_debug: sanitizedFoodPipelineTrace(trace) }
       : screenedResponse;

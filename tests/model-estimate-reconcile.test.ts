@@ -427,11 +427,18 @@ describe('adversarial chat sweep findings', () => {
     ['a mini snickers', item('snickers', 1, 'mini', { grams: 9, calories: 42, protein: 0.6, carbs: 5, fat: 2 }, 'Snickers'), 'Snickers Bar', 250],
     ['12 chick fil a nuggets', item('chick-fil-a nuggets', 12, 'count', { grams: 170, calories: 380, protein: 40, carbs: 16, fat: 17 }, 'Chick-fil-A'), 'Chick-fil-A Grilled Nuggets 8 Count', 130],
     ['2 strips of bacon', item('bacon', 2, 'strip', { grams: 16, calories: 87, protein: 6, carbs: 0, fat: 7 }), 'Beef, bacon, cooked', 72],
-    ['quest cookies and cream bar', item('quest cookies and cream protein bar', 1, 'bar', { grams: 60, calories: 190, protein: 21, carbs: 22, fat: 8 }, 'Quest'), 'Quest Chocolate Chip Cookie', 250],
   ])('"%s" never logs %s', async (message, parsed, recordName, kcal) => {
     const [logged] = await logWith(message, [parsed], { [parsed.name]: createQaItem({ food_name: recordName as string, quantity: 1, unit: 'serving', calories: kcal as number }) });
     expect(logged.food_name).not.toBe(recordName);
     expect(logged.confidence_label).toBe('Estimated');
+  });
+
+  it('"quest cookies and cream bar" never logs the Quest cookie', async () => {
+    const parsed = item('quest cookies and cream protein bar', 1, 'bar', { grams: 60, calories: 190, protein: 21, carbs: 22, fat: 8 }, 'Quest');
+    const [logged] = await logWith('quest cookies and cream bar', [parsed], { [parsed.name]: createQaItem({ food_name: 'Quest Chocolate Chip Cookie', quantity: 1, unit: 'serving', calories: 250 }) });
+    expect(logged.food_name).not.toMatch(/cookie$/i);
+    // A Quest bar of any flavor is 170-210 kcal; the cookie is 250.
+    expect(logged.calories).toBeLessThan(230);
   });
 
   it('"a mini snickers" keeps the mini portion when the parser names the full bar', async () => {
