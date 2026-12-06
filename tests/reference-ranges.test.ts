@@ -65,6 +65,14 @@ describe('category reference ranges', () => {
     expect(referenceRangeMiss({ food_name: 'Snickers, fun size', calories: 80, normalizedGrams: 17, matched_query: 'snickers' })).toBeNull();
   });
 
+  it('never trusts a cup of meat or fish nobody said', () => {
+    const salmon = { food_name: 'Fish, salmon, baked or broiled', quantity: 1, unit: 'cup', calories: 370 };
+    expect(referenceRangeMiss({ ...salmon, original_user_text: 'sorry, baked salmon' })).toMatchObject({ id: 'meat_in_cups' });
+    expect(referenceRangeMiss({ ...salmon, userTextSpan: '1 cup of flaked salmon' })).toBeNull();
+    expect(referenceRangeMiss({ ...salmon, userTextSpan: 'shredded chicken', food_name: 'Chicken breast, roasted' })).toBeNull();
+    expect(referenceRangeMiss({ ...salmon, unit: 'oz', quantity: 4, calories: 206, original_user_text: '4 oz salmon' })).toBeNull();
+  });
+
   it('agrees with every sourced USDA reference value in the 1,000-chat corpus', () => {
     const cupGrams: Record<string, number> = { rice: 158, brownrice: 195, broccoli: 156, oatmeal: 234, wholemilk: 244, skim: 245 };
     const misses: string[] = [];

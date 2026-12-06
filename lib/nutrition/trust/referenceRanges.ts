@@ -132,6 +132,20 @@ function pieceMiss(item: RangeItem): ReferenceMiss | null {
   return null;
 }
 
+/**
+ * Meat and fish are weighed or counted, not poured: "1 cup" of salmon is a survey portion (flaked,
+ * in a dish) that nobody said. When the person never said cups, a cup amount is the model's guess.
+ */
+const pieceMeat = /^(?:fish|salmon|tuna steak|cod|tilapia|halibut|trout|chicken(?:,)? (?:breast|thigh|drumstick|wing|leg)|beef(?:,)? (?:steak|sirloin|ribeye|tenderloin)|steak|pork chop|pork(?:,)? (?:chop|loin|tenderloin)|lamb chop|turkey breast)\b/;
+function cupMeatMiss(item: RangeItem): ReferenceMiss | null {
+  if (!/^cups?$/.test(clean(item.unit)) || !pieceMeat.test(clean(item.food_name))) return null;
+  const said = [item.userTextSpan, item.original_user_text].map(clean).filter(Boolean);
+  if (said.some((text) => /\bcups?\b|\bc\b/.test(text))) return null;
+  // Flaked fish or diced chicken in a salad really is measured in cups.
+  if (said.some((text) => /\b(?:flaked|diced|shredded|chopped|cubed|pulled|salad)\b/.test(text))) return null;
+  return { id: 'meat_in_cups', kind: 'unit', value: Number(item.quantity) || 0, range: [0, 0] };
+}
+
 export const referenceReason = "These numbers don't look right for this food. Check them before saving.";
 
 type RangeItem = Partial<Pick<ParsedFoodItem,
@@ -184,7 +198,7 @@ export function referenceRangeMiss(item: RangeItem): ReferenceMiss | null {
   const calories = Number(item.calories) || 0;
   const grams = gramsOf(item);
   const amountGrams = grams ?? measuredGrams(item);
-  const cups = cupMiss(item, grams) ?? pieceMiss(item);
+  const cups = cupMiss(item, grams) ?? pieceMiss(item) ?? cupMeatMiss(item);
   if (cups) return cups;
   if (amountGrams) {
     for (const range of densityRanges) {
