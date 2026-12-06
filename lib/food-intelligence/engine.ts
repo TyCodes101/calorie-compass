@@ -101,7 +101,8 @@ export async function resolveFoodIntelligenceItem(
 ) {
   const response = await searchFoodIntelligence(input, dependencies);
   // Nobody picks from a list here, so the top record is logged as-is: it must be the named food.
-  const result = enforceFoodIdentity(input.query, response.results)[0] ?? null;
+  const ordered = enforceFoodIdentity(input.query, response.results);
+  const result = ordered[0] ?? null;
   if (response.clarificationQuestion) {
     return normalizeParsedMealResponse({
       needs_clarification: true,
@@ -112,9 +113,41 @@ export async function resolveFoodIntelligenceItem(
     });
   }
   if (result) {
-    return foodIntelligenceResultToMealResponse(result, input.mealType ?? result.mealType);
+    const meal = foodIntelligenceResultToMealResponse(result, input.mealType ?? result.mealType);
+    const alternates = alternateFoodNames(result, ordered.slice(1));
+    if (!alternates.length || meal.items.length !== 1) return meal;
+    return { ...meal, items: [{ ...meal.items[0]!, alternates }] };
   }
   return null;
+}
+
+const exactMatchTypes = new Set(['exact_barcode', 'exact_branded', 'exact_restaurant']);
+
+function displayName(result: FoodSearchResult) {
+  const brand = result.brand ?? result.restaurant;
+  const key = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '');
+  return brand && !key(result.name).includes(key(brand)) ? `${brand} ${result.name}` : result.name;
+}
+
+/**
+ * Up to three other records that passed the identity check, offered as "Not right?" chips when the
+ * top match isn't an exact barcode, brand or restaurant record. Estimates and flagged records are
+ * never offered: a one-tap fix must not be a guess.
+ */
+export function alternateFoodNames(top: FoodSearchResult, rest: FoodSearchResult[]): string[] {
+  const topItem = top.items[0];
+  if (topItem && exactMatchTypes.has(topItem.match_type ?? '') && topItem.confidence_label === 'Verified') return [];
+  const seen = new Set([displayName(top).toLowerCase()]);
+  const names: string[] = [];
+  for (const candidate of rest) {
+    if (candidate.needsReview || candidate.estimated || candidate.sourceType === 'AI_ESTIMATE') continue;
+    const name = displayName(candidate).slice(0, 100);
+    if (seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    names.push(name);
+    if (names.length === 3) break;
+  }
+  return names;
 }
 
 export async function lookupBarcodeFoodIntelligence(

@@ -48,3 +48,6 @@ next-env.d.ts
 .env*.local
 /backups/
 tmp/
+
+# Replay sweep store (lives in the Actions cache)
+.replay-store/

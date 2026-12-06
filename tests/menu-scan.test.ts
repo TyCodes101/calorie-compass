@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MenuParseError, parseMenuModelOutput } from '@/lib/menu-scan/parse';
-import { findOfficialDish, matchOfficialChain, resolveMenuNutrition } from '@/lib/menu-scan/nutrition';
+import { cookingOilNote, findOfficialDish, matchOfficialChain, resolveMenuNutrition } from '@/lib/menu-scan/nutrition';
 import { rankMenuDishes, remainingBudget } from '@/lib/menu-scan/rank';
 import { estimateVisionCostUsd, MENU_SYSTEM_PROMPT } from '@/lib/menu-scan/vision';
 import { MENU_SCAN_LIMITS, type MenuDish } from '@/lib/menu-scan/types';
@@ -135,6 +135,31 @@ describe('menu nutrition', () => {
       quantity: 1,
       unit: 'serving',
     });
+  });
+
+  it('adds the cooking oil restaurants use to sautéed, grilled and roasted estimates, once', () => {
+    const menu = parseMenuModelOutput(menuJson([
+      dish('Grilled Salmon', 480, 40, 10, 28),
+      { ...dish('Shrimp Scampi', 700, 30, 60, 35), estimate: { kcal: 700, proteinG: 30, carbsG: 60, fatG: 35, portion: 'linguine, garlic butter sauce' } },
+      dish('Pan-Seared Chicken', 520, 45, 8, 30, 'high'),
+      dish('Caesar Salad', 450, 10, 20, 35),
+    ], "Joe's Bistro"));
+    const { dishes } = resolveMenuNutrition(menu);
+    const [salmon, scampi, chicken, salad] = dishes;
+    expect(salmon).toMatchObject({ calories: 600, fat: 42, portion: 'about 1 tbsp cooking oil' });
+    expect(salmon!.reviewItem.notes).toContain(cookingOilNote);
+    expect(salmon!.reviewItem.confidence_label).toBe('Estimated');
+    // Already says butter; a printed calorie count (high) already includes it; a salad isn't cooked in fat.
+    expect(scampi).toMatchObject({ calories: 700, fat: 35 });
+    expect(chicken).toMatchObject({ calories: 520 });
+    expect(salad).toMatchObject({ calories: 450 });
+  });
+
+  it('does not add oil again when the menu already lists the fat', () => {
+    const menu = parseMenuModelOutput(menuJson([
+      { ...dish('Shrimp Scampi', 700, 30, 60, 35), description: 'shrimp sautéed in garlic butter', estimate: { kcal: 700, proteinG: 30, carbsG: 60, fatG: 35, portion: '1 plate with linguine' } },
+    ], "Joe's Bistro"));
+    expect(resolveMenuNutrition(menu).dishes[0]).toMatchObject({ calories: 700, fat: 35 });
   });
 
   it('uses the user hint when the menu does not show a name', () => {

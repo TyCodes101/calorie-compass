@@ -711,6 +711,10 @@ function buildCompletionPayload(input: MealAssistantRequest, model: string) {
               confidence_label: item.confidence_label ?? null,
             })),
             pendingClarification: input.state.pendingClarification ?? null,
+            // "Which one was it?" lives in the last reply; the classifier needs it to read "the first one".
+            pendingFoodChoice: input.state.lastAssistantReply?.startsWith("I'm not sure that's the right ")
+              ? truncateText(input.state.lastAssistantReply, MAX_CONTEXT_TEXT_LENGTH)
+              : null,
             saved: input.state.saved,
           },
           context: {

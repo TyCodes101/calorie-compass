@@ -1,4 +1,5 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
+import { detectBrands, normalizeBrandText } from '@/lib/nutrition/trust/brandLexicon';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 
 /**
@@ -181,12 +182,29 @@ export function learnedFoodsFromMealEdit(before: ParsedFoodItem[], after: Parsed
   return [...learned.values()];
 }
 
+/**
+ * A remembered key scoped to one brand: "mcd chicken sandwich" and "chicken sandwich" from
+ * McDonald's both become "mcdonalds chicken sandwich", so a Chick-fil-A answer can't overwrite it.
+ */
+export function brandScopedMatchKey(name: string, brand: string) {
+  const entry = detectBrands(brand)[0] ?? detectBrands(name)[0];
+  let text = normalizeBrandText(name);
+  for (const alias of entry ? [entry.canonical, ...entry.aliases] : [brand]) text = text.split(` ${normalizeBrandText(alias).trim()} `).join(' ');
+  return learnedFoodMatchKey(`${entry?.canonical ?? brand} ${text}`);
+}
+
 export function findLearnedFood(item: LearnedFoodLookupItem, learnedFoods: LearnedFood[] | undefined) {
   if (!learnedFoods?.length) return null;
-  // A named brand or restaurant means a specific product, which the databases cover.
-  if (item.brand?.trim()) return null;
-  const key = learnedFoodMatchKey(item.name);
+  const brand = item.brand?.trim();
+  const compact = (text: string) => text.toLowerCase().replace(/[’']s\b/g, '').replace(/[^a-z0-9]+/g, '');
+  // A named brand or restaurant means a specific product, which the databases cover, unless this person
+  // told us which one they meant: then the remembered food must carry that same brand.
+  const key = learnedFoodMatchKey(brand ? item.name.replace(new RegExp(`\\b${brand.replace(/[^a-z0-9 ]/gi, '.?')}s?\\b`, 'i'), ' ') : item.name);
   if (!key) return null;
+  if (brand) {
+    const scoped = brandScopedMatchKey(item.name, brand);
+    return learnedFoods.find((food) => (food.matchKey === scoped || food.matchKey === key) && compact(food.foodName).includes(compact(brand)) && isPlausibleLearnedFood(food)) ?? null;
+  }
   // Rows saved before the plausibility check existed are skipped here, so the normal lookup runs.
   return learnedFoods.find((food) => food.matchKey === key && isPlausibleLearnedFood(food)) ?? null;
 }
