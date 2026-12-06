@@ -1261,8 +1261,10 @@ function applyRanking(candidates: FoodSearchResult[], ranking: FoodSearchRanking
 }
 
 function identityExempt(result: FoodSearchResult) {
-  // The user's own foods and meals and labeled estimates are not database guesses.
-  return result.estimated
+  // The user's own foods and meals and labeled estimates are not database guesses. A database
+  // record marked for review (its serving couldn't be converted) is still a database guess: it
+  // used to skip this check and jump ahead of the right food ("1 cup rice" -> Rice cake).
+  return (result.estimated && !result.needsReview)
     || result.sourceLabel === 'Custom'
     || result.sourceLabel === 'Favorite'
     || result.sourceLabel === 'Recent';
@@ -1300,7 +1302,8 @@ export function enforceFoodIdentity(query: string, results: FoodSearchResult[]) 
         ...item,
         confidence_label: item.confidence_label === 'Estimated' ? 'Estimated' as const : 'Needs Review' as const,
         review_status: 'required' as const,
-        notes: [item.notes, reason].filter(Boolean).join(' '),
+        ...(item.is_trusted ? { is_trusted: false } : {}),
+        notes: reason && item.notes?.includes(reason) ? item.notes : [item.notes, reason].filter(Boolean).join(' '),
       })),
     };
   });

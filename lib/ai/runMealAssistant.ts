@@ -1,6 +1,8 @@
 import OpenAI from 'openai';
 
 import { getMockParsedMeal } from '@/lib/ai/mock';
+import { normalizeQuantityNotation } from '@/lib/nutrition/quantityText';
+import { scaleToStatedAmount } from '@/lib/nutrition/trust/statedAmount';
 import { getOpenAIMealModel, getServerOpenAIApiKey } from '@/lib/ai/openaiConfig';
 import { getOpenAIReplyTimeoutMs, isMockMealParserAllowed } from '@/lib/ai/runtimeConfig';
 import { createFoodPipelineTrace, recordOpenAIIntent, type FoodPipelineTrace } from '@/lib/ai/foodPipelineTrace';
@@ -70,11 +72,11 @@ const startNewRegex = /^(?:start over|new meal|clear this|reset|fresh one|differ
 const saveRegex = /^(?:save(?: it| that| this)?|log(?: it| that| this)|confirm(?: it| that| this| meal| entry)?|looks good|done)\b|\b(?:save|log|confirm)\s+(?:it|that|this|meal|entry)\b/i;
 const negatedSaveRegex = /\b(?:do not|don't|dont|never|not)\s+(?:save|log|confirm)(?:\s+(?:it|that|this|meal|entry))?\b/i;
 const saveQuestionRegex = /^(?:should\s+(?:i|we)|do you think i should|think i should)\s+(?:save|log|confirm)(?:\s+(?:it|that|this|meal|entry))?[?.! ]*$/i;
-const explicitQuantityUpdateRegex = /^(?:actually\s+)?(?:make|change|update)\s+(?:it|that|this)(?:\s+to)?\s+(\d+(?:\.\d+)?|\.\d+|a half|half|three quarters?|a quarter|quarter|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\b/i;
+const explicitQuantityUpdateRegex = /^(?:actually\s+)?(?:make|change|update)\s+(?:it|that|this)(?:\s+to)?\s+(\d+(?:\.\d+)?|\.\d+|a half|half|three quarters?|a quarter(?! pounder)|quarter(?! pounder)|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\b/i;
 const editRegex = /^(?:edit(?: it| that| this)?|change(?: it| that| this)?|tweak(?: it| that| this)?|adjust(?: it| that| this)?)\b/i;
 const reviewRegex = /\b(?:review (?:it|this|that)|show me (?:the )?(?:meal|review)|what do i have so far|show me what i have)\b/i;
-const quantityOnlyRegex = /^(?:actually|make that|update that to|it was|that was|no|i meant|instead)\s+(?:only\s+)?(\d+(?:\.\d+)?|\.\d+|a half|half|three quarters?|a quarter|quarter|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\b/i;
-const directQuantityRegex = /^(\d+(?:\.\d+)?|\.\d+|a half|half|three quarters?|a quarter|quarter|a|an|one|two|three|four|five|six|seven|eight|nine|ten)(?:\s*x)?\b/i;
+const quantityOnlyRegex = /^(?:actually|make that|update that to|it was|that was|no|i meant|instead)\s+(?:only\s+)?(\d+(?:\.\d+)?|\.\d+|a half|half|three quarters?|a quarter(?! pounder)|quarter(?! pounder)|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\b/i;
+const directQuantityRegex = /^(\d+(?:\.\d+)?|\.\d+|a half|half|three quarters?|a quarter(?! pounder)|quarter(?! pounder)|a|an|one|two|three|four|five|six|seven|eight|nine|ten)(?:\s*x)?\b/i;
 const casualRegex = /^(?:hi|hello|hey|yo|sup|what(?:'|’)??s up|thanks|thank you|cool|okay|ok|nice|lol|how are you|how(?:'|’)??s your day)\b/i;
 const offTopicRegex = /\b(?:weather|movie|music|homework|code|browser|news|sports|joke|workout|gym|training|lift|lifting|destroyed me)\b/i;
 const repeatYesterdayRegex = /\b(?:repeat|log|use|same as|what(?: did)? i (?:have|eat|log))\s+yesterday(?:'?s)?\b|\byesterday(?:'?s)?\b/i;
@@ -275,9 +277,15 @@ function sumTotals(items: ParsedFoodItem[]) {
 }
 
 function normalizeText(text: string) {
-  return text
+  // Fractions and decimals survive ("1/2 cup" -> "0.5 cup", "1.5 cups" stays 1.5), and a "c" after
+  // a number is a cup. Stripping punctuation first read "3/4 cup oatmeal" as 4 cups.
+  return normalizeQuantityNotation(text)
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/(\d)\.(\d)/g, '$1\u0000$2')
+    .replace(/[^a-z0-9\u0000]+/g, ' ')
+    .replace(/\u0000/g, '.')
+    .replace(/(\d)(g|kg|oz|ml|lbs?|cups?|tbsp|tsp)\b/g, '$1 $2')
+    .replace(/(\d) c\b/g, '$1 cup')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -495,7 +503,7 @@ function parseCorrectedServing(message: string) {
     stripCorrectionLeadIn(stripConversationalLeadIn(stripEmotionalPreface(message).toLowerCase())),
   );
   const quantityWords = 'a|an|one|two|three|four|five|six|seven|eight|nine|ten';
-  const quantityPattern = `a half|half|three quarters?|a quarter|quarter|\\d+(?:\\.\\d+)?|\\.\\d+|${quantityWords}`;
+  const quantityPattern = `a half|half|three quarters?|a quarter(?! pounder)|quarter(?! pounder)|\\d+(?:\\.\\d+)?|\\.\\d+|${quantityWords}`;
   const unitPattern = 'cups?|grams?|g|oz|ounces?|tbsp|tablespoons?|tsp|teaspoons?|slices?|pieces?|servings?|cakes?|eggs?|bottles?|cans?|scoops?|bowls?|bars?|muffins?|burgers?';
   const match = normalized.match(
     new RegExp(`^(?:(?:no|nah|actually|i meant|instead|it was|that was|make that|update that to|change that to|make it|change it to|update it to|lets go back to|let's go back to|go back to|back to|nvm|nevermind|never mind)\\s+)?(?:i\\s+)?(?:(?:only\\s+)?(?:had|ate|drank)\\s+)?(?:about\\s+|around\\s+)?(?:only\\s+)?(${quantityPattern})(?:\\s+whole)?\\s*(?:of\\s+)?(?:a\\s+|an\\s+)?(${unitPattern})?\\b`),
@@ -521,7 +529,7 @@ function parseLeadingServingFood(message: string) {
   const normalized = normalizeLeadingDecimalText(
     stripCorrectionLeadIn(stripConversationalLeadIn(stripEmotionalPreface(message).toLowerCase())),
   );
-  const quantityWords = 'a half|half|three quarters?|a quarter|quarter|a|an|one|two|three|four|five|six|seven|eight|nine|ten';
+  const quantityWords = 'a half|half|three quarters?|a quarter(?! pounder)|quarter(?! pounder)|a|an|one|two|three|four|five|six|seven|eight|nine|ten';
   const quantityPattern = `\\d+(?:\\.\\d+)?|\\.\\d+|${quantityWords}`;
   const unitPattern = 'cups?|grams?|g|oz|ounces?|tbsp|tablespoons?|tsp|teaspoons?|slices?|pieces?|servings?|cakes?|eggs?|bottles?|cans?|scoops?|bowls?|bars?|muffins?|burgers?';
   const match = normalized.match(
@@ -1045,7 +1053,7 @@ function parseTargetedQuantityChangeClause(clause: string) {
     .replace(/^the\s+/i, '')
     .replace(/\s+/g, ' ')
     .trim();
-  const quantityPattern = '\\d+(?:\\.\\d+)?|\\.\\d+|a half|half|three quarters?|a quarter|quarter|a|an|one|two|three|four|five|six|seven|eight|nine|ten';
+  const quantityPattern = '\\d+(?:\\.\\d+)?|\\.\\d+|a half|half|three quarters?|a quarter(?! pounder)|quarter(?! pounder)|a|an|one|two|three|four|five|six|seven|eight|nine|ten';
   const unitPattern = 'cups?|grams?|g|oz|ounces?|tbsp|tablespoons?|tsp|teaspoons?|slices?|pieces?|servings?|cakes?|eggs?|bottles?|cans?|scoops?|bowls?|bars?|muffins?|burgers?';
   const patterns = [
     new RegExp(`^(?:make|change|update)\\s+(?:the\\s+)?(.+?)\\s+(?:to\\s+)?(${quantityPattern})(?:\\s+whole)?\\s*(?:of\\s+)?(?:a\\s+|an\\s+)?(${unitPattern})?\\b`, 'i'),
@@ -2364,6 +2372,11 @@ function withServingMetadataForItems(items: ParsedFoodItem[]) {
 }
 
 function makeGenericEstimate(spec: GenericEstimateSpec, originalText: string): ParsedFoodItem {
+  // Fixed-serving references ("1 cup of milk") follow the amount the person said ("1.5 cups milk").
+  return scaleToStatedAmount(buildGenericEstimate(spec, originalText), originalText);
+}
+
+function buildGenericEstimate(spec: GenericEstimateSpec, originalText: string): ParsedFoodItem {
   const sourceType = spec.sourceType ?? 'AI_ESTIMATE';
   const isTrusted = sourceType !== 'AI_ESTIMATE';
 
@@ -7238,7 +7251,7 @@ function parseCorrectionFoodReplacement(message: string) {
     return null;
   }
 
-  const quantityPattern = '\\d+(?:\\.\\d+)?|\\.\\d+|a half|half|three quarters?|a quarter|quarter|a|an|one|two|three|four|five|six|seven|eight|nine|ten';
+  const quantityPattern = '\\d+(?:\\.\\d+)?|\\.\\d+|a half|half|three quarters?|a quarter(?! pounder)|quarter(?! pounder)|a|an|one|two|three|four|five|six|seven|eight|nine|ten';
   const cleaned = normalized
     .replace(/\s+(?:i meant|instead)$/i, '')
     .replace(/^(?:okay|ok|well|yeah|yep|alright|so)\s+/i, '')
@@ -9119,7 +9132,8 @@ function buildFallbackReply(input: string, state: MealAssistantState, context?: 
 }
 
 function extractFallbackItems(input: string, state: MealAssistantState): MealAssistantItem[] {
-  const normalized = stripConversationalLeadIn(stripEmotionalPreface(input).toLowerCase());
+  // "1/2 c rice" -> "0.5 cup rice" before any amount is read.
+  const normalized = stripConversationalLeadIn(stripEmotionalPreface(normalizeQuantityNotation(input)).toLowerCase());
 
   const noRemoveMatch = normalized.match(/^no\s+remove\s+(?:the\s+)?(.+)$/i);
   if (removeRegex.test(normalized) || noRemoveMatch) {
@@ -9184,7 +9198,7 @@ function extractFallbackItems(input: string, state: MealAssistantState): MealAss
     ?? normalized
       .replace(/^(?:actually|make that|update that to|it was|that was|no,?|i meant|instead|and|also|plus|with)\s+/i, '')
       .replace(/^(?:i\s+had|i\s+ate|had|ate)\s+/i, '')
-      .replace(/^(?:\d+(?:\.\d+)?|a half|half|three quarters?|a quarter|quarter|a|an|one|two|three|four|five|six|seven|eight|nine|ten)(?:\s*x)?\s+/i, '')
+      .replace(/^(?:\d+(?:\.\d+)?|a half|half|three quarters?|a quarter(?! pounder)|quarter(?! pounder)|a|an|one|two|three|four|five|six|seven|eight|nine|ten)(?:\s*x)?\s+/i, '')
       .trim();
 
   const namedFallback = state.currentMealItems.at(-1)?.food_name ?? 'meal item';
@@ -9261,7 +9275,7 @@ function readCountBeforeFromText(text: string, pattern: string, fallback: number
 }
 
 function readFlexibleCountBeforeFromText(text: string, pattern: string, fallback: number) {
-  const match = text.match(new RegExp(`\\b(\\d+(?:\\.\\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|a half|half|three quarters?|a quarter|quarter|a|an)\\s+${pattern}\\b`, 'i'));
+  const match = text.match(new RegExp(`\\b(\\d+(?:\\.\\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|a half|half|three quarters?|a quarter(?! pounder)|quarter(?! pounder)|a|an)\\s+${pattern}\\b`, 'i'));
   return match ? parseCount(match[1] ?? String(fallback)) : fallback;
 }
 
@@ -9920,6 +9934,16 @@ function titleCaseFoodLabel(value: string) {
 }
 
 function inferFallbackNutrition(normalized: string) {
+  // McDonald's US nutrition (Quarter Pounder with Cheese 520 kcal; without cheese 420 kcal). Still an estimate.
+  if (/\bquarter pounder\b|\bqpc\b/.test(normalized)) {
+    return /\b(?:no|without) cheese\b/.test(normalized) || (!/\bcheese\b|\bqpc\b/.test(normalized))
+      ? { calories: 420, protein: 26, carbs: 41, fat: 18, fiber: 2, sugar: 10, sodium: 750 }
+      : { calories: 520, protein: 30, carbs: 42, fat: 26, fiber: 2, sugar: 10, sodium: 1140 };
+  }
+  // Per nugget (USDA FNDDS chicken nuggets, about 16 g each): the count multiplies it.
+  if (/\b(?:chicken\s+)?(?:mc)?nuggets?\b/.test(normalized)) {
+    return { calories: 48, protein: 2.5, carbs: 3, fat: 3, fiber: 0.2, sugar: 0, sodium: 90 };
+  }
   if (/\bdiet\s+coke\b|\bcoke\s+zero\b|\bzero\s+sugar\b/.test(normalized)) {
     return { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, sodium: 45 };
   }
@@ -10210,11 +10234,15 @@ function buildReviewableFallbackEstimate(message: string, items: MealAssistantIt
     .replace(/\s+/g, ' ')
     .trim();
   const itemLabel = primaryItem ? buildHumanFoodNameFromAssistantItem(primaryItem) : rawLabel;
-  const displayName = titleCaseFoodLabel(rawLabel || itemLabel || 'Food estimate');
+  // "6 piece chicken nuggets" shows as 6 x "Chicken Nuggets", not "6 6 Piece Chicken Nuggets".
+  const displayName = titleCaseFoodLabel(rawLabel.replace(/^\d+(?:\.\d+)?\s*(?:-?\s*(?:piece|pc|pcs|count|ct)\b)?\s*/i, '') || itemLabel || 'Food estimate');
   const quantity = primaryItem?.quantity && primaryItem.quantity > 0 ? primaryItem.quantity : 1;
   const normalizedQuery = normalizeFoodQuery(message);
-  const unit = primaryItem?.unit?.trim() || normalizedQuery.quantityUnit || normalizedQuery.unitHint || 'serving';
-  const nutrition = scaleFallbackNutrition(inferFallbackNutrition(normalized), quantityFactorForFallback(primaryItem));
+  const unit = primaryItem?.unit?.trim() || normalizedQuery.quantityUnit || normalizedQuery.unitHint || (/\bnuggets?\b/.test(normalized) ? 'piece' : 'serving');
+  // Nuggets are estimated per piece, so "20 nuggets" is 20 of them (the general factor caps at 8).
+  const perPiece = /\b(?:chicken\s+)?(?:mc)?nuggets?\b/.test(normalized);
+  const factor = perPiece ? Math.min(Math.max(quantity, 1), 50) : quantityFactorForFallback(primaryItem);
+  const nutrition = scaleFallbackNutrition(inferFallbackNutrition(normalized), factor);
 
   return {
     food_name: displayName,

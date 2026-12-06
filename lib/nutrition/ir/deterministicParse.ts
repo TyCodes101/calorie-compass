@@ -47,6 +47,14 @@ function cleanText(message: string) {
     .replace(/&/g, ' and ')
     .replace(/[^a-z0-9.,\s-]+/g, ' ')
     .replace(/(\d)\s*-\s*(?=[a-z])/g, '$1 ')
+    // "1 and a half cups" -> "1.5 cups"; "a half cup" / "a quarter cup" -> "0.5 cup" / "0.25 cup".
+    .replace(/\b(\d+) and a half\b/g, (_match, whole: string) => String(Number(whole) + 0.5))
+    .replace(/\b(?:a |one )?half (?=(?:cups?|tbsps?|tablespoons?|tsps?|teaspoons?)\b)/g, '0.5 ')
+    .replace(/\b(?:three quarters?|3 quarters?) (?:of )?(?:a )?(?=(?:cups?|tbsps?|tablespoons?|tsps?|teaspoons?)\b)/g, '0.75 ')
+    .replace(/\b(?:a |one )?quarter (?:of )?(?:a )?(?=(?:cups?|tbsps?|tablespoons?|tsps?|teaspoons?)\b)/g, '0.25 ')
+    // "200g" -> "200 g"; "1/2 c rice" -> "0.5 cup rice" (c after a number is a cup).
+    .replace(/(\d)(g|kg|oz|ml|lbs?|cups?|tbsp|tsp)\b/g, '$1 $2')
+    .replace(/(\d)\s*c\b(?!\s*-)/g, '$1 cup')
     .replace(/\s+/g, ' ')
     .trim();
 }
