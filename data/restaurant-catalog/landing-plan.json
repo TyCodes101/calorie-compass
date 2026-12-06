@@ -1,0 +1,1091 @@
+{
+  "catalogRef": "66b137c25e7945c731d7139206a5bed351ea46d6",
+  "expectedBaseSha256": "5c01ec0a81414a3f477d455ceff0ec93105b6f4c61f347a124c0d27efd5e0be5",
+  "estimateOnly": [
+    "arbys_classic_roast_beef",
+    "barebells_protein_bar",
+    "burgerking_whopper",
+    "cava_grilled_chicken",
+    "celsius_energy_drink",
+    "cheetos_flamin_hot_crunchy",
+    "cheezit_original",
+    "chickfila_grilled_nuggets_8",
+    "chickfila_nuggets_12",
+    "chickfila_nuggets_8",
+    "chickfila_sandwich",
+    "chickfila_waffle_fries",
+    "chickfila_waffle_fries_large",
+    "chipotle_cheese",
+    "chipotle_chicken",
+    "chipotle_corn_salsa",
+    "chipotle_green_salsa",
+    "chipotle_lettuce",
+    "chipotle_steak",
+    "chipotle_white_rice",
+    "chobani_strawberry_greek_yogurt",
+    "cinnabon_classic_roll",
+    "cinnabon_minibon",
+    "clif_bar_chocolate_chip",
+    "coke_zero_can",
+    "corepower_elite_42g",
+    "corepower_protein_shake",
+    "cracker_jack_original_bag",
+    "david_sunflower_seeds",
+    "diet_coke_can",
+    "dominos_pepperoni_pizza_slice",
+    "doritos_nacho_cheese",
+    "dr_pepper_zero",
+    "dunkin_latte_medium",
+    "ensure_max_protein",
+    "ensure_original",
+    "fairlife_protein_shake",
+    "fiveguys_cheeseburger",
+    "gatorade_bottle",
+    "generic_almond_milk",
+    "generic_apple",
+    "generic_bagel",
+    "generic_banana",
+    "generic_bread",
+    "generic_butter",
+    "generic_cheese",
+    "generic_cooked_pasta",
+    "generic_cooked_white_rice",
+    "generic_corn_on_the_cob",
+    "generic_greek_yogurt",
+    "generic_grilled_chicken_breast",
+    "generic_large_egg",
+    "generic_oatmeal_cooked",
+    "generic_oats",
+    "generic_protein_bar",
+    "generic_rice_cake",
+    "generic_whey_protein",
+    "goldfish_crackers",
+    "jerseymikes_turkey_sub_regular",
+    "kfc_famous_bowl",
+    "kind_dark_chocolate_nuts_sea_salt",
+    "kodiak_protein_pancake_mix",
+    "lays_classic_potato_chips",
+    "legendary_protein_pastry",
+    "mcdonalds_big_mac",
+    "mcdonalds_cheeseburger",
+    "mcdonalds_fries",
+    "mcdonalds_mcchicken",
+    "mcdonalds_mcdouble",
+    "mcdonalds_nuggets_10",
+    "mcdonalds_soft_drink",
+    "muscle_milk_protein_shake",
+    "nature_valley_granola_bar",
+    "oikos_triple_zero_yogurt",
+    "oreo_cookies",
+    "pandaexpress_beijing_beef",
+    "pandaexpress_chow_mein",
+    "pandaexpress_fried_rice",
+    "pandaexpress_orange_chicken",
+    "panera_mac_cheese",
+    "pizzahut_pepperoni_pizza_slice",
+    "popeyes_chicken_sandwich",
+    "poptarts_frosted_strawberry",
+    "premier_protein_chocolate",
+    "premier_protein_shake",
+    "pure_protein_bar",
+    "quaker_rice_cakes",
+    "quaker_white_cheddar_rice_cakes",
+    "quest_bbq_protein_chips",
+    "quest_chocolate_chip_cookie",
+    "quest_cookies_cream",
+    "quest_nacho_cheese_protein_chips",
+    "quest_protein_bar",
+    "raisingcanes_caniac_combo",
+    "rxbar_chocolate_sea_salt",
+    "shake_shack_double_shackburger",
+    "shake_shack_single_shackburger",
+    "snickers_minis",
+    "starbucks_bacon_gouda",
+    "starbucks_caramel_macchiato_grande",
+    "starbucks_latte_grande",
+    "starbucks_latte_tall",
+    "starbucks_latte_venti",
+    "subway_italian_bmt_6in",
+    "subway_italian_bmt_footlong",
+    "subway_meatball_marinara_6in",
+    "subway_meatball_marinara_footlong",
+    "subway_turkey_6in",
+    "subway_turkey_footlong",
+    "tacobell_crunchy_taco",
+    "tacobell_soft_taco",
+    "tacobell_spicy_potato_soft_taco",
+    "traderjoes_zero_sugar_sour_gummy_worms",
+    "wendys_baconator",
+    "wendys_jr_bacon_cheeseburger",
+    "wendys_spicy_chicken_sandwich",
+    "whitecastle_original_slider"
+  ],
+  "edits": [
+    {
+      "id": "chipotle_white_rice",
+      "patch": {},
+      "removeAliases": [
+        "white rice"
+      ]
+    },
+    {
+      "id": "chipotle_chicken",
+      "patch": {},
+      "removeAliases": [
+        "chicken"
+      ]
+    },
+    {
+      "id": "chipotle_steak",
+      "patch": {},
+      "removeAliases": [
+        "steak",
+        "steak bowl"
+      ]
+    },
+    {
+      "id": "chipotle_cheese",
+      "patch": {},
+      "removeAliases": [
+        "cheese"
+      ]
+    },
+    {
+      "id": "chipotle_corn_salsa",
+      "patch": {},
+      "removeAliases": [
+        "corn",
+        "corn salsa"
+      ]
+    },
+    {
+      "id": "chipotle_lettuce",
+      "patch": {},
+      "removeAliases": [
+        "lettuce"
+      ]
+    },
+    {
+      "id": "chipotle_green_salsa",
+      "patch": {},
+      "removeAliases": [
+        "green salsa",
+        "tomatillo green salsa"
+      ]
+    },
+    {
+      "id": "starbucks_bacon_gouda",
+      "patch": {},
+      "removeAliases": [
+        "bacon gouda",
+        "bacon gouda sandwich"
+      ]
+    },
+    {
+      "id": "starbucks_latte_tall",
+      "patch": {},
+      "removeAliases": [
+        "latte",
+        "tall latte"
+      ]
+    },
+    {
+      "id": "starbucks_latte_grande",
+      "patch": {},
+      "removeAliases": [
+        "grande latte"
+      ]
+    },
+    {
+      "id": "starbucks_latte_venti",
+      "patch": {},
+      "removeAliases": [
+        "venti latte"
+      ]
+    },
+    {
+      "id": "starbucks_caramel_macchiato_grande",
+      "patch": {},
+      "removeAliases": [
+        "caramel macchiato",
+        "grande caramel macchiato"
+      ]
+    },
+    {
+      "id": "chickfila_sandwich",
+      "patch": {},
+      "removeAliases": [
+        "chicken sandwich"
+      ]
+    },
+    {
+      "id": "chickfila_nuggets_8",
+      "patch": {},
+      "removeAliases": [
+        "8 count nuggets",
+        "nuggets"
+      ]
+    },
+    {
+      "id": "chickfila_grilled_nuggets_8",
+      "patch": {},
+      "removeAliases": [
+        "8 count grilled nuggets",
+        "grilled nuggets"
+      ]
+    },
+    {
+      "id": "chickfila_nuggets_12",
+      "patch": {},
+      "removeAliases": [
+        "12 count nuggets",
+        "12 ct nuggets"
+      ]
+    },
+    {
+      "id": "chickfila_waffle_fries",
+      "patch": {},
+      "removeAliases": [
+        "fries",
+        "waffle fries"
+      ]
+    },
+    {
+      "id": "mcdonalds_mcdouble",
+      "patch": {},
+      "removeAliases": [
+        "mc double",
+        "mcdoubles"
+      ]
+    },
+    {
+      "id": "mcdonalds_cheeseburger",
+      "patch": {},
+      "removeAliases": [
+        "cheeseburger"
+      ]
+    },
+    {
+      "id": "mcdonalds_fries",
+      "patch": {},
+      "removeAliases": [
+        "fries"
+      ]
+    },
+    {
+      "id": "mcdonalds_soft_drink",
+      "patch": {},
+      "removeAliases": [
+        "coke",
+        "drink",
+        "soft drink",
+        "sprite"
+      ]
+    },
+    {
+      "id": "generic_cooked_white_rice",
+      "patch": {},
+      "removeAliases": [
+        "white rice"
+      ]
+    },
+    {
+      "id": "generic_grilled_chicken_breast",
+      "patch": {},
+      "removeAliases": [
+        "chicken",
+        "grilled chicken"
+      ]
+    },
+    {
+      "id": "generic_cheese",
+      "patch": {},
+      "removeAliases": [
+        "cheese"
+      ]
+    },
+    {
+      "id": "chickfila_waffle_fries_large",
+      "patch": {},
+      "removeAliases": [
+        "large fries",
+        "large waffle fries"
+      ]
+    },
+    {
+      "id": "pandaexpress_orange_chicken",
+      "patch": {},
+      "removeAliases": [
+        "orange chicken"
+      ]
+    },
+    {
+      "id": "pandaexpress_beijing_beef",
+      "patch": {},
+      "removeAliases": [
+        "beijing beef"
+      ]
+    },
+    {
+      "id": "pandaexpress_chow_mein",
+      "patch": {},
+      "removeAliases": [
+        "chow mein"
+      ]
+    },
+    {
+      "id": "subway_turkey_6in",
+      "patch": {},
+      "removeAliases": [
+        "6 inch turkey sub",
+        "turkey sub"
+      ]
+    },
+    {
+      "id": "subway_italian_bmt_6in",
+      "patch": {},
+      "removeAliases": [
+        "b m t sandwich",
+        "bmt sandwich",
+        "italian bmt",
+        "italian bmt 6 inch"
+      ]
+    },
+    {
+      "id": "subway_italian_bmt_footlong",
+      "patch": {},
+      "removeAliases": [
+        "bmt footlong",
+        "italian bmt footlong"
+      ]
+    },
+    {
+      "id": "subway_meatball_marinara_6in",
+      "patch": {},
+      "removeAliases": [
+        "meatball marinara 6 inch",
+        "meatball marinara sandwich",
+        "meatball marinara sub",
+        "meatball sub"
+      ]
+    },
+    {
+      "id": "subway_meatball_marinara_footlong",
+      "patch": {},
+      "removeAliases": [
+        "footlong meatball sub",
+        "meatball footlong",
+        "meatball marinara footlong"
+      ]
+    },
+    {
+      "id": "tacobell_crunchy_taco",
+      "patch": {},
+      "removeAliases": [
+        "crunchy taco",
+        "crunchy tacos"
+      ]
+    },
+    {
+      "id": "tacobell_soft_taco",
+      "patch": {},
+      "removeAliases": [
+        "soft taco"
+      ]
+    },
+    {
+      "id": "wendys_spicy_chicken_sandwich",
+      "patch": {},
+      "removeAliases": [
+        "spicy chicken sandwich"
+      ]
+    },
+    {
+      "id": "wendys_baconator",
+      "patch": {},
+      "removeAliases": [
+        "baconnator"
+      ]
+    },
+    {
+      "id": "wendys_jr_bacon_cheeseburger",
+      "patch": {},
+      "removeAliases": [
+        "bacon cheeseburger",
+        "jbc",
+        "jr bacon cheeseburger"
+      ]
+    },
+    {
+      "id": "cava_grilled_chicken",
+      "patch": {},
+      "removeAliases": [
+        "grilled chicken"
+      ]
+    },
+    {
+      "id": "panera_mac_cheese",
+      "patch": {},
+      "removeAliases": [
+        "mac and cheese"
+      ]
+    },
+    {
+      "id": "corepower_protein_shake",
+      "patch": {},
+      "removeAliases": [
+        "fairlife protein shake 26g"
+      ]
+    },
+    {
+      "id": "diet_coke_can",
+      "patch": {},
+      "removeAliases": [
+        "diet cooe"
+      ]
+    },
+    {
+      "id": "quaker_white_cheddar_rice_cakes",
+      "patch": {},
+      "removeAliases": [
+        "white cheddar rice cake",
+        "white cheddar rice cakes"
+      ]
+    },
+    {
+      "id": "traderjoes_zero_sugar_sour_gummy_worms",
+      "patch": {},
+      "removeAliases": [
+        "sour gummy worms",
+        "zero sugar sour gummy worms"
+      ]
+    },
+    {
+      "id": "corepower_elite_42g",
+      "patch": {},
+      "removeAliases": [
+        "42 gram fairlife shake",
+        "42g fairlife shake",
+        "fairlife 42 gram protein shake",
+        "fairlife 42g shake",
+        "fairlife protein shake 42 gram",
+        "fairlife protein shake 42g"
+      ]
+    },
+    {
+      "id": "tacobell_spicy_potato_soft_taco",
+      "patch": {},
+      "removeAliases": [
+        "potato soft taco",
+        "potato tacos",
+        "soft potato taco",
+        "soft potato tacos",
+        "spicy potato soft taco"
+      ]
+    },
+    {
+      "id": "mcdonalds_mcchicken",
+      "patch": {},
+      "removeAliases": [
+        "chicken sandwich",
+        "mc chicken"
+      ]
+    },
+    {
+      "id": "mcdonalds_big_mac",
+      "patch": {},
+      "removeAliases": [
+        "bigmac"
+      ]
+    },
+    {
+      "id": "mcdonalds_nuggets_10",
+      "patch": {},
+      "removeAliases": [
+        "10 piece nuggets",
+        "chicken nuggets",
+        "mc nuggets"
+      ]
+    },
+    {
+      "id": "subway_turkey_footlong",
+      "patch": {},
+      "removeAliases": [
+        "footlong turkey",
+        "footlong turkey sub",
+        "turkey footlong"
+      ]
+    },
+    {
+      "id": "raisingcanes_caniac_combo",
+      "patch": {},
+      "removeAliases": [
+        "caniac",
+        "caniac combo"
+      ]
+    },
+    {
+      "id": "dominos_pepperoni_pizza_slice",
+      "patch": {},
+      "removeAliases": [
+        "domino pepperoni pizza",
+        "pepperoni pizza"
+      ]
+    },
+    {
+      "id": "pizzahut_pepperoni_pizza_slice",
+      "patch": {},
+      "removeAliases": [
+        "pepperoni pizza"
+      ]
+    },
+    {
+      "id": "arbys_classic_roast_beef",
+      "patch": {},
+      "removeAliases": [
+        "arby classic roast beef",
+        "arby roast beef",
+        "classic roast beef sandwich",
+        "roast beef sandwich"
+      ]
+    },
+    {
+      "id": "whitecastle_original_slider",
+      "patch": {},
+      "removeAliases": [
+        "original slider",
+        "slider",
+        "whitecastle slider"
+      ]
+    },
+    {
+      "id": "popeyes_chicken_sandwich",
+      "patch": {},
+      "removeAliases": [
+        "chicken sandwich"
+      ]
+    },
+    {
+      "id": "dunkin_latte_medium",
+      "patch": {},
+      "removeAliases": [
+        "medium latte"
+      ]
+    },
+    {
+      "id": "kfc_famous_bowl",
+      "patch": {},
+      "removeAliases": [
+        "famous bowl"
+      ]
+    },
+    {
+      "id": "fiveguys_cheeseburger",
+      "patch": {},
+      "removeAliases": [
+        "cheeseburger",
+        "fiveguys cheeseburger"
+      ]
+    },
+    {
+      "id": "jerseymikes_turkey_sub_regular",
+      "patch": {},
+      "removeAliases": [
+        "turkey sub"
+      ]
+    },
+    {
+      "id": "chobani_strawberry_greek_yogurt",
+      "patch": {},
+      "removeAliases": [
+        "chobanni greek yogurt"
+      ]
+    },
+    {
+      "id": "kodiak_protein_pancake_mix",
+      "patch": {},
+      "removeAliases": [
+        "kodiac cakes"
+      ]
+    },
+    {
+      "id": "dr_pepper_zero",
+      "patch": {},
+      "removeAliases": [
+        "dr peper zero"
+      ]
+    },
+    {
+      "id": "doritos_nacho_cheese",
+      "patch": {},
+      "removeAliases": [
+        "dorittos nacho chees"
+      ]
+    },
+    {
+      "id": "barebells_protein_bar",
+      "patch": {},
+      "removeAliases": [
+        "barebell protein bar"
+      ]
+    },
+    {
+      "id": "legendary_protein_pastry",
+      "patch": {},
+      "removeAliases": [
+        "legendairy protein pastry",
+        "legendary protein pastry"
+      ]
+    },
+    {
+      "id": "in_n_out_double_double",
+      "patch": {
+        "calories": 610,
+        "protein": 34,
+        "carbs": 42,
+        "fat": 34,
+        "fiber": 2,
+        "sugar": 9,
+        "sodium": 1670,
+        "servingGrams": 287,
+        "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+        "retrievedAt": "2026-12-05"
+      },
+      "removeAliases": []
+    },
+    {
+      "id": "in_n_out_double_double_protein_style",
+      "patch": {
+        "calories": 460,
+        "protein": 30,
+        "carbs": 12,
+        "fat": 32,
+        "fiber": 2,
+        "sugar": 7,
+        "sodium": 1390,
+        "servingGrams": 289,
+        "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+        "retrievedAt": "2026-12-05"
+      },
+      "removeAliases": []
+    }
+  ],
+  "additions": [
+    {
+      "id": "in_n_out_hamburger_w_onion",
+      "canonicalName": "In-N-Out Hamburger w/Onion",
+      "brand": "In-N-Out",
+      "servingQuantity": 1,
+      "servingUnit": "serving",
+      "servingGrams": 209,
+      "calories": 360,
+      "protein": 16,
+      "carbs": 38,
+      "fat": 16,
+      "fiber": 2,
+      "sugar": 8,
+      "sodium": 670,
+      "sourceId": "in_n_out_official",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05",
+      "aliases": [
+        "in-n-out hamburger w/onion",
+        "in n out hamburger w/onion",
+        "innout hamburger w/onion"
+      ],
+      "active": true
+    },
+    {
+      "id": "in_n_out_hamburger_w_onion_with_mustard_and_ketchup_instead_of_spread",
+      "canonicalName": "In-N-Out Hamburger w/Onion with mustard & ketchup instead of spread",
+      "brand": "In-N-Out",
+      "servingQuantity": 1,
+      "servingUnit": "serving",
+      "servingGrams": 202,
+      "calories": 300,
+      "protein": 16,
+      "carbs": 38,
+      "fat": 10,
+      "fiber": 2,
+      "sugar": 9,
+      "sodium": 610,
+      "sourceId": "in_n_out_official",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05",
+      "aliases": [
+        "in-n-out hamburger w/onion with mustard & ketchup instead of spread",
+        "in n out hamburger w/onion with mustard & ketchup instead of spread",
+        "innout hamburger w/onion with mustard & ketchup instead of spread"
+      ],
+      "active": true
+    },
+    {
+      "id": "in_n_out_hamburger_w_onion_protein_style_bun_replaced_with_lettuce",
+      "canonicalName": "In-N-Out Hamburger w/Onion Protein Style (Bun replaced with Lettuce)",
+      "brand": "In-N-Out",
+      "servingQuantity": 1,
+      "servingUnit": "serving",
+      "servingGrams": 211,
+      "calories": 210,
+      "protein": 12,
+      "carbs": 9,
+      "fat": 14,
+      "fiber": 2,
+      "sugar": 6,
+      "sodium": 390,
+      "sourceId": "in_n_out_official",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05",
+      "aliases": [
+        "in-n-out hamburger w/onion protein style (bun replaced with lettuce)",
+        "in n out hamburger w/onion protein style (bun replaced with lettuce)",
+        "innout hamburger w/onion protein style (bun replaced with lettuce)"
+      ],
+      "active": true
+    },
+    {
+      "id": "in_n_out_cheeseburger_w_onion",
+      "canonicalName": "In-N-Out Cheeseburger w/Onion",
+      "brand": "In-N-Out",
+      "servingQuantity": 1,
+      "servingUnit": "serving",
+      "servingGrams": 229,
+      "calories": 430,
+      "protein": 20,
+      "carbs": 40,
+      "fat": 21,
+      "fiber": 2,
+      "sugar": 9,
+      "sodium": 1080,
+      "sourceId": "in_n_out_official",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05",
+      "aliases": [
+        "in-n-out cheeseburger w/onion",
+        "in n out cheeseburger w/onion",
+        "innout cheeseburger w/onion"
+      ],
+      "active": true
+    },
+    {
+      "id": "in_n_out_cheeseburger_w_onion_with_mustard_and_ketchup_instead_of_spread",
+      "canonicalName": "In-N-Out Cheeseburger w/Onion with mustard & ketchup instead of spread",
+      "brand": "In-N-Out",
+      "servingQuantity": 1,
+      "servingUnit": "serving",
+      "servingGrams": 222,
+      "calories": 380,
+      "protein": 20,
+      "carbs": 39,
+      "fat": 15,
+      "fiber": 2,
+      "sugar": 9,
+      "sodium": 1020,
+      "sourceId": "in_n_out_official",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05",
+      "aliases": [
+        "in-n-out cheeseburger w/onion with mustard & ketchup instead of spread",
+        "in n out cheeseburger w/onion with mustard & ketchup instead of spread",
+        "innout cheeseburger w/onion with mustard & ketchup instead of spread"
+      ],
+      "active": true
+    },
+    {
+      "id": "in_n_out_cheeseburger_w_onion_protein_style_bun_replaced_with_lettuce",
+      "canonicalName": "In-N-Out Cheeseburger w/Onion Protein Style (Bun replaced with Lettuce)",
+      "brand": "In-N-Out",
+      "servingQuantity": 1,
+      "servingUnit": "serving",
+      "servingGrams": 231,
+      "calories": 280,
+      "protein": 16,
+      "carbs": 11,
+      "fat": 19,
+      "fiber": 2,
+      "sugar": 7,
+      "sodium": 800,
+      "sourceId": "in_n_out_official",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05",
+      "aliases": [
+        "in-n-out cheeseburger w/onion protein style (bun replaced with lettuce)",
+        "in n out cheeseburger w/onion protein style (bun replaced with lettuce)",
+        "innout cheeseburger w/onion protein style (bun replaced with lettuce)"
+      ],
+      "active": true
+    },
+    {
+      "id": "in_n_out_double_double_w_onion_with_mustard_and_ketchup_instead_of_spread",
+      "canonicalName": "In-N-Out Double-Double w/Onion with mustard & ketchup instead of spread",
+      "brand": "In-N-Out",
+      "servingQuantity": 1,
+      "servingUnit": "serving",
+      "servingGrams": 280,
+      "calories": 550,
+      "protein": 34,
+      "carbs": 41,
+      "fat": 27,
+      "fiber": 2,
+      "sugar": 10,
+      "sodium": 1600,
+      "sourceId": "in_n_out_official",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05",
+      "aliases": [
+        "in-n-out double-double w/onion with mustard & ketchup instead of spread",
+        "in n out double-double w/onion with mustard & ketchup instead of spread",
+        "innout double-double w/onion with mustard & ketchup instead of spread"
+      ],
+      "active": true
+    },
+    {
+      "id": "in_n_out_french_fries",
+      "canonicalName": "In-N-Out French Fries",
+      "brand": "In-N-Out",
+      "servingQuantity": 1,
+      "servingUnit": "serving",
+      "servingGrams": 125,
+      "calories": 360,
+      "protein": 6,
+      "carbs": 49,
+      "fat": 15,
+      "fiber": 6,
+      "sugar": 0,
+      "sodium": 150,
+      "sourceId": "in_n_out_official",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05",
+      "aliases": [
+        "in-n-out french fries",
+        "in n out french fries",
+        "innout french fries"
+      ],
+      "active": true
+    }
+  ],
+  "sources": [],
+  "provenance": {
+    "in_n_out_double_double": {
+      "rowId": "in_n_out_double_double",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05",
+      "documentSha256": "4dbbc648e524ee501fe7ea7bbfabd4eaf0add91dddc3e4e0b0afab68c24ace02",
+      "printedLine": "Double-Double® w/Onion                                 287                       610                      310                                 34                         15                        0                 110                     1670                          42                           2                          9                 34",
+      "parser": "pdftotext-layout",
+      "columns": [
+        "servingGrams",
+        "calories",
+        null,
+        "fat",
+        null,
+        null,
+        null,
+        "sodium",
+        "carbs",
+        "fiber",
+        "sugar",
+        "protein"
+      ]
+    },
+    "in_n_out_double_double_protein_style": {
+      "rowId": "in_n_out_double_double_protein_style",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05",
+      "documentSha256": "4dbbc648e524ee501fe7ea7bbfabd4eaf0add91dddc3e4e0b0afab68c24ace02",
+      "printedLine": "Protein Style® (Bun replaced with Lettuce)             289                      460                       290                                 32                         15                        0                 110                    1390                           12                           2                          7                 30",
+      "parser": "pdftotext-layout",
+      "columns": [
+        "servingGrams",
+        "calories",
+        null,
+        "fat",
+        null,
+        null,
+        null,
+        "sodium",
+        "carbs",
+        "fiber",
+        "sugar",
+        "protein"
+      ]
+    },
+    "in_n_out_hamburger_w_onion": {
+      "rowId": "in_n_out_hamburger_w_onion",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05",
+      "documentSha256": "4dbbc648e524ee501fe7ea7bbfabd4eaf0add91dddc3e4e0b0afab68c24ace02",
+      "printedLine": "Hamburger w/Onion                                      209                      360                       140                                 16                            5                      0                  35                       670                         38                           2                          8                 16",
+      "parser": "pdftotext-layout",
+      "columns": [
+        "servingGrams",
+        "calories",
+        null,
+        "fat",
+        null,
+        null,
+        null,
+        "sodium",
+        "carbs",
+        "fiber",
+        "sugar",
+        "protein"
+      ]
+    },
+    "in_n_out_hamburger_w_onion_with_mustard_and_ketchup_instead_of_spread": {
+      "rowId": "in_n_out_hamburger_w_onion_with_mustard_and_ketchup_instead_of_spread",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05",
+      "documentSha256": "4dbbc648e524ee501fe7ea7bbfabd4eaf0add91dddc3e4e0b0afab68c24ace02",
+      "printedLine": "with mustard & ketchup instead of spread               202                      300                            90                             10                            4                      0                  35                       610                         38                           2                          9                 16",
+      "parser": "pdftotext-layout",
+      "columns": [
+        "servingGrams",
+        "calories",
+        null,
+        "fat",
+        null,
+        null,
+        null,
+        "sodium",
+        "carbs",
+        "fiber",
+        "sugar",
+        "protein"
+      ]
+    },
+    "in_n_out_hamburger_w_onion_protein_style_bun_replaced_with_lettuce": {
+      "rowId": "in_n_out_hamburger_w_onion_protein_style_bun_replaced_with_lettuce",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05",
+      "documentSha256": "4dbbc648e524ee501fe7ea7bbfabd4eaf0add91dddc3e4e0b0afab68c24ace02",
+      "printedLine": "Protein Style® (Bun replaced with Lettuce)             211                      210                       130                                 14                         4.5                       0                  35                       390                         9                            2                          6                 12",
+      "parser": "pdftotext-layout",
+      "columns": [
+        "servingGrams",
+        "calories",
+        null,
+        "fat",
+        null,
+        null,
+        null,
+        "sodium",
+        "carbs",
+        "fiber",
+        "sugar",
+        "protein"
+      ]
+    },
+    "in_n_out_cheeseburger_w_onion": {
+      "rowId": "in_n_out_cheeseburger_w_onion",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05",
+      "documentSha256": "4dbbc648e524ee501fe7ea7bbfabd4eaf0add91dddc3e4e0b0afab68c24ace02",
+      "printedLine": "Cheeseburger w/Onion                                   229                      430                       190                                 21                            8                      0                  55                    1080                           40                           2                          9                 20",
+      "parser": "pdftotext-layout",
+      "columns": [
+        "servingGrams",
+        "calories",
+        null,
+        "fat",
+        null,
+        null,
+        null,
+        "sodium",
+        "carbs",
+        "fiber",
+        "sugar",
+        "protein"
+      ]
+    },
+    "in_n_out_cheeseburger_w_onion_with_mustard_and_ketchup_instead_of_spread": {
+      "rowId": "in_n_out_cheeseburger_w_onion_with_mustard_and_ketchup_instead_of_spread",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05",
+      "documentSha256": "4dbbc648e524ee501fe7ea7bbfabd4eaf0add91dddc3e4e0b0afab68c24ace02",
+      "printedLine": "with mustard & ketchup instead of spread               222                      380                       140                                 15                            7                      0                  55                     1020                          39                           2                          9                 20",
+      "parser": "pdftotext-layout",
+      "columns": [
+        "servingGrams",
+        "calories",
+        null,
+        "fat",
+        null,
+        null,
+        null,
+        "sodium",
+        "carbs",
+        "fiber",
+        "sugar",
+        "protein"
+      ]
+    },
+    "in_n_out_cheeseburger_w_onion_protein_style_bun_replaced_with_lettuce": {
+      "rowId": "in_n_out_cheeseburger_w_onion_protein_style_bun_replaced_with_lettuce",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05",
+      "documentSha256": "4dbbc648e524ee501fe7ea7bbfabd4eaf0add91dddc3e4e0b0afab68c24ace02",
+      "printedLine": "Protein Style® (Bun replaced with Lettuce)             231                      280                       170                                 19                            8                      0                  55                       800                         11                           2                          7                 16",
+      "parser": "pdftotext-layout",
+      "columns": [
+        "servingGrams",
+        "calories",
+        null,
+        "fat",
+        null,
+        null,
+        null,
+        "sodium",
+        "carbs",
+        "fiber",
+        "sugar",
+        "protein"
+      ]
+    },
+    "in_n_out_double_double_w_onion_with_mustard_and_ketchup_instead_of_spread": {
+      "rowId": "in_n_out_double_double_w_onion_with_mustard_and_ketchup_instead_of_spread",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05",
+      "documentSha256": "4dbbc648e524ee501fe7ea7bbfabd4eaf0add91dddc3e4e0b0afab68c24ace02",
+      "printedLine": "with mustard & ketchup instead of spread               280                      550                       240                                 27                         14                        0                 105                    1600                           41                           2                         10                 34",
+      "parser": "pdftotext-layout",
+      "columns": [
+        "servingGrams",
+        "calories",
+        null,
+        "fat",
+        null,
+        null,
+        null,
+        "sodium",
+        "carbs",
+        "fiber",
+        "sugar",
+        "protein"
+      ]
+    },
+    "in_n_out_french_fries": {
+      "rowId": "in_n_out_french_fries",
+      "sourceUrl": "https://www.in-n-out.com/docs/default-source/downloads/nutrition_info.pdf",
+      "retrievedAt": "2026-12-05",
+      "documentSha256": "4dbbc648e524ee501fe7ea7bbfabd4eaf0add91dddc3e4e0b0afab68c24ace02",
+      "printedLine": "French Fries                                           125                      360                       140                                 15                         1.5                       0                    0                      150                         49                           6                          0                   6",
+      "parser": "pdftotext-layout",
+      "columns": [
+        "servingGrams",
+        "calories",
+        null,
+        "fat",
+        null,
+        null,
+        null,
+        "sodium",
+        "carbs",
+        "fiber",
+        "sugar",
+        "protein"
+      ]
+    }
+  },
+  "expectedResultSha256": "f6cfa505c200ccc1135d106850d7e1bef1b29a1ec667c7e00d71064ba493c096"
+}

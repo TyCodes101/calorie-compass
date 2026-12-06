@@ -1,0 +1,97 @@
+[
+  {
+    "chain": "McDonald's",
+    "phrase": "big mac",
+    "reason": "Named McDonald’s sandwich."
+  },
+  {
+    "chain": "McDonald's",
+    "phrase": "mcdouble",
+    "reason": "Named McDonald’s sandwich."
+  },
+  {
+    "chain": "McDonald's",
+    "phrase": "mcchicken",
+    "reason": "Named McDonald’s sandwich."
+  },
+  {
+    "chain": "McDonald's",
+    "phrase": "mcnuggets",
+    "reason": "Named McDonald’s chicken product."
+  },
+  {
+    "chain": "McDonald's",
+    "phrase": "mcflurry",
+    "reason": "Named McDonald’s dessert."
+  },
+  {
+    "chain": "Burger King",
+    "phrase": "whopper",
+    "reason": "Named Burger King sandwich."
+  },
+  {
+    "chain": "Wendy's",
+    "phrase": "baconator",
+    "reason": "Named Wendy’s sandwich."
+  },
+  {
+    "chain": "Wendy's",
+    "phrase": "frosty",
+    "reason": "Named Wendy’s frozen dessert."
+  },
+  {
+    "chain": "Taco Bell",
+    "phrase": "crunchwrap supreme",
+    "reason": "Named Taco Bell wrap."
+  },
+  {
+    "chain": "Taco Bell",
+    "phrase": "chalupa supreme",
+    "reason": "Named Taco Bell menu item; chalupa alone also names a generic dish."
+  },
+  {
+    "chain": "Dairy Queen",
+    "phrase": "blizzard",
+    "reason": "Named Dairy Queen dessert."
+  },
+  {
+    "chain": "Raising Cane's",
+    "phrase": "caniac",
+    "reason": "Named Raising Cane’s meal."
+  },
+  {
+    "chain": "In-N-Out",
+    "phrase": "double double",
+    "reason": "Named In-N-Out burger."
+  },
+  {
+    "chain": "Starbucks",
+    "phrase": "frappuccino",
+    "reason": "Named Starbucks blended beverage."
+  },
+  {
+    "chain": "Oreo",
+    "phrase": "oreo",
+    "reason": "Owned Oreo product mark."
+  },
+  {
+    "chain": "Doritos",
+    "phrase": "doritos",
+    "reason": "Owned Doritos product mark."
+  },
+  {
+    "chain": "Goldfish",
+    "phrase": "goldfish",
+    "reason": "Owned Goldfish product mark."
+  },
+  {
+    "chain": "Pop-Tarts",
+    "phrase": "pop tarts",
+    "reason": "Owned Pop-Tarts product mark."
+  },
+  {
+    "chain": "Cheez-It",
+    "phrase": "cheez it",
+    "reason": "Owned Cheez-It product mark."
+  }
+]
