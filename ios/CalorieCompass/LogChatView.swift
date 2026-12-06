@@ -572,14 +572,16 @@ struct LogChatView: View {
                         beginReview(
                             items: [item],
                             mealType: selectedMealType,
-                            confidenceScore: 0.72,
-                            rawText: "Nutrition label manual entry",
+                            confidenceScore: 0.95,
+                            rawText: item.food_name,
                             sourceReusableMealId: nil,
                             source: .label,
-                            assistantText: "Nutrition label values are ready. Review them before saving."
+                            assistantText: "\(item.food_name) from the package label. Check the servings before saving."
                         )
                     } onQuickAdd: {
-                        activeSheet = .quickAdd(barcode: nil)
+                        activeSheet = .quickAdd(barcode: barcode)
+                    } onScanBarcode: {
+                        activeSheet = .barcode(prefersCamera: true)
                     }
                 case .restaurantMenu:
                     RestaurantMenuSheet { dish in

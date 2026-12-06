@@ -1,6 +1,6 @@
 # Catalog landing plan
 
-The draft stages the audited catalog against guarded PR #96 at `c3988d0`. The scope and receipt checks must pass on an isolated preview before the landing command runs.
+The draft stages the audited catalog against guarded PR #96 at `8ddbefb`. The scope and receipt checks must pass on an isolated preview before the landing command runs.
 
 | Measure | PR #96 catalog | Staged plan |
 |---|---:|---:|

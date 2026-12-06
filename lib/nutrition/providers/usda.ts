@@ -72,7 +72,9 @@ function countOverlap(left: string[], right: string[]) {
 function normalizeUnit(unit: string | null | undefined) {
   const normalized = normalizeText(unit ?? '');
   if (!normalized) return null;
-  if (/^(?:\d+(?:\.\d+)?\s+)?(?:g|gram|grams)$/.test(normalized)) return 'g';
+  // FDC Branded rows spell label units as GS1 codes: GRM (grams), MLT (millilitres), ONZ (ounces).
+  if (/^(?:\d+(?:\.\d+)?\s+)?(?:g|gm|grm|gram|grams)$/.test(normalized)) return 'g';
+  if (/^(?:\d+(?:\.\d+)?\s+)?(?:ml|mlt|milliliters?|millilitres?)$/.test(normalized)) return 'ml';
   if (/^(?:\d+(?:\.\d+)?\s+)?(?:oz|ounce|ounces|onz|onzs)$/.test(normalized)) return 'oz';
   if (['g', 'gram', 'grams'].includes(normalized)) return 'g';
   if (['oz', 'ounce', 'ounces'].includes(normalized)) return 'oz';
@@ -129,6 +131,7 @@ function scoreIdentityConstraints(queryTokens: string[], descriptionTokens: stri
   return score;
 }
 
+const householdServingPlaceholder = /^(?:none|n\/?a|null|-+)$/i;
 const naturalServingPattern = /(?:^|\b)(\d+(?:\.\d+)?)\s*(?:large\s+|medium\s+|small\s+)?(bar|bottle|shake|can|slice|piece|cake|egg|sandwich|burger|burrito|taco|bowl|cup|tbsp|tablespoon|tsp|teaspoon|package|pack|bag)s?\b/i;
 
 type NaturalServing = { quantity: number; unit: string; weightGrams: number | null };
@@ -217,6 +220,8 @@ function getDirectServingWeightGrams(food: UsdaFood) {
   if (!Number.isFinite(amount) || amount <= 0) return null;
   if (unit === 'g') return amount;
   if (unit === 'oz') return amount * 28.3495;
+  // Branded nutrients for a millilitre serving are per 100 ml, so millilitres scale them the same way.
+  if (unit === 'ml') return amount;
   return null;
 }
 
@@ -305,16 +310,19 @@ function pickServingText(food: UsdaFood, preferredUnits: PreferredUnits = []) {
   }
 
   const servingSizeUnit = normalizeUnit(food.servingSizeUnit);
-  if (servingSizeUnit === 'g' || servingSizeUnit === 'oz') {
+  if (servingSizeUnit === 'g' || servingSizeUnit === 'oz' || servingSizeUnit === 'ml') {
     return servingSizeUnit;
   }
 
   const householdServingUnit = normalizeUnit(food.householdServingFullText);
-  if (householdServingUnit === 'g' || householdServingUnit === 'oz') {
+  if (householdServingUnit === 'g' || householdServingUnit === 'oz' || householdServingUnit === 'ml') {
     return householdServingUnit;
   }
 
-  return food.householdServingFullText?.trim() || food.servingSizeUnit?.trim() || 'serving';
+  // Some manufacturer rows fill the household serving with a placeholder ("None", "N/A").
+  const household = food.householdServingFullText?.trim();
+  const usableHousehold = household && !householdServingPlaceholder.test(household) ? household : null;
+  return usableHousehold || food.servingSizeUnit?.trim() || 'serving';
 }
 
 function pickServingQuantity(food: UsdaFood, preferredUnits: PreferredUnits = []) {
@@ -332,11 +340,14 @@ function brandedVolumeServing(food: UsdaFood, requestedUnit: string | null | und
   if (!/branded/i.test(food.dataType ?? '') || normalizeUnit(food.servingSizeUnit) !== 'ml') return null;
   const volume = Number(food.servingSize);
   if (!Number.isFinite(volume) || volume <= 0) return null;
-  const household = (food.householdServingFullText?.trim() ?? '').match(naturalServingPattern);
-  if (normalizeUnit(requestedUnit) === 'ml' || !household) {
+  const household = food.householdServingFullText?.trim() ?? '';
+  const naturalServing = household.match(naturalServingPattern);
+  if (normalizeUnit(requestedUnit) === 'ml' || (household && !naturalServing && !householdServingPlaceholder.test(household))) {
     return { volume, quantity: 100, unit: 'ml', scale: 1 };
   }
-  return { volume, quantity: Number(household[1]), unit: normalizeUnit(household[2]) ?? 'serving', scale: volume / 100 };
+  return naturalServing
+    ? { volume, quantity: Number(naturalServing[1]), unit: normalizeUnit(naturalServing[2]) ?? 'serving', scale: volume / 100 }
+    : { volume, quantity: volume, unit: 'ml', scale: volume / 100 };
 }
 
 function nutrientScaleForServing(food: UsdaFood, preferredUnits: PreferredUnits = []) {
@@ -438,8 +449,8 @@ function scoreUsdaFood(food: UsdaFood, searchText: string, brandHint: string | n
   return score;
 }
 
-async function fetchJson<T>(url: string, init?: RequestInit, timeoutMs = 3500) {
-  if (!await allowPreviewUsdaRequest()) return null;
+async function fetchJson<T>(url: string, init?: RequestInit, { timeoutMs = 3500, waitForSlot = false } = {}) {
+  if (!await allowPreviewUsdaRequest({ waitForSlot })) return null;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -470,7 +481,7 @@ function getUsdaApiKey() {
   return process.env.USDA_FDC_API_KEY?.trim() || process.env.FDC_API_KEY?.trim() || null;
 }
 
-async function searchUsdaFoods(query: string, dataType: string[]) {
+async function searchUsdaFoods(query: string, dataType: string[], waitForSlot = false) {
   const apiKey = getUsdaApiKey();
   if (!apiKey) return [];
   // The same query and data types always return the same list until USDA's next data release,
@@ -484,7 +495,7 @@ async function searchUsdaFoods(query: string, dataType: string[]) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query, pageSize: 12, dataType }),
-      });
+      }, { waitForSlot });
       return payload ? slimUsdaFoods(payload.foods ?? []) : null;
     },
   });
@@ -501,7 +512,7 @@ async function fetchUsdaFoodPortions(fdcId: number, apiKey: string) {
       const details = await fetchJson<UsdaFoodDetails>(
         `https://api.nal.usda.gov/fdc/v1/food/${fdcId}?api_key=${apiKey}`,
         undefined,
-        1500,
+        { timeoutMs: 1500 },
       );
       if (!details) return null;
       return (details.foodPortions ?? []).map((portion) => ({
@@ -546,10 +557,11 @@ function buildUsdaResponse(
   const brand = /\bpremier protein\b/.test(normalizeText(bestMatch.brandName ?? ''))
     ? bestMatch.brandName
     : bestMatch.brandOwner;
+  const description = bestMatch.description?.trim().replace(/^(Reese['’]s),\s+(Pieces)(?=,\s+Peanut Candy\b)/i, '$1 $2');
   const baseItem = {
     food_name: brand
-      ? `${brand} ${bestMatch.description ?? ''}`.trim()
-      : bestMatch.description?.trim() || normalizedQuery.matchedQuery,
+      ? `${brand} ${description ?? ''}`.trim()
+      : description || normalizedQuery.matchedQuery,
     quantity: servingQuantity,
     unit: servingUnit,
     calories: calories * nutrientScale,
@@ -606,7 +618,7 @@ async function searchUsdaCandidates(normalizedQuery: ReturnType<typeof normalize
   if (!getUsdaApiKey()) return [];
   const named = Boolean(normalizedQuery.brandHint) || namedWordsInQuery(normalizedQuery.searchText).length > 0;
   const dataTypes = named ? allUsdaDataTypes : genericUsdaDataTypes;
-  const primaryFoods = await searchUsdaFoods(normalizedQuery.searchText, dataTypes);
+  const primaryFoods = await searchUsdaFoods(normalizedQuery.searchText, dataTypes, true);
   const scoredPrimary = primaryFoods
     .map((food) => ({
       food,

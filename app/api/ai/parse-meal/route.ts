@@ -61,7 +61,7 @@ export async function POST(request: Request) {
       allowAI: !limited,
       conversation,
     });
-    return NextResponse.json(parsed && 'items' in parsed && Array.isArray(parsed.items) ? finalizeMealResponse(parsed) : parsed);
+    return NextResponse.json(parsed && 'items' in parsed && Array.isArray(parsed.items) ? finalizeMealResponse(parsed, text) : parsed);
   } catch (error) {
     const invalid = bodyErrorResponse(error);
     if (invalid) return invalid;

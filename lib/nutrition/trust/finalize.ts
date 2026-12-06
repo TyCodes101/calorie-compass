@@ -1,6 +1,6 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import type { FoodSearchResult } from '@/lib/food-search';
-import type { MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
+import { guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityGuard';
 import { sumNutrition } from '@/lib/nutrition';
 import { hasImpossibleMacros, macroKcal } from '@/lib/nutrition/trust/macroCheck';
 
@@ -16,7 +16,9 @@ const estimateLabels = new Set(['ai_estimate', 'generic_estimate']);
 type LabeledItem = Pick<ParsedFoodItem, 'calories' | 'protein' | 'carbs' | 'fat' | 'confidence_label' | 'source_type' | 'match_type' | 'review_status' | 'notes'>
   & Partial<Pick<ParsedFoodItem, 'fiber' | 'sugar' | 'sodium' | 'nutrition_basis' | 'is_trusted'>>;
 
-export function finalizeFoodItem<T extends LabeledItem>(item: T): T {
+export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string | null): T {
+  const item = guardAbsurdAmount(input, said);
+  if (item !== input) return item;
   const isEstimate = item.source_type === 'AI_ESTIMATE' || estimateLabels.has(item.match_type ?? '');
   if (isEstimate && hasImpossibleMacros(item)) {
     return {
@@ -44,23 +46,47 @@ export function finalizeFoodItem<T extends LabeledItem>(item: T): T {
   return item;
 }
 
-export function finalizeMealResponse<T extends { items: LabeledItem[]; totals?: ReturnType<typeof sumNutrition> }>(meal: T): T {
-  const items = meal.items.map((item) => finalizeFoodItem(item));
-  const changedEnergy = items.some((item, index) => item.calories !== meal.items[index].calories);
+type MealItems = { items?: LabeledItem[] | null; totals?: ReturnType<typeof sumNutrition> };
+
+function mapMealItems<T extends MealItems>(meal: T, mapItem: (item: LabeledItem) => LabeledItem): T {
+  const original = meal.items;
+  if (!original?.length) return meal;
+  const items = original.map(mapItem);
+  if (items.every((item, index) => item === original[index])) return meal;
+  const changedEnergy = items.some((item, index) => item.calories !== original[index].calories);
   return { ...meal, items, ...(meal.totals && changedEnergy ? { totals: sumNutrition(items) } : {}) };
 }
 
-export function finalizeAssistantResponse<T extends Pick<MealAssistantResponse, 'meal' | 'next_state'>>(response: T): T {
+export function finalizeMealResponse<T extends MealItems>(meal: T, said?: string | null): T {
+  return mapMealItems(meal, (item) => finalizeFoodItem(item, said));
+}
+
+type AssistantItems = {
+  meal: MealItems;
+  next_state: { currentMealItems?: LabeledItem[] | null; pendingMeal?: MealItems | null };
+};
+
+function mapAssistantItems<T extends AssistantItems>(response: T, mapItem: (item: LabeledItem) => LabeledItem): T {
   const state = response.next_state;
+  const meal = mapMealItems(response.meal, mapItem);
+  const pendingMeal = state.pendingMeal ? mapMealItems(state.pendingMeal, mapItem) : state.pendingMeal;
+  const currentMealItems = state.currentMealItems?.map(mapItem);
+  if (meal === response.meal && pendingMeal === state.pendingMeal
+    && !currentMealItems?.some((item, index) => item !== state.currentMealItems?.[index])) return response;
   return {
     ...response,
-    meal: finalizeMealResponse(response.meal),
-    next_state: {
-      ...state,
-      currentMealItems: state.currentMealItems?.map((item) => finalizeFoodItem(item)),
-      pendingMeal: state.pendingMeal ? finalizeMealResponse(state.pendingMeal) : state.pendingMeal,
-    },
+    meal,
+    next_state: { ...state, currentMealItems: currentMealItems ?? state.currentMealItems, pendingMeal },
   };
+}
+
+// Run before the implausible-amount warning so its text uses the corrected portion.
+export function guardAssistantAmounts<T extends AssistantItems>(response: T, said?: string | null): T {
+  return mapAssistantItems(response, (item) => guardAbsurdAmount(item, said));
+}
+
+export function finalizeAssistantResponse<T extends AssistantItems>(response: T, said?: string | null): T {
+  return mapAssistantItems(response, (item) => finalizeFoodItem(item, said));
 }
 
 export function finalizeSearchResults(results: FoodSearchResult[]): FoodSearchResult[] {

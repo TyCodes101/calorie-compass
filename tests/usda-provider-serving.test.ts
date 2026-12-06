@@ -62,6 +62,17 @@ describe('USDA serving normalization', () => {
     else expect(result?.items[0]).toMatchObject(expected);
   });
 
+  it('keeps the Reese’s Pieces product name together in USDA display text', async () => {
+    resetProviderCaches();
+    vi.stubEnv('USDA_FDC_API_KEY', 'usda-test-key');
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ foods: [{
+      ...brandedFood, brandOwner: 'The Hershey Company', description: "REESE'S, PIECES, PEANUT CANDY",
+    }] })));
+    const text = "reese's pieces";
+    const results = await usdaProvider.searchCandidates!({ text, mealType: 'snack', normalizedQuery: normalizeFoodQuery(text) });
+    expect(results[0]?.items[0]?.food_name).toBe("The Hershey Company REESE'S PIECES, PEANUT CANDY");
+  });
+
   it('uses the product brand reported on the USDA row when the label names Premier Protein', async () => {
     resetProviderCaches();
     vi.stubEnv('USDA_FDC_API_KEY', 'usda-test-key');
