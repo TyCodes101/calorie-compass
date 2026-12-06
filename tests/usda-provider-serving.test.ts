@@ -62,6 +62,24 @@ describe('USDA serving normalization', () => {
     else expect(result?.items[0]).toMatchObject(expected);
   });
 
+  it('uses the product brand reported on the USDA row when the label names Premier Protein', async () => {
+    resetProviderCaches();
+    vi.stubEnv('USDA_FDC_API_KEY', 'usda-test-key');
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ foods: [{
+      ...brandedFood, brandOwner: 'Premier Nutrition Corporation', brandName: 'Premier Protein',
+      description: 'CAFE LATTE HIGH PROTEIN SHAKE', servingSize: 330, servingSizeUnit: 'mL',
+      householdServingFullText: '1 Shake',
+      foodNutrients: [{ nutrientName: 'Energy', nutrientNumber: '1008', unitName: 'KCAL', value: 48 }],
+    }] })));
+    const text = 'premier protein cafe latte';
+    const lookup = await usdaProvider.lookup({ text, mealType: 'snack', normalizedQuery: normalizeFoodQuery(text) });
+    expect(lookup?.items[0]).toMatchObject({
+      source_brand: 'Premier Protein',
+      food_name: 'Premier Protein CAFE LATTE HIGH PROTEIN SHAKE',
+      calories: 158.4, quantity: 1, unit: 'shake',
+    });
+  });
+
   it.each(['Heath bar', 'KIND bar', 'OWYN protein shake', 'Ghost energy drink'])('includes label rows on the first USDA request for %s', async (query) => {
     resetProviderCaches();
     vi.stubEnv('USDA_FDC_API_KEY', 'usda-test-key');

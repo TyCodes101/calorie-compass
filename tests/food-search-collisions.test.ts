@@ -22,9 +22,29 @@ it.each([
 
 it('preserves the requested sauce and full-phrase nutrition brand', () => {
   const sauce = record("McDonald's Big Mac Sauce", { brand: "McDonald's" });
-  const shake = record('Premier Nutrition Cafe Latte High Protein Shake', { brand: 'Premier Nutrition' });
+  const shake = record('Premier Protein Cafe Latte High Protein Shake', { brand: 'Premier Protein' });
   expect(gateFoodSearchResults(['big mac sauce'], [sauce])[0]?.needsReview).toBe(false);
   expect(gateFoodSearchResults(['premier protein cafe latte'], [shake])[0]?.needsReview).toBe(false);
+});
+
+it('withholds manufacturer-only cafe latte records when Premier Protein is requested', () => {
+  const shake = record('Premier Nutrition Corporation CAFE LATTE HIGH PROTEIN SHAKE, CAFE LATTE', {
+    brand: 'Premier Nutrition Corporation', servingUnit: 'shake', calories: 158,
+  });
+  const powder = record('Premier Nutrition Corporation CAFE LATTE 100% WHEY PROTEIN POWDER', {
+    brand: 'Premier Nutrition Corporation',
+  });
+  expect(gateFoodSearchResults(['premier protein cafe latte', shake.name], [shake, powder])).toEqual([]);
+});
+
+it('returns plain Snickers for a plain bar request and preserves an explicitly requested variant', () => {
+  const pumpkin = record('Mars Chocolate North America LLC SNICKERS, BAR, PUMPKIN', {
+    brand: 'Mars Chocolate North America LLC', calories: 160,
+  });
+  const marathon = record('Nutrition bar (Snickers Marathon Protein Bar)', { calories: 332 });
+  const plain = record('Candies, MARS SNACKFOOD US, SNICKERS Bar', { calories: 491, servingQuantity: 100, servingUnit: 'g' });
+  expect(gateFoodSearchResults(['snickers bar', pumpkin.name], [pumpkin, marathon, plain])).toEqual([plain]);
+  expect(gateFoodSearchResults(['snickers pumpkin bar'], [pumpkin])).toEqual([pumpkin]);
 });
 
 it('does not accept a multi-word brand from its first word alone', () => {
