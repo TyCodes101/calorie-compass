@@ -6,6 +6,8 @@ import { noteMissingFoods } from '@/lib/ai/missingFoods';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
 import { applyMealContract } from '@/lib/ai/mealContract';
 import { finalizeMealResponse, guardAssistantAmounts } from '@/lib/nutrition/trust/finalize';
+import { applyHotfixesToAssistant } from '@/lib/nutrition/trust/hotfixes';
+import { loadFoodHotfixes } from '@/lib/nutrition/trust/hotfixStore';
 import { ApiRequestParseError, parseJsonRequest } from '@/lib/api-request';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
 import {
@@ -141,7 +143,9 @@ export async function POST(request: Request) {
     // Only the person's own words can allow a large amount: this message and their earlier turns.
     const said = [message, ...(conversationHistory ?? []).filter((entry) => entry.role === 'user').map((entry) => entry.text)].join(', ');
     const screened = noteMissingFoods(flagImplausibleAmounts(guardAssistantAmounts(applyMealContract(screenAssistantAdvice(response), message), said, message)), message);
-    const screenedResponse = { ...screened, meal: finalizeMealResponse(screened.meal, said, message) };
+    const finalized = { ...screened, meal: finalizeMealResponse(screened.meal, said, message) };
+    // Reviewed production fixes for reported wrong foods, live without a deploy.
+    const screenedResponse = applyHotfixesToAssistant(finalized, await loadFoodHotfixes(), said);
     const responseBody = environment.foodPipelineDebug && environment.nodeEnv !== 'production'
       ? { ...screenedResponse, pipeline_debug: sanitizedFoodPipelineTrace(trace) }
       : screenedResponse;
