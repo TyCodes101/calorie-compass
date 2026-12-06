@@ -512,6 +512,19 @@ export function brandConflict(query: string, record: { name: string; brand?: str
   return { kind: 'generic' as const, named: named[0]!.canonical, other: null };
 }
 
+const parentheticalLeads = new Set(['includes', 'include', 'including', 'with', 'without', 'formerly', 'nfs', 'ns', 'not', 'made', 'from', 'prepared', 'excludes', 'as', 'in', 'canned', 'frozen', 'fresh', 'raw', 'cooked', 'mixture', 'commercial', 'home', 'restaurant', 'school', 'lunch', 'fast', 'diet', 'regular', 'light', 'low', 'reduced', 'fat', 'sugar', 'free', 'calorie']);
+
+/** "South Beach Living High Protein Bar" from a record's parenthetical, when it names a product the person didn't say. */
+function parentheticalProduct(recordName: string, typed: string): string | null {
+  const inner = /\(([^()]+)\)/.exec(recordName)?.[1]?.trim();
+  if (!inner) return null;
+  const words = inner.split(/\s+/);
+  const lead = words[0]!.replace(/[^A-Za-z']/g, '');
+  if (!/^[A-Z][a-z']/.test(lead) || parentheticalLeads.has(lead.toLowerCase())) return null;
+  const said = ` ${typed.toLowerCase().replace(/[^a-z0-9']+/g, ' ')} `;
+  return said.includes(` ${lead.toLowerCase()} `) ? null : inner;
+}
+
 function checkOnePhrasing(phrase: string, typed: string, record: { recordName: string; recordBrand?: string | null; recordRestaurant?: string | null }): IdentityCheck {
   const brandField = record.recordBrand ?? record.recordRestaurant ?? null;
   const brand = brandConflict(typed, { name: record.recordName, brand: record.recordBrand, restaurant: record.recordRestaurant });
@@ -530,6 +543,11 @@ function checkOnePhrasing(phrase: string, typed: string, record: { recordName: s
   // "a protein bar" is not a Snickers Marathon bar, even when a survey record names one in parentheses.
   const unasked = brand.kind === 'none' ? detectBrands(record.recordName)[0] : undefined;
   if (unasked) violations.push({ code: 'ID', detail: `record is ${unasked.canonical}, you named no brand` });
+  // Survey records name a product in parentheses ("Nutrition bar (South Beach Living High Protein
+  // Bar)"). When the brand isn't in the lexicon, its capitalized words still name a product the
+  // person never said.
+  const product = brand.kind === 'none' && !unasked ? parentheticalProduct(record.recordName, typed) : null;
+  if (product) violations.push({ code: 'ID', detail: `record is ${product}, you named no brand` });
   if (brand.kind === 'generic') violations.push({ code: 'BRAND', detail: `you named ${brand.named}, record is generic` });
 
   const hard = violations.filter((violation) => violation.code !== 'BRAND' || brand.kind === 'different');

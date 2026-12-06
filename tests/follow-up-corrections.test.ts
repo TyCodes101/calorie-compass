@@ -59,6 +59,10 @@ describe('follow-up parsing', () => {
     expect(checkIdentity({ query: 'brown rice', recordName: 'Brown rice, puffed' }).verdict).toBe('conflict');
     expect(checkIdentity({ query: 'protein bar', recordName: 'Nutrition bar (Snickers Marathon Protein Bar)' }).verdict).toBe('conflict');
     expect(checkIdentity({ query: 'brown rice', recordName: 'Rice, brown, long-grain, cooked' }).verdict).toBe('exact');
+    // A product named in parentheses counts even when its brand isn't in the lexicon.
+    expect(checkIdentity({ query: 'protein bar', recordName: 'Nutrition bar (South Beach Living High Protein Bar)' }).verdict).toBe('conflict');
+    expect(checkIdentity({ query: 'south beach protein bar', recordName: 'Nutrition bar (South Beach Living High Protein Bar)' }).verdict).not.toBe('conflict');
+    expect(checkIdentity({ query: 'chicken nuggets', recordName: 'Chicken nuggets (Includes breaded)' }).verdict).toBe('exact');
   });
 
   it('keeps the product form and flavor the person named', () => {

@@ -7324,6 +7324,15 @@ function matchSwapAmount(items: ParsedFoodItem[], target: ParsedFoodItem, foodTe
       nutrition_basis: item.nutrition_basis ? { ...item.nutrition_basis, scale_factor: item.nutrition_basis.scale_factor * factor } : item.nutrition_basis,
       notes: [item.notes, `Kept the amount you logged (${formatDisplayQuantity(target.quantity)} ${target.unit}).`].filter(Boolean).join(' '),
     };
+  } else if (!statedAmount && targetGrams && !itemGramsNow && (item.confidence_label === 'Verified' || item.confidence_label === 'Matched')) {
+    // The replacement came back in a unit we can't weigh ("1 cup" of salmon for 4 oz of chicken),
+    // so its amount is a guess, not the one the person logged.
+    item = {
+      ...item,
+      confidence_label: 'Estimated',
+      is_trusted: false,
+      notes: [item.notes, `Check the amount: you logged ${formatDisplayQuantity(target.quantity)} ${target.unit} before.`].filter(Boolean).join(' '),
+    };
   }
   return [item];
 }
