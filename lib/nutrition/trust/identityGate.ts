@@ -57,6 +57,12 @@ const synonyms: Record<string, string[]> = {
   pop: ['soft', 'drink', 'cola', 'soda'],
 };
 
+/** Multi-word flavors that name a different product of the same brand. */
+const flavorPhrases = ['cookies and cream', 'cookies n cream', 'chocolate chip cookie dough', 'chocolate chip', 'peanut butter', 'birthday cake', 'smores', 'mint chocolate', 'salted caramel', 'cinnamon roll', 'white chocolate', 'double chocolate', 'chocolate peanut butter', 'cookie dough', 'blueberry muffin', 'lemon cake'].sort((a, b) => b.length - a.length);
+
+/** Forms that change a food wherever they appear in the record's name, even after a comma. */
+const tailFormWords = ['puffed', 'flour', 'flakes', 'crackers', 'cakes'];
+
 /** Nouns that turn one food into another when they appear in a record's name but not the query. */
 const formWords = new Set([
   'salad', 'sandwich', 'sandwiches', 'sub', 'wrap', 'soup', 'stew', 'pie', 'cake', 'cupcake', 'muffin', 'bread',
@@ -339,6 +345,30 @@ export function foodIdentityViolations(query: string, candidateName: string, can
     violations.push({ code: 'ID', detail: 'record is baby food' });
   }
 
+  // 3a. The thing the person named last is what they ate: "quest chocolate chip cookie dough bar"
+  // is a bar, so a Quest cookie record is a different product even though it says "cookie".
+  const queryTokens = tokenize(query);
+  const lastToken = queryTokens[queryTokens.length - 1];
+  if (lastToken && formWords.has(lastToken) && !candidateHas(candidateStems, lastToken)
+    && !candidateTokens.some((token) => token.includes(stem(lastToken)))
+    && candidateTokens.some((token) => formWords.has(token) && queryHas(token))) {
+    violations.push({ code: 'ID', detail: `record is a ${candidateTokens.find((token) => formWords.has(token) && queryHas(token))}, you said ${lastToken}` });
+  }
+  // 3c. Two named flavors: "cookies and cream" is not "chocolate chip".
+  const queryText = ` ${queryTokens.join(' ')} `;
+  const recordText = ` ${candidateTokens.join(' ')} `;
+  const queryFlavor = flavorPhrases.find((phrase) => queryText.includes(` ${phrase} `));
+  const recordFlavor = flavorPhrases.find((phrase) => recordText.includes(` ${phrase} `));
+  if (queryFlavor && recordFlavor && queryFlavor !== recordFlavor && !recordText.includes(` ${queryFlavor} `)) {
+    violations.push({ code: 'VAR', detail: `record is ${recordFlavor}, you said ${queryFlavor}` });
+  }
+
+  // 3b. Texture forms anywhere in the name, including after the comma ("Brown rice, puffed" is
+  // cereal at 380 kcal per 100 g, not cooked rice at 112).
+  for (const form of tailFormWords) {
+    if (candidateTokens.includes(form) && !queryHas(form)) violations.push({ code: 'ID', detail: `record is "${form}" form` });
+  }
+
   // 4. Preparation: raw/dry records for foods normally eaten cooked, and conflicting cooking methods.
   const asksUncooked = queryHas(...uncookedMarkers);
   if (!asksUncooked && shape.tokens.some((token) => preparationSensitive.has(token) || preparationSensitive.has(stem(token)))) {
@@ -494,6 +524,19 @@ export function brandConflict(query: string, record: { name: string; brand?: str
   return { kind: 'generic' as const, named: named[0]!.canonical, other: null };
 }
 
+const parentheticalLeads = new Set(['includes', 'include', 'including', 'with', 'without', 'formerly', 'nfs', 'ns', 'not', 'made', 'from', 'prepared', 'excludes', 'as', 'in', 'canned', 'frozen', 'fresh', 'raw', 'cooked', 'mixture', 'commercial', 'home', 'restaurant', 'school', 'lunch', 'fast', 'diet', 'regular', 'light', 'low', 'reduced', 'fat', 'sugar', 'free', 'calorie']);
+
+/** "South Beach Living High Protein Bar" from a record's parenthetical, when it names a product the person didn't say. */
+function parentheticalProduct(recordName: string, typed: string): string | null {
+  const inner = /\(([^()]+)\)/.exec(recordName)?.[1]?.trim();
+  if (!inner) return null;
+  const words = inner.split(/\s+/);
+  const lead = words[0]!.replace(/[^A-Za-z']/g, '');
+  if (!/^[A-Z][a-z']/.test(lead) || parentheticalLeads.has(lead.toLowerCase())) return null;
+  const said = ` ${typed.toLowerCase().replace(/[^a-z0-9']+/g, ' ')} `;
+  return said.includes(` ${lead.toLowerCase()} `) ? null : inner;
+}
+
 function checkOnePhrasing(phrase: string, typed: string, record: { recordName: string; recordBrand?: string | null; recordRestaurant?: string | null }): IdentityCheck {
   const brandField = record.recordBrand ?? record.recordRestaurant ?? null;
   const brand = brandConflict(typed, { name: record.recordName, brand: record.recordBrand, restaurant: record.recordRestaurant });
@@ -509,6 +552,14 @@ function checkOnePhrasing(phrase: string, typed: string, record: { recordName: s
     .filter((violation) => !(violation.code === 'ID' && brand.kind === 'match' && brandImpliesForm(namedEntries, violation.detail)))
     .filter((violation) => !(violation.code === 'ID' && brand.kind === 'match' && violation.detail === 'record names a more specific product'));
   if (brand.kind === 'different') violations.push({ code: 'BRAND', detail: `you named ${brand.named}, record is ${brand.other ?? 'another brand'}` });
+  // "a protein bar" is not a Snickers Marathon bar, even when a survey record names one in parentheses.
+  const unasked = brand.kind === 'none' ? detectBrands(record.recordName)[0] : undefined;
+  if (unasked) violations.push({ code: 'ID', detail: `record is ${unasked.canonical}, you named no brand` });
+  // Survey records name a product in parentheses ("Nutrition bar (South Beach Living High Protein
+  // Bar)"). When the brand isn't in the lexicon, its capitalized words still name a product the
+  // person never said.
+  const product = brand.kind === 'none' && !unasked ? parentheticalProduct(record.recordName, typed) : null;
+  if (product) violations.push({ code: 'ID', detail: `record is ${product}, you named no brand` });
   if (brand.kind === 'generic') violations.push({ code: 'BRAND', detail: `you named ${brand.named}, record is generic` });
 
   const hard = violations.filter((violation) => violation.code !== 'BRAND' || brand.kind === 'different');
