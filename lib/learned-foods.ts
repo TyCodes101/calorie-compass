@@ -86,51 +86,61 @@ export async function rememberFoodCorrections(args: {
   if (!learned.length) return [];
 
   try {
-    for (const food of learned) {
-      const rawText = rawTextForKey(food.matchKey);
-      const item = {
-        foodName: food.foodName,
-        quantity: food.quantity,
-        unit: food.unit,
-        calories: food.calories,
-        protein: food.protein,
-        carbs: food.carbs,
-        fat: food.fat,
-        fiber: food.fiber,
-        sugar: food.sugar,
-        sodium: food.sodium,
-        notes: 'Saved from your correction',
-        isTrusted: true,
-        sourceType: 'GENERIC_REFERENCE' as const,
-        sourceName: learnedFoodSourceName,
-      };
-      const existing = await prisma.reusableMeal.findFirst({
-        where: { userId: args.userId, isFavorite: false, rawText },
-        select: { id: true },
-      });
-      if (existing) {
-        await prisma.reusableMeal.update({
-          where: { id: existing.id },
-          data: { title: food.foodName, items: { deleteMany: {}, create: [item] } },
-        });
-      } else {
-        await prisma.reusableMeal.create({
-          data: {
-            userId: args.userId,
-            title: food.foodName,
-            rawText,
-            mealType: args.mealType,
-            confidenceScore: 1,
-            isFavorite: false,
-            items: { create: [item] },
-          },
-        });
-      }
-    }
+    for (const food of learned) await saveLearnedFood(args.userId, args.mealType, food, 'Saved from your correction');
     log.info('learned_foods.saved', { count: learned.length });
     return learned;
   } catch (error) {
     log.warn('learned_foods.save_failed', { error: error instanceof Error ? error.name : 'unknown' });
     return [];
   }
+}
+
+/**
+ * Remembers the food a person picked when the app asked which one they meant ("I'm not sure that's the
+ * right quarter pounder"). The caller has already checked it is a plausible database record of the same
+ * kind of food. Never throws: a missed memory only means the next log asks again.
+ */
+export async function rememberFoodChoice(args: { userId: string; mealType: 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK'; food: LearnedFood }) {
+  try {
+    await saveLearnedFood(args.userId, args.mealType, args.food, 'Saved from your answer');
+    log.info('learned_foods.choice_saved', { count: 1 });
+    return true;
+  } catch (error) {
+    log.warn('learned_foods.save_failed', { error: error instanceof Error ? error.name : 'unknown' });
+    return false;
+  }
+}
+
+async function saveLearnedFood(userId: string, mealType: 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK', food: LearnedFood, notes: string) {
+  const rawText = rawTextForKey(food.matchKey);
+  const item = {
+    foodName: food.foodName,
+    quantity: food.quantity,
+    unit: food.unit,
+    calories: food.calories,
+    protein: food.protein,
+    carbs: food.carbs,
+    fat: food.fat,
+    fiber: food.fiber,
+    sugar: food.sugar,
+    sodium: food.sodium,
+    notes,
+    isTrusted: true,
+    sourceType: 'GENERIC_REFERENCE' as const,
+    sourceName: learnedFoodSourceName,
+  };
+  const existing = await prisma.reusableMeal.findFirst({
+    where: { userId, isFavorite: false, rawText },
+    select: { id: true },
+  });
+  if (existing) {
+    await prisma.reusableMeal.update({
+      where: { id: existing.id },
+      data: { title: food.foodName, items: { deleteMany: {}, create: [item] } },
+    });
+    return;
+  }
+  await prisma.reusableMeal.create({
+    data: { userId, title: food.foodName, rawText, mealType, confidenceScore: 1, isFavorite: false, items: { create: [item] } },
+  });
 }

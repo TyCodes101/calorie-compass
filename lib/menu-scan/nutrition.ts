@@ -74,8 +74,10 @@ export const cookingOilNote = 'Includes about 1 tbsp of cooking oil, which resta
 
 export function needsCookingOil(dish: { name: string; description: string | null; confidence: DishConfidence; estimate?: { portion?: string | null } | null }) {
   if (dish.confidence === 'high') return false;
-  if (!cookedInFat.test(`${dish.name} ${dish.description ?? ''}`)) return false;
-  return !namesFat.test(dish.estimate?.portion ?? '');
+  const menuText = `${dish.name} ${dish.description ?? ''}`;
+  if (!cookedInFat.test(menuText)) return false;
+  // "sautéed in garlic butter" on the menu: the estimate was asked to include listed sauces and fats.
+  return !namesFat.test(`${menuText} ${dish.estimate?.portion ?? ''}`);
 }
 
 const spread: Record<DishConfidence, number> = { high: 0.12, medium: 0.2, low: 0.3 };
