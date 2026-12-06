@@ -57,6 +57,9 @@ const synonyms: Record<string, string[]> = {
   pop: ['soft', 'drink', 'cola', 'soda'],
 };
 
+/** Forms that change a food wherever they appear in the record's name, even after a comma. */
+const tailFormWords = ['puffed', 'flour', 'flakes', 'crackers', 'cakes'];
+
 /** Nouns that turn one food into another when they appear in a record's name but not the query. */
 const formWords = new Set([
   'salad', 'sandwich', 'sandwiches', 'sub', 'wrap', 'soup', 'stew', 'pie', 'cake', 'cupcake', 'muffin', 'bread',
@@ -335,6 +338,12 @@ export function foodIdentityViolations(query: string, candidateName: string, can
     violations.push({ code: 'ID', detail: 'record is baby food' });
   }
 
+  // 3b. Texture forms anywhere in the name, including after the comma ("Brown rice, puffed" is
+  // cereal at 380 kcal per 100 g, not cooked rice at 112).
+  for (const form of tailFormWords) {
+    if (candidateTokens.includes(form) && !queryHas(form)) violations.push({ code: 'ID', detail: `record is "${form}" form` });
+  }
+
   // 4. Preparation: raw/dry records for foods normally eaten cooked, and conflicting cooking methods.
   const asksUncooked = queryHas(...uncookedMarkers);
   if (!asksUncooked && shape.tokens.some((token) => preparationSensitive.has(token) || preparationSensitive.has(stem(token)))) {
@@ -497,6 +506,9 @@ function checkOnePhrasing(phrase: string, typed: string, record: { recordName: s
     .filter((violation) => !(violation.code === 'ID' && brand.kind === 'match' && brandImpliesForm(namedEntries, violation.detail)))
     .filter((violation) => !(violation.code === 'ID' && brand.kind === 'match' && violation.detail === 'record names a more specific product'));
   if (brand.kind === 'different') violations.push({ code: 'BRAND', detail: `you named ${brand.named}, record is ${brand.other ?? 'another brand'}` });
+  // "a protein bar" is not a Snickers Marathon bar, even when a survey record names one in parentheses.
+  const unasked = brand.kind === 'none' ? detectBrands(record.recordName)[0] : undefined;
+  if (unasked) violations.push({ code: 'ID', detail: `record is ${unasked.canonical}, you named no brand` });
   if (brand.kind === 'generic') violations.push({ code: 'BRAND', detail: `you named ${brand.named}, record is generic` });
 
   const hard = violations.filter((violation) => violation.code !== 'BRAND' || brand.kind === 'different');

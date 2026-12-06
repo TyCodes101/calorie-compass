@@ -1,7 +1,7 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import type { FoodSearchResult } from '@/lib/food-search';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
-import { guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityGuard';
+import { absurdityOf, guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityGuard';
 import { isReferenceChecked, referenceRangeMiss, referenceReason } from '@/lib/nutrition/trust/referenceRanges';
 
 /**
@@ -14,6 +14,7 @@ import { isReferenceChecked, referenceRangeMiss, referenceReason } from '@/lib/n
  *   100 g, a slice of bread at 5 kcal) is never Verified or Matched.
  */
 const impossibleReason = "These label numbers don't add up. Check them before saving.";
+const statedAmountReason = "That's far more than one sitting usually holds. Check the amount before saving.";
 const estimateLabels = new Set(['ai_estimate', 'generic_estimate']);
 
 type LabeledItem = Pick<ParsedFoodItem, 'calories' | 'protein' | 'carbs' | 'fat' | 'confidence_label' | 'source_type' | 'match_type' | 'review_status' | 'notes'>
@@ -22,6 +23,18 @@ type LabeledItem = Pick<ParsedFoodItem, 'calories' | 'protein' | 'carbs' | 'fat'
 export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string | null): T {
   const item = guardAbsurdAmount(input, said);
   if (item !== input) return item;
+  // A huge amount the person did type ("600 grams of butter", "50 tbsp peanut butter") keeps its
+  // numbers, but is never shown as a confident log: they may have meant something else.
+  const amountMiss = isReferenceChecked(item) ? referenceRangeMiss(item) : null;
+  if (item.confidence_label !== 'Needs Review' && (absurdityOf(item) || amountMiss?.kind === 'amount')) {
+    return {
+      ...item,
+      confidence_label: 'Needs Review',
+      review_status: 'required',
+      ...(item.is_trusted ? { is_trusted: false } : {}),
+      notes: [item.notes, statedAmountReason].filter(Boolean).join(' '),
+    };
+  }
   const isEstimate = item.source_type === 'AI_ESTIMATE' || estimateLabels.has(item.match_type ?? '');
   if (isEstimate && item.confidence_label !== 'Estimated' && item.confidence_label !== 'Needs Review') {
     return { ...item, confidence_label: 'Estimated' };
@@ -34,7 +47,7 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
       notes: [item.notes, impossibleReason].filter(Boolean).join(' '),
     };
   }
-  if ((item.confidence_label === 'Verified' || item.confidence_label === 'Matched') && isReferenceChecked(item) && referenceRangeMiss(item)) {
+  if ((item.confidence_label === 'Verified' || item.confidence_label === 'Matched') && amountMiss) {
     return {
       ...item,
       confidence_label: 'Needs Review',

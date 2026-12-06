@@ -199,7 +199,7 @@ export function applyContainerCup<T extends ParsedFoodItem>(item: T, message: st
 
 const countWords: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, a: 1, an: 1 };
 /** Units where a bare count means servings, not this many units (28 g of bread, "make that 2" is 2 slices). Cups and spoons are counted as given. */
-const weightOrVolumeUnits = /^(?:g|grams?|gm|kg|oz|ounces?|lbs?|pounds?|ml|milliliters?|l|liters?)$/i;
+const weightOrVolumeUnits = /^(?:g|grams?|gm|kg|oz|ounces?|fl\.? ?oz|fluid ounces?|lbs?|pounds?|ml|milliliters?|l|liters?)$/i;
 
 export type CountCorrection = { count: number } | { factor: number };
 
@@ -212,10 +212,18 @@ export function parseCountOnlyCorrection(message: string): CountCorrection | nul
   if (/^(?:(?:no|oh|wait|actually|oops|sorry)\s+)*(?:make it|make that|it was|i had|i ate)?\s*(?:a\s+)?double(?:\s+(?:it|that|those))?(?:\s+actually)?$/.test(text)
     || /^(?:(?:no|oh|wait|actually|oops|sorry)\s+)*(?:double|twice)\s+(?:it|that|those|that amount)(?:\s+actually)?$/.test(text)) return { factor: 2 };
   if (/^(?:(?:no|oh|wait|actually)\s+)*triple\s+(?:it|that|those)(?:\s+actually)?$/.test(text)) return { factor: 3 };
-  const match = text.match(/^(?:(?:no|nah|oh|wait|actually|oops|sorry|i meant)\s+)*(?:make (?:it|that)|change (?:it|that) to|update (?:it|that) to|it was|that was|there were|i had|i ate|i drank)?\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s+(?:of\s+(?:those|them|these|it)|total|in total))?(?:\s+actually)?$/);
+  const match = text.match(/^(?:(?:no|nah|oh|wait|actually|oops|sorry|i meant)\s+)*(?:make (?:it|that)|change (?:it|that) to|update (?:it|that) to|it was|that was|there were|(?:i\s+)?(?:only\s+)?(?:had|ate|drank)(?:\s+only)?|only)?\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:\s+(?:of\s+(?:those|them|these|it)|total|in total))?(?:\s+actually)?$/);
   if (!match) return null;
   const value = /^\d/.test(match[1]!) ? Number(match[1]) : countWords[match[1]!] ?? null;
   return value && value >= 1 && value <= 24 ? { count: value } : null;
+}
+
+function spokenItemCount(item: ParsedFoodItem) {
+  const text = item.userTextSpan ?? item.original_user_text ?? '';
+  if (!text.trim()) return null;
+  const parsed = deterministicParse(text);
+  const count = parsed.length === 1 ? parsed[0]!.count?.value ?? null : null;
+  return count && count >= 1 && count <= 24 ? count : null;
 }
 
 /** The logged item at the corrected count, from its own numbers (no new lookup). */
@@ -223,7 +231,9 @@ export function applyCountCorrection<T extends ParsedFoodItem>(item: T, correcti
   const unit = (item.unit ?? '').trim();
   const measured = weightOrVolumeUnits.test(unit);
   const userCountable = item.userUnit && !weightOrVolumeUnits.test(item.userUnit.trim()) && item.userQuantity && item.userQuantity > 0;
-  const currentCount = measured ? (userCountable ? item.userQuantity! : 1) : (item.quantity > 0 ? item.quantity : 1);
+  // "3 12 oz beers" logged as 36 oz: the count lives in the person's words, not the unit.
+  const spokenCount = measured && !userCountable ? spokenItemCount(item) : null;
+  const currentCount = measured ? (userCountable ? item.userQuantity! : spokenCount ?? 1) : (item.quantity > 0 ? item.quantity : 1);
   const factor = 'factor' in correction ? correction.factor : correction.count / currentCount;
   if (!Number.isFinite(factor) || factor <= 0 || factor === 1) return null;
   const nextCount = 'count' in correction ? correction.count : Math.round(currentCount * factor * 100) / 100;

@@ -45,9 +45,10 @@ describe('category reference ranges', () => {
   it('agrees with every sourced USDA reference value in the 1,000-chat corpus', () => {
     const cupGrams: Record<string, number> = { rice: 158, brownrice: 195, broccoli: 156, oatmeal: 234, wholemilk: 244, skim: 245 };
     const misses: string[] = [];
-    for (const food of (referenceTables as { GENERIC: Array<{ id: string; nouns: Array<string | string[]>; units: Record<string, { kcal: number; q: number[] }> }> }).GENERIC) {
+    for (const food of (referenceTables as unknown as { GENERIC: Array<{ id: string; nouns: Array<string | string[]>; units: Record<string, { kcal: number; q: number[] } | undefined> }> }).GENERIC) {
       const nouns = food.nouns.map((noun) => (Array.isArray(noun) ? noun[0]! : noun));
       for (const [unit, spec] of Object.entries(food.units)) {
+        if (!spec) continue;
         for (const noun of nouns) {
           for (const q of spec.q) {
             const grams = unit === 'g' ? q : unit === 'oz' ? q * 28.35 : unit === 'cup' ? (cupGrams[food.id] ?? 0) * q : 0;
@@ -87,7 +88,7 @@ describe('exit check uses the reference ranges', () => {
 
   it('flags a search result whose item falls outside its range', () => {
     const [result] = finalizeSearchResults([{
-      id: 'x', name: 'Coffee cake', brand: null, restaurant: null, sourceLabel: 'Verified', sourceType: 'GENERIC_REFERENCE', sourceName: 'USDA',
+      id: 'x', name: 'Coffee cake', brand: null, restaurant: null, sourceLabel: 'USDA verified', sourceType: 'GENERIC_REFERENCE', sourceName: 'USDA',
       providerId: null, servingQuantity: 100, servingUnit: 'g', calories: 410, protein: 5, carbs: 50, fat: 21, barcode: null, mealType: 'snack',
       confidenceScore: 0.9, estimated: false, needsReview: false, reason: null, sourceReusableMealId: null,
       items: [{ ...record, food_name: 'Coffee cake', matched_query: 'coffee', quantity: 100, unit: 'g', calories: 410, protein: 5, carbs: 50, fat: 21, fiber: 0, sugar: 0, sodium: 0, normalizedGrams: 100 }],

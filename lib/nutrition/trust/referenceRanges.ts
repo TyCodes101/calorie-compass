@@ -14,23 +14,24 @@ import { rungOf } from '@/lib/nutrition/trust/sourceLadder';
  * dish is never judged by one of its ingredients.
  */
 
-type DensityRange = { id: string; name: RegExp; per100: [number, number] };
+type DensityRange = { id: string; name: RegExp; per100: [number, number]; /** More than this in one sitting is not a real portion. */ maxGrams?: number };
 type UnitRange = { id: string; name: RegExp; unit: RegExp; perUnit: [number, number] };
 
 // Words that describe a plain food without changing what it is. "Iced" and "hot" are left out on
 // purpose: iced tea and iced coffee are often sweetened.
 const plain = String.raw`(?:(?:raw|fresh|steamed|boiled|cooked|plain|organic|chopped|sliced|diced|baby|large|medium|small|whole|frozen|grilled|baked|roasted|unsweetened|regular|a|an|some|of|cup|cups|bowl|serving)\s+)*`;
-const anchored = (body: string) => new RegExp(`^${plain}(?:${body})s?$`, 'i');
+// USDA survey names end in NFS ("Butter, NFS"): not specified, still the plain food.
+const anchored = (body: string) => new RegExp(`^${plain}(?:${body})s?(?: nfs| ns as to [a-z ]+)?$`, 'i');
 
 /** kcal per 100 g (or 100 ml for drinks). */
 export const densityRanges: DensityRange[] = [
-  { id: 'oil', name: anchored(String.raw`(?:extra virgin )?olive oil|vegetable oil|canola oil|coconut oil|avocado oil|sesame oil|cooking oil|oil`), per100: [780, 910] },
-  { id: 'butter', name: anchored(String.raw`(?:salted |unsalted )?butter`), per100: [600, 780] },
-  { id: 'ghee', name: anchored('ghee'), per100: [800, 910] },
-  { id: 'nut_butter', name: anchored(String.raw`(?:creamy |crunchy |natural )?(?:peanut|almond|cashew) butter`), per100: [480, 700] },
+  { id: 'oil', name: anchored(String.raw`(?:extra virgin )?olive oil|vegetable oil|canola oil|coconut oil|avocado oil|sesame oil|cooking oil|oil`), per100: [780, 910], maxGrams: 100 },
+  { id: 'butter', name: anchored(String.raw`(?:salted |unsalted )?butter`), per100: [600, 780], maxGrams: 150 },
+  { id: 'ghee', name: anchored('ghee'), per100: [800, 910], maxGrams: 100 },
+  { id: 'nut_butter', name: anchored(String.raw`(?:creamy |crunchy |natural )?(?:peanut|almond|cashew) butter`), per100: [480, 700], maxGrams: 250 },
   { id: 'nuts', name: anchored(String.raw`(?:salted |unsalted |dry roasted )?(?:almond|cashew|walnut|pecan|pistachio|peanut|macadamia|mixed nut)`), per100: [480, 760] },
-  { id: 'sugar', name: anchored(String.raw`(?:white |brown |granulated )?sugar`), per100: [350, 410] },
-  { id: 'honey', name: anchored('honey'), per100: [270, 340] },
+  { id: 'sugar', name: anchored(String.raw`(?:white |brown |granulated )?sugar`), per100: [350, 410], maxGrams: 200 },
+  { id: 'honey', name: anchored('honey'), per100: [270, 340], maxGrams: 200 },
   { id: 'leafy_veg', name: anchored(String.raw`spinach|lettuce|romaine|kale|arugula|mixed greens|spring mix|cucumber|celery|zucchini|cauliflower|asparagus|green bean|broccoli|cabbage|mushroom|tomato|bell pepper|radish`), per100: [5, 60] },
   { id: 'fruit', name: anchored(String.raw`apple|banana|orange|strawberr(?:y|ie)|blueberr(?:y|ie)|raspberr(?:y|ie)|grape|watermelon|cantaloupe|pineapple|peach|pear|mango|kiwi|clementine|mandarin`), per100: [15, 110] },
   { id: 'black_coffee', name: anchored(String.raw`(?:black )?coffee|americano|cold brew|espresso|drip coffee`), per100: [0, 15] },
@@ -82,6 +83,15 @@ function namesOf(item: RangeItem) {
     .map((name) => name.replace(/^\d+(?:\.\d+)?\s+/, ''));
 }
 
+const spoonGrams: Record<string, number> = { tbsp: 15, tablespoon: 15, tablespoons: 15, tbsps: 15, tsp: 5, teaspoon: 5, teaspoons: 5, tsps: 5, cup: 240, cups: 240 };
+
+/** Grams from a spoon or cup count, for the amount limit only (densities vary too much to judge by). */
+function measuredGrams(item: RangeItem) {
+  const perUnit = spoonGrams[clean(item.unit)];
+  const quantity = Number(item.quantity ?? 0);
+  return perUnit && quantity > 0 ? perUnit * quantity : null;
+}
+
 function gramsOf(item: RangeItem) {
   const grams = Number(item.normalizedGrams ?? 0);
   if (grams > 0) return grams;
@@ -90,7 +100,7 @@ function gramsOf(item: RangeItem) {
   return null;
 }
 
-export type ReferenceMiss = { id: string; kind: 'density' | 'unit'; value: number; range: [number, number] };
+export type ReferenceMiss = { id: string; kind: 'density' | 'unit' | 'amount'; value: number; range: [number, number] };
 
 /**
  * Returns the first category whose range the item falls outside, or null when every matching
@@ -102,6 +112,15 @@ export function referenceRangeMiss(item: RangeItem): ReferenceMiss | null {
   if (!names.length) return null;
   const calories = Number(item.calories) || 0;
   const grams = gramsOf(item);
+  const amountGrams = grams ?? measuredGrams(item);
+  if (amountGrams) {
+    for (const range of densityRanges) {
+      if (range.maxGrams && amountGrams > range.maxGrams && names.some((name) => range.name.test(name))) {
+        return { id: range.id, kind: 'amount', value: Math.round(amountGrams), range: [0, range.maxGrams] };
+      }
+    }
+  }
+  // 300 g of olive oil or 600 g of butter, eaten on its own, is a typo or a joke (checked above).
   if (grams && grams >= 15) {
     const per100 = (calories / grams) * 100;
     for (const range of densityRanges) {
