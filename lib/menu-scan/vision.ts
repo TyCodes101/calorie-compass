@@ -25,6 +25,7 @@ export const MENU_SYSTEM_PROMPT = [
   'restaurant is the name printed on the menu (logo, header), or null if not visible. Never guess a chain from the food alone.',
   'List each orderable dish once, using the name exactly as printed. Skip section headings, prices, add-on lists and drinks under 20 kcal.',
   'estimate is your best guess for one standard restaurant serving as described, including listed sides and sauces. portion briefly states what you assumed, for example "12 in pizza, 2 slices" or "with fries".',
+  'Restaurant kitchens add oil or butter to sautéed, grilled, seared and roasted dishes; include it, and say so in portion (for example "sautéed in butter").',
   'If the menu prints calories for a dish, use that number for kcal and set confidence to "high".',
   'Otherwise confidence is "medium" when the description is specific (ingredients, size), and "low" when it is vague. Do not invent precision; whole numbers only.',
   'At most 40 dishes, in the order they appear.',
