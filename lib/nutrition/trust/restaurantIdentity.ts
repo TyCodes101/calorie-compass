@@ -55,9 +55,27 @@ for (const food of (catalogData as { foods: Array<{ id: string; canonicalName: s
   catalogAliases.set(`name:${normalizeBrandText(food.canonicalName).trim()}`, aliases);
 }
 
+/** Every phrase of the restaurant a phrase belongs to: "mcd" and "mcdonalds" are one chain. */
+const restaurantFamilies = brandLexicon.filter((entry) => entry.kind === 'restaurant')
+  .map((entry) => [entry.canonical, ...entry.aliases].map((phrase) => normalizeBrandText(phrase).trim()).filter(Boolean));
+
+function chainNamedIn(alias: string, saidNormalized: string) {
+  const family = restaurantFamilies.find((phrases) => phrases.some((phrase) => alias.includes(` ${phrase} `)));
+  return Boolean(family?.some((phrase) => saidNormalized.includes(` ${phrase} `)));
+}
+
 function aliasNamed(recordName: string, catalogId: string | null | undefined, saidNormalized: string) {
   const aliases = (catalogId ? catalogAliases.get(`id:${catalogId}`) : undefined) ?? catalogAliases.get(`name:${normalizeBrandText(recordName).trim()}`);
-  return Boolean(aliases?.some((alias) => saidNormalized.includes(` ${alias} `)));
+  if (!aliases) return false;
+  if (aliases.some((alias) => saidNormalized.includes(` ${alias} `))) return true;
+  // "chicken sandwich from mcdonalds" or "mcd chicken sandwich" names "mcdonalds chicken sandwich": the
+  // chain (any of its spellings) and the item words, in any order.
+  const saidItem = ` ${stripBrands(saidNormalized, restaurantPhrases).trim()} `;
+  return aliases.some((alias) => {
+    const padded = ` ${alias} `;
+    const item = stripBrands(padded, restaurantPhrases).trim();
+    return item !== alias.trim() && item.length >= 3 && saidItem.includes(` ${item} `) && chainNamedIn(padded, saidNormalized);
+  });
 }
 
 function stripBrands(normalized: string, phrases = brandPhrases) {
@@ -117,7 +135,19 @@ export function countMiss(recordName: string, said: string): boolean {
   const recordCount = record.match(new RegExp(`\\b(\\d+)\\s*${countNouns}\\b`))?.[1];
   if (!recordCount) return false;
   const saidText = normalizeBrandText(said);
-  const saidCounts = [...saidText.matchAll(new RegExp(`\\b(\\d+|${Object.keys(numberWords).join('|')})\\s+(?:[a-z]+\\s+)?${countNouns}\\b`, 'g'))]
+  const recordForms = new Set(itemWords(recordName).all.flatMap(forms));
+  const namesRecord = (word: string) => forms(word).some((form) => recordForms.has(form));
+  const foodNoun = /^(?:nuggets?|mcnuggets?|wings?|strips?|tenders?|fingers?|bites?)$/;
+  // Each count belongs to the food it counts: "six wings" says nothing about the nuggets, and
+  // "6 count mcdonalds nuggets" counts the nuggets (the food word follows a generic "count").
+  const saidCounts = [...saidText.matchAll(new RegExp(`\\b(\\d+|${Object.keys(numberWords).join('|')})\\s+(?:([a-z]+)\\s+)?(${countNouns})\\b((?:\\s+[a-z]+){0,3})`, 'g'))]
+    .filter((match) => {
+      const noun = match[3]!;
+      if (foodNoun.test(noun)) return namesRecord(noun);
+      const nearby = [match[2], ...(match[4] ?? '').trim().split(/\s+/)].filter((word): word is string => Boolean(word));
+      const counted = nearby.filter((word) => foodNoun.test(word));
+      return !counted.length || counted.some(namesRecord);
+    })
     .map((match) => readCount(match[1]!))
     .filter((value): value is number => value !== null);
   return saidCounts.length > 0 && !saidCounts.includes(Number(recordCount));

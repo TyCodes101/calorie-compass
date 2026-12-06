@@ -81,3 +81,18 @@ describe('exit check', () => {
     expect(finalizeFoodItem(item, 'mcdonalds cheeseburger')).toBe(item);
   });
 });
+
+describe('review findings', () => {
+  it('accepts a chain item named in another order or with another spelling of the chain', () => {
+    expect(restaurantItemMiss("McDonald's McChicken", 'chicken sandwich from mcdonalds', 'mcdonalds_mcchicken')).toBe(false);
+    expect(restaurantItemMiss("McDonald's McChicken", 'mcd chicken sandwich', 'mcdonalds_mcchicken')).toBe(false);
+    expect(restaurantItemMiss("McDonald's McChicken", 'chicken sandwich from wendys', 'mcdonalds_mcchicken')).toBe(true);
+  });
+
+  it('compares a piece count only with the food it counts', () => {
+    expect(countMiss('Chick-fil-A Nuggets 8 Count', 'chick fil a nuggets and six wings')).toBe(false);
+    expect(countMiss('Chicken McNuggets 10 Piece', '6 count mcdonalds nuggets and 10 wings')).toBe(true);
+    expect(countMiss('Chicken McNuggets 10 Piece', '10 piece mcnuggets')).toBe(false);
+    expect(countMiss('Chicken McNuggets 10 Piece', '6 piece nuggets')).toBe(true);
+  });
+});
