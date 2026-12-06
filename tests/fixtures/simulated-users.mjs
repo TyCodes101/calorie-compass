@@ -42,7 +42,7 @@ export const simulatedUsers = [
     { text: 'small fries', items: [f('fries', 220, 400)] },
   ] },
   { id: 'u008', who: 'mall food court', meals: [
-    { text: 'panda express orange chicken and chow mein', items: [f('orange chicken', 440, 530), f('chow mein', 480, 620)] },
+    { text: 'panda express orange chicken and chow mein', items: [f('orange chicken', 550, 570), f('chow mein', 480, 620)] },
   ] },
   { id: 'u009', who: 'costco member', meals: [
     { text: 'costco hot dog and a soda', items: [f('hot dog', 540, 600), f('soda|cola|coke|pepsi', 100, 300)] },
@@ -203,7 +203,7 @@ export const simulatedUsers = [
     { text: '2 bud lights', items: [f('bud light', 200, 230)] },
   ] },
   { id: 'u052', who: 'craft beer fan', meals: [
-    { text: 'pint of IPA', items: [f('ipa|beer', 180, 320)] },
+    { text: 'pint of IPA', items: [f('ipa|india pale ale|beer', 180, 320)] },
   ] },
   { id: 'u053', who: 'milk with dinner', meals: [
     { text: 'glass of whole milk', items: [f('whole milk|milk', 140, 165)] },

@@ -1,4 +1,5 @@
 import { normalizeQuantityNotation } from '@/lib/nutrition/quantityText';
+import { detectBrands } from '@/lib/nutrition/trust/brandLexicon';
 import type { NormalizedFoodQuery } from '@/lib/nutrition/types';
 
 const quantityWords: Record<string, number> = {
@@ -13,63 +14,11 @@ const quantityWords: Record<string, number> = {
   six: 6,
 };
 
-const brandHints: Array<{ pattern: RegExp; brand: string; naturalUnit?: string }> = [
-  { pattern: /\barby'?s\b|\barbys\b|\barby\b/, brand: "Arby's" },
-  { pattern: /\bmcdonalds\b/, brand: "McDonald's" },
-  { pattern: /\bmcd\b/, brand: "McDonald's" },
-  { pattern: /\bburger king\b|\bburgerking\b/, brand: 'Burger King' },
-  { pattern: /\btaco bell\b/, brand: 'Taco Bell' },
-  { pattern: /\bchipotle\b/, brand: 'Chipotle' },
-  { pattern: /\bchick fil a\b|\bchic fil a\b|\bchickfila\b|\bchicfila\b/, brand: 'Chick-fil-A' },
-  { pattern: /\bsubway\b/, brand: 'Subway' },
-  { pattern: /\bwhite castle\b|\bwhitecastle\b/, brand: 'White Castle' },
-  { pattern: /\blittle caesars\b/, brand: 'Little Caesars' },
-  { pattern: /\bstarbucks\b/, brand: 'Starbucks' },
-  { pattern: /\bwendys\b|\bwendy s\b/, brand: "Wendy's" },
-  { pattern: /\bdunkin\b/, brand: 'Dunkin' },
-  { pattern: /\bpanda express\b/, brand: 'Panda Express' },
-  { pattern: /\bqdoba\b/, brand: 'Qdoba' },
-  { pattern: /\bfive guys\b|\bfiveguys\b/, brand: 'Five Guys' },
-  { pattern: /\bculver'?s\b|\bculvers\b/, brand: "Culver's" },
-  { pattern: /\bpanera\b/, brand: 'Panera' },
-  { pattern: /\bpopeyes\b/, brand: 'Popeyes' },
-  { pattern: /\bkfc\b/, brand: 'KFC' },
-  { pattern: /\bdomino'?s\b|\bdominos\b/, brand: "Domino's" },
-  { pattern: /\bpizza hut\b|\bpizzahut\b/, brand: 'Pizza Hut' },
-  { pattern: /\braising cane'?s\b|\braising canes\b/, brand: "Raising Cane's" },
-  { pattern: /\bjersey mike'?s\b|\bjersey mikes\b/, brand: "Jersey Mike's" },
-  { pattern: /\btexas roadhouse\b/, brand: 'Texas Roadhouse' },
-  { pattern: /\bfairlife\b/, brand: 'Fairlife' },
-  { pattern: /\bcore power\b/, brand: 'Core Power' },
-  { pattern: /\bquest\b/, brand: 'Quest' },
-  { pattern: /\bpremier protein\b/, brand: 'Premier Protein' },
-  { pattern: /\bquaker(?: oats)?\b/, brand: 'Quaker' },
-  { pattern: /\btrader joe'?s\b|\btrader joes\b/, brand: "Trader Joe's" },
-  { pattern: /\bchobani\b/, brand: 'Chobani' },
-  { pattern: /\bkodiak\b/, brand: 'Kodiak' },
-  { pattern: /\bgatorade\b/, brand: 'Gatorade' },
-  { pattern: /\bnature valley\b/, brand: 'Nature Valley' },
-  { pattern: /\bmuscle milk\b|\bmusclemilk\b/, brand: 'Muscle Milk' },
-  { pattern: /\bbarebells?\b/, brand: 'Barebells' },
-  { pattern: /\bgt'?s\b|\bgt s\b/, brand: "GT's" },
-  { pattern: /\blesser\s*evil\b/, brand: 'LesserEvil' },
-  { pattern: /\bdavid\b/, brand: 'David' },
-  { pattern: /\bdoritos\b/, brand: 'Doritos' },
-  { pattern: /\bcheetos\b|\bcheeots\b/, brand: 'Cheetos' },
-  { pattern: /\bcoca cola\b|\bdiet coke\b|\bcoke zero\b|\bcoke\b/, brand: 'Coca-Cola' },
-  { pattern: /\bgoldfish\b|\bgold fish\b/, brand: 'Goldfish' },
-  { pattern: /\bcheez it\b|\bcheezit\b/, brand: 'Cheez-It' },
-  { pattern: /\bskittles?\b/, brand: 'Skittles', naturalUnit: 'pack' },
-  { pattern: /\bsnickers?\b/, brand: 'Snickers', naturalUnit: 'bar' },
-  { pattern: /\bmms?\b|\bm and ms?\b/, brand: "M&M's", naturalUnit: 'pack' },
-  { pattern: /\bben\s*(?:and|&)\s*jerrys\b|\bben jerrys\b/, brand: "Ben & Jerry's" },
-];
-
 // Note: keep ingredient words (ex: butter, oil, cream, jelly, ranch) out of this list,
 // otherwise we can accidentally drop meaningful add-ons like "baked potato with butter".
 // Preparation words are identity constraints, not conversational filler. Losing
 // "cooked" here allowed raw rice to outrank cooked rice downstream.
-const fillerRegex = /\b(?:which|that|are|is|were|was|they|them|the|a|an|my|had|ate|drank|log|add|track|please|snack|breakfast|lunch|dinner|with|and|for|about|around|roughly|like|or|did|have|i|it|no|not|actually|sorry|correction|meant|just|each|cal|cals|calorie|calories)\b/g;
+const fillerRegex = /\b(?:which|that|are|is|were|was|they|them|the|a|an|my|had|ate|drank|log|add|track|please|snack|breakfast(?!\s+burritos?\b)|lunch|dinner|with|and|for|about|around|roughly|like|or|did|have|i|it|no|not|actually|sorry|correction|meant|just|each|cal|cals|calorie|calories)\b/g;
 
 const compoundFoodDefinitions = [
   { pattern: /\bcottage cheese\b/, baseSearch: 'cottage cheese', matched: 'Cottage Cheese', unitHint: null },
@@ -114,13 +63,31 @@ function cleanupFreeText(text: string) {
     .replace(/\bcotaage\b/g, 'cottage')
     .replace(/\bcotage\b/g, 'cottage')
     .replace(/\bcottagee\b/g, 'cottage')
-    .replace(/\bm\s*[\/&]?\s*m'?s?\b/g, 'mms')
+    .replace(/\bm\s*(?:[\/&]|and)?\s*ms?\b/g, 'mms')
+    .replace(/\ba\s*(?:&|and)\s*w\b/g, 'a&w')
+    .replace(/\bbk\b/g, 'burger king')
+    .replace(/\b(?:sbux|starbux)\b/g, 'starbucks')
+    .replace(/\b(?:chikfila|chickfila|cfa)\b/g, 'chick fil a')
+    .replace(/\bdq\b/g, 'dairy queen')
+    .replace(/\bkk(?=\s+(?:(?:original|glazed)\s+)*(?:donuts?|doughnuts?)\b)/g, 'krispy kreme')
+    .replace(/\bpay day\b/g, 'payday')
+    .replace(/\bcracker jacks\b/g, 'cracker jack')
+    .replace(/\bbig mak\b/g, 'big mac')
+    .replace(/\bbrekfast\b/g, 'breakfast')
+    .replace(/\bburito\b/g, 'burrito')
+    .replace(/\bspagetti\b/g, 'spaghetti')
+    .replace(/\bhashbrowns?\b/g, 'hash brown')
+    .replace(/\b(?:nugs|nuggies)\b/g, 'nuggets')
+    .replace(/\bfrapp(?:e)?\b/g, 'frappuccino')
+    .replace(/\boj\b/g, 'orange juice')
+    .replace(/\b(?:pbj|pb\s*[&+]\s*j)\b/g, 'peanut butter and jelly sandwich')
+    .replace(/\bchoc milk\b/g, 'chocolate milk')
     .replace(/\bceasers\b/g, 'caesars')
     .replace(/\bcaesers\b/g, 'caesars')
     .replace(/\btacobell\b/g, 'taco bell')
     .replace(/\bmc\s*double\b/g, 'mcdouble')
     .replace(/\bmcdonalds?\b/g, 'mcdonalds')
-    .replace(/[^a-z0-9~\n]+/g, ' ')
+    .replace(/[^a-z0-9~&\n]+/g, ' ')
     .replace(/~/g, '.')
     .replace(/\s*\n\s*/g, '\n')
     .replace(/\s+/g, ' ')
@@ -153,7 +120,10 @@ function extractConversationParts(text: string) {
   };
 }
 
+const hundredGrand = /^(?:100|hundred) grand(?: candy)?(?: bars?)?$/;
+
 function extractQuantity(text: string) {
+  if (hundredGrand.test(text)) return { quantity: 1, remainder: text };
   const measurementMatch = text.match(/^(?:(?:a|an|one)\s+)?(\d+(?:\.\d+)?)\s*(?:g|grams?|oz|ounces?|ml|milliliters?|cups|cup(?!\s+noodles?\b)|tbsp|tablespoons?|tsp|teaspoons?|scoops?)\s+(?!of$)(.+)$/);
   if (measurementMatch) {
     return {
@@ -265,11 +235,11 @@ function singularize(text: string) {
 }
 
 function detectBrandHint(text: string) {
-  return brandHints.find((entry) => entry.pattern.test(text))?.brand ?? null;
+  return detectBrands(text)[0]?.canonical ?? null;
 }
 
 function detectBrandNaturalUnit(text: string) {
-  return brandHints.find((entry) => entry.pattern.test(text))?.naturalUnit ?? null;
+  return detectBrands(text).find((entry) => entry.naturalUnit)?.naturalUnit ?? null;
 }
 
 function buildBrandedPackagedSearch(text: string) {
@@ -358,6 +328,10 @@ function detectCompoundFood(text: string) {
 }
 
 function canonicalize(text: string) {
+  if (hundredGrand.test(text)) {
+    return { searchText: '100 grand bar', matchedQuery: '100 Grand Bar', unitHint: 'bar' as const };
+  }
+
   // "mike and ikes", "mike n ike", "mikeandikes": the candy, not Jersey Mike's.
   if (/\bmikes?\s*(?:and|&|n)?\s*ikes?\b/.test(text)) {
     return {
@@ -438,10 +412,10 @@ function buildNormalizedSearchText(base: string, details: string[]) {
     .replace(/\b(\d+(?:\.\d+)?)\s*(?:g|gram|grams)\s+(?=[a-z])/g, '$1 ')
     .replace(/\b(\d+(?:\.\d+)?)\s*(?:piece|pieces)\s+(?=[a-z])/g, '$1 ')
     .replace(/\b\d+(?:\.\d+)?\s*[-–]\s*\d+(?:\.\d+)?\b/g, ' ')
-    .replace(fillerRegex, ' ')
+    .replace(fillerRegex, (word, offset: number, value: string) => word === 'a' && value.slice(offset + 1, offset + 3) === '&w' ? word : ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  return singularize(combined);
+  return singularize(combined.replace(/\bpeanut butter jelly sandwich\b/g, 'peanut butter and jelly sandwich'));
 }
 
 // Keep "of" until serving detection so "bowl of oatmeal" has an explicit

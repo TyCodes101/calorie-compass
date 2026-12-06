@@ -1,0 +1,412 @@
+[
+  {
+    "q": "cracker jack",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "cracker jacks",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "pay day bar",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "bk whopper",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "boston baked beans candy",
+    "outcome": "miss",
+    "top": "Baked beans | Database match | 273 kcal/1 cup"
+  },
+  {
+    "q": "reeses cups",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "junior mints",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "heath bar",
+    "outcome": "miss",
+    "top": "Nutrition bar or meal replacement bar, NFS | Database match | 131 kcal/1 bar"
+  },
+  {
+    "q": "sugar daddy",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "m&ms",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "peanut m&ms",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "dots candy",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "sweet tarts",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "big league chew",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "little debbie zebra cakes",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "oatmeal creme pie",
+    "outcome": "miss",
+    "top": "Pie, oatmeal | Database match | 990 kcal/1 cup"
+  },
+  {
+    "q": "ho hos",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "jimmy johns turkey tom",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "marie callenders pot pie",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "bob evans mashed potatoes",
+    "outcome": "miss",
+    "top": "Potato, mashed, NFS | Database match | 285 kcal/1 cup"
+  },
+  {
+    "q": "orville redenbacher popcorn",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "mr pibb",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "famous daves ribs",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "daves hot chicken tender",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "papa murphys pizza",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "canes sauce",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "chilis chips and queso",
+    "outcome": "miss",
+    "top": "Bee International, Inc. SEA QUEST FLAVORED EGG HUNT, SEA QUEST | Estimated | 15 kcal/4.5 g"
+  },
+  {
+    "q": "red lobster biscuits",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "tim hortons double double",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "tim tams",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "in n out double double",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "steak n shake shake",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "shake shack shackburger",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "dairy queen blizzard",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "mikes hard lemonade",
+    "outcome": "miss",
+    "top": "Alcoholic beverage, malt beer, hard lemonade | Database match | 68 kcal/100 g"
+  },
+  {
+    "q": "dunkin glazed donut",
+    "outcome": "miss",
+    "top": "Boardwalk Frozen Treats, LLC DUNKIN' DONUTS COFFEE FLAVORED ICE CREAM, DUNKIN' DONUTS COFFEE | Database match | 220 kcal/3 cup"
+  },
+  {
+    "q": "krispy kreme original glazed",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "cinnabon classic roll",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "prime hydration drink",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "jack daniels",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "jack and coke",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "fireball whisky shot",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "captain morgan and coke",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "premier protein cafe latte",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "boost high protein",
+    "outcome": "miss",
+    "top": "Nutritional drink or shake, high protein, ready-to-drink, NFS | Database match | 390 kcal/1 bottle"
+  },
+  {
+    "q": "pure protein shake",
+    "outcome": "miss",
+    "top": "Nutritional drink or shake, high protein, ready-to-drink, NFS | Database match | 390 kcal/1 bottle"
+  },
+  {
+    "q": "owyn protein shake",
+    "outcome": "miss",
+    "top": "Nutritional drink or shake, high protein, ready-to-drink, NFS | Database match | 390 kcal/1 bottle"
+  },
+  {
+    "q": "atkins shake",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "iconic protein drink",
+    "outcome": "miss",
+    "top": "Nutritional drink or shake, high protein, ready-to-drink, NFS | Database match | 390 kcal/1 bottle"
+  },
+  {
+    "q": "one bar birthday cake",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "clif builders bar",
+    "outcome": "miss",
+    "top": "Nutrition bar or meal replacement bar, NFS | Database match | 131 kcal/1 bar"
+  },
+  {
+    "q": "kind bar",
+    "outcome": "miss",
+    "top": "Nutrition bar or meal replacement bar, NFS | Database match | 131 kcal/1 bar"
+  },
+  {
+    "q": "think high protein bar",
+    "outcome": "miss",
+    "top": "Nutrition bar (South Beach Living High Protein Bar) | Database match | 144 kcal/1 bar"
+  },
+  {
+    "q": "power crunch bar",
+    "outcome": "miss",
+    "top": "Nutrition bar (Zone Perfect Classic Crunch) | Database match | 213 kcal/1 bar"
+  },
+  {
+    "q": "perfect bar peanut butter",
+    "outcome": "miss",
+    "top": "Peanut butter | Database match | 96 kcal/1 tbsp"
+  },
+  {
+    "q": "optimum nutrition whey scoop",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "dymatize iso100",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "casein protein scoop",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "chikfila nugs",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "big mak",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "hashbrown mcdonalds",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "starbux pink drink",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "sbux frapp",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "tacobell crunchwrap",
+    "outcome": "miss",
+    "top": "Taco Bell Crunchy Taco | Database match | 170 kcal/1 taco"
+  },
+  {
+    "q": "double stuf oreos",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "honey nut cheerios",
+    "outcome": "miss",
+    "top": "Cereal, O's, honey nut | Database match | 154 kcal/1 cup"
+  },
+  {
+    "q": "cup noodles",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "pbj",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "oj",
+    "outcome": "miss",
+    "top": "Tropicana No Calcium OJ | Database match | 108 kcal/1 serving"
+  },
+  {
+    "q": "choc milk",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "brekfast burito",
+    "outcome": "miss",
+    "top": "Burrito, NFS | Estimated | 263 kcal/1 cup"
+  },
+  {
+    "q": "spagetti",
+    "outcome": "miss",
+    "top": "Morrisons free from spagetti | Database match | 235 kcal/1 serving"
+  },
+  {
+    "q": "ghost energy drink",
+    "outcome": "miss",
+    "top": "Energy Drink | Database match | 213 kcal/1 can"
+  },
+  {
+    "q": "c4 energy drink",
+    "outcome": "miss",
+    "top": "Energy Drink | Database match | 213 kcal/1 can"
+  },
+  {
+    "q": "body armor",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "poppi",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "white claw",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "modelo",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "starbucks pink drink",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "raos marinara",
+    "outcome": "empty",
+    "top": null
+  },
+  {
+    "q": "poke bowl",
+    "outcome": "buried",
+    "top": "Burrito bowl, NFS | Estimated | 174 kcal/1 cup"
+  },
+  {
+    "q": "elote",
+    "outcome": "buried",
+    "top": "Fairlife Core Power Elite 42g Protein Shake | Database match | 230 kcal/1 bottle"
+  }
+]

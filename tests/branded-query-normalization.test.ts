@@ -25,3 +25,10 @@ describe('branded product names keep their brand in the search text', () => {
     expect(normalizeFoodQuery(text).searchText).toBe(searchText);
   });
 });
+
+it.each([
+  ['100 Grand Bar', 1],
+  ['2 100 Grand bars', 2],
+])('keeps the product number out of the serving count for %s', (text, quantity) => {
+  expect(normalizeFoodQuery(text)).toMatchObject({ searchText: '100 grand bar', quantity, unitHint: 'bar' });
+});

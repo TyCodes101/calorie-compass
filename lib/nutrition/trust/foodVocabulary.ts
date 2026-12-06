@@ -8,6 +8,7 @@ import { brandLexicon, normalizeBrandText } from '@/lib/nutrition/trust/brandLex
  * spaghetti, "samon" -> salmon, "brocoli" -> broccoli).
  */
 const commonFoods = `
+cottage elote poke
 apple apples applesauce apricot artichoke arugula asparagus avocado bacon bagel baguette banana bananas
 barbecue barley basil bean beans beef beer beet berries biscuit biscuits blackberries blueberries bologna
 bratwurst bread breadsticks breakfast brisket broccoli brownie brownies brussels burger burrito burritos
@@ -167,6 +168,10 @@ export function isFoodWord(word: string) {
   return foods.has(word) || foods.has(root) || foods.has(word.replace(/s$/, ''));
 }
 
+export function isKnownFoodSearchWord(word: string) {
+  return getVocabulary().has(word);
+}
+
 /**
  * The words in a query that look like a brand or product name: not food words, amounts or fillers,
  * and not a typo of a food word ("chiken"). "365 peanut butter" -> ["365"], "Galil rice cakes" ->
@@ -183,7 +188,7 @@ export function namedWordsInQuery(query: string, realWords?: ReadonlySet<string>
     // "peanut butter cup" and "fruit cup" end in a food, not an amount: "1 cup" or "a cup of" is an amount.
     if ((word === 'cup' || word === 'cups') && index === tokens.length - 1 && index > 0
       && !/^(?:\d+(?:\.\d+)?|a|one|two|three|half|1\/2)$/.test(tokens[index - 1]!)) return true;
-    if (word.length < 2 || isFoodWord(word)) return false;
+    if (word.length < 2 || unitWords.has(word) || isFoodWord(word)) return false;
     if (['and', 'with', 'the', 'of', 'in', 'for', 'one', 'my', 'some', 'by', 'to', 'on', 'or', 'no', 'not', 'without'].includes(word)) return false;
     const corrected = correctFoodQuery(word, realWords);
     // "nutter butter": a "typo" of a word the person also typed correctly is a name, not a typo.

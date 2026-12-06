@@ -1,6 +1,6 @@
 import type { ParsedFoodItem } from '@/lib/ai/types';
 import type { FoodSearchResult } from '@/lib/food-search';
-import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
+import { hasImpossibleMacros, macroKcal } from '@/lib/nutrition/trust/macroCheck';
 import { absurdityOf, guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityGuard';
 import { isReferenceChecked, referenceRangeMiss, referenceReason } from '@/lib/nutrition/trust/referenceRanges';
 
@@ -18,7 +18,7 @@ const statedAmountReason = "That's far more than one sitting usually holds. Chec
 const estimateLabels = new Set(['ai_estimate', 'generic_estimate']);
 
 type LabeledItem = Pick<ParsedFoodItem, 'calories' | 'protein' | 'carbs' | 'fat' | 'confidence_label' | 'source_type' | 'match_type' | 'review_status' | 'notes'>
-  & Partial<Pick<ParsedFoodItem, 'food_name' | 'original_user_text' | 'quantity' | 'unit' | 'matched_query' | 'userTextSpan' | 'normalizedGrams' | 'nutrition_basis' | 'provider_used' | 'source_name' | 'is_trusted'>>;
+  & Partial<Pick<ParsedFoodItem, 'food_name' | 'original_user_text' | 'quantity' | 'unit' | 'matched_query' | 'userTextSpan' | 'normalizedGrams' | 'nutrition_basis' | 'provider_used' | 'source_name' | 'is_trusted' | 'fiber' | 'sugar' | 'sodium'>>;
 
 export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string | null): T {
   const item = guardAbsurdAmount(input, said);
@@ -36,6 +36,17 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
     };
   }
   const isEstimate = item.source_type === 'AI_ESTIMATE' || estimateLabels.has(item.match_type ?? '');
+  if (isEstimate && hasImpossibleMacros(item)) {
+    return {
+      ...item,
+      calories: Math.ceil(macroKcal(item)),
+      confidence_label: 'Needs Review',
+      review_status: 'required',
+      is_trusted: false,
+      nutrition_basis: undefined,
+      notes: [item.notes, 'Recalculated this estimate because the original calories did not add up.'].filter(Boolean).join(' '),
+    };
+  }
   if (isEstimate && item.confidence_label !== 'Estimated' && item.confidence_label !== 'Needs Review') {
     return { ...item, confidence_label: 'Estimated' };
   }
@@ -44,6 +55,7 @@ export function finalizeFoodItem<T extends LabeledItem>(input: T, said?: string 
       ...item,
       confidence_label: 'Needs Review',
       review_status: 'required',
+      is_trusted: false,
       notes: [item.notes, impossibleReason].filter(Boolean).join(' '),
     };
   }
@@ -90,57 +102,82 @@ function finalizeItemInMeal<T extends LabeledItem>(item: T, said?: string | null
   return finalizeFoodItem(isHomemadeItem(item, message === undefined ? said : message) ? asHomemade(item) : item, said);
 }
 
-export function finalizeMealResponse<T extends { items: LabeledItem[]; totals?: Totals }>(meal: T, said?: string | null, message?: string | null): T {
-  const items = meal.items.map((item) => finalizeItemInMeal(item, said, message));
-  // Totals follow the items only when the absurdity guard changed an amount.
-  const amountsChanged = items.some((item, index) => item.calories !== meal.items[index]!.calories);
-  return { ...meal, items, ...(amountsChanged && meal.totals ? { totals: sumTotals(items) } : {}) };
+type MealItems = { items?: LabeledItem[] | null; totals?: Totals };
+
+function mapMealItems<T extends MealItems>(meal: T, mapItem: (item: LabeledItem) => LabeledItem): T {
+  const original = meal.items;
+  if (!original?.length) return meal;
+  const items = original.map(mapItem);
+  if (items.every((item, index) => item === original[index])) return meal;
+  const changedEnergy = items.some((item, index) => item.calories !== original[index].calories);
+  return { ...meal, items, ...(meal.totals && changedEnergy ? { totals: sumTotals(items) } : {}) };
 }
 
-/**
- * `said` is the person's own words (this message and earlier user turns), the only text that can
- * allow a large amount. Runs the whole exit check over everything a meal-assistant reply carries
- * (the meal, the pending meal and the items kept for follow-ups), so a label the check took away
- * can't come back when the pending meal is saved. Runs before the implausible-amount check writes its reply.
- */
-export function guardAssistantAmounts<T extends {
-  meal: { items: ParsedFoodItem[]; totals: Totals };
-  next_state: { currentMealItems?: ParsedFoodItem[] | null; pendingMeal?: { items?: ParsedFoodItem[] | null; totals?: Totals } | null };
-}>(response: T, said?: string | null, message?: string | null): T {
-  const meal = finalizeMealResponse(response.meal, said, message);
+export function finalizeMealResponse<T extends MealItems>(meal: T, said?: string | null, message?: string | null): T {
+  return mapMealItems(meal, (item) => finalizeItemInMeal(item, said, message));
+}
+
+type AssistantItems = {
+  meal: MealItems;
+  next_state: { currentMealItems?: LabeledItem[] | null; pendingMeal?: MealItems | null };
+};
+
+function mapAssistantItems<T extends AssistantItems>(response: T, mapItem: (item: LabeledItem) => LabeledItem): T {
   const state = response.next_state;
-  const current = state.currentMealItems?.map((item) => finalizeItemInMeal(item, said, message));
-  const pendingItems = state.pendingMeal?.items?.map((item) => finalizeItemInMeal(item, said, message));
-  const same = (next: ParsedFoodItem[] | undefined, prev: ParsedFoodItem[] | null | undefined) => !next || next.every((item, index) => item === prev?.[index]);
-  if (same(meal.items, response.meal.items) && same(current, state.currentMealItems) && same(pendingItems, state.pendingMeal?.items)) return response;
-  const pending = pendingItems && state.pendingMeal
-    ? { ...state.pendingMeal, items: pendingItems, ...(state.pendingMeal.totals ? { totals: sumTotals(pendingItems) } : {}) }
-    : state.pendingMeal;
+  const meal = mapMealItems(response.meal, mapItem);
+  const pendingMeal = state.pendingMeal ? mapMealItems(state.pendingMeal, mapItem) : state.pendingMeal;
+  const currentMealItems = state.currentMealItems?.map(mapItem);
+  if (meal === response.meal && pendingMeal === state.pendingMeal
+    && !currentMealItems?.some((item, index) => item !== state.currentMealItems?.[index])) return response;
   return {
     ...response,
     meal,
-    next_state: {
-      ...state,
-      ...(current ? { currentMealItems: current } : {}),
-      ...(pending ? { pendingMeal: pending } : {}),
-    },
+    next_state: { ...state, currentMealItems: currentMealItems ?? state.currentMealItems, pendingMeal },
   };
 }
 
+// Apply the full trust check to both the displayed meal and the items that can later be saved.
+export function guardAssistantAmounts<T extends AssistantItems>(response: T, said?: string | null, message?: string | null): T {
+  return mapAssistantItems(response, (item) => finalizeItemInMeal(item, said, message));
+}
+
 export function finalizeSearchResults(results: FoodSearchResult[]): FoodSearchResult[] {
-  return results.map((result) => {
+  return results.flatMap((result) => {
     const original = result.items ?? [];
     const items = original.map((item) => finalizeFoodItem(item));
     const demoted = items.some((item, index) => item !== original[index]);
-    const sourceLabel = result.estimated && result.sourceLabel !== 'Estimated' ? 'Estimated' as const : result.sourceLabel;
-    const impossible = !result.estimated && typeof result.calories === 'number' && hasImpossibleMacros(result);
-    if (!demoted && sourceLabel === result.sourceLabel && !impossible) return result;
+    if (items.some(hasImpossibleMacros)) return [];
+
+    const [item] = items;
+    const [before] = original;
+    const changedNutrition = items.some((entry, index) => {
+      const prior = original[index]!;
+      return entry.calories !== prior.calories || entry.protein !== prior.protein
+        || entry.carbs !== prior.carbs || entry.fat !== prior.fat;
+    });
+    const totals = sumTotals(items);
+    const nutrition = changedNutrition ? {
+      calories: Math.round(totals.calories),
+      protein: Math.round(totals.protein),
+      carbs: Math.round(totals.carbs),
+      fat: Math.round(totals.fat),
+    } : result;
+    if (hasImpossibleMacros({ ...nutrition, fiber: totals.fiber })) return [];
+
+    const serving = items.length === 1 && item && before && (item.quantity !== before.quantity || item.unit !== before.unit)
+      ? { servingQuantity: item.quantity, servingUnit: item.unit }
+      : {};
+    const needsReview = result.needsReview || demoted;
+    const sourceLabel = result.estimated || needsReview ? 'Estimated' as const : result.sourceLabel;
+    if (!demoted && sourceLabel === result.sourceLabel) return result;
     return {
       ...result,
+      ...nutrition,
+      ...serving,
       sourceLabel,
       items,
-      needsReview: result.needsReview || demoted || impossible,
-      reason: result.reason ?? (impossible ? impossibleReason : null),
+      needsReview,
+      reason: result.reason ?? items.find((item) => item.review_status === 'required')?.notes ?? null,
     };
   });
 }

@@ -3,7 +3,8 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { finalizeFoodItem, finalizeSearchResults } from '@/lib/nutrition/trust/finalize';
+import { finalizeFoodItem, finalizeMealResponse, finalizeSearchResults } from '@/lib/nutrition/trust/finalize';
+import { sumNutrition } from '@/lib/nutrition';
 
 /**
  * Every API route that returns food must pass it through the exit check. A new route that returns
@@ -54,18 +55,46 @@ describe('finalizeFoodItem', () => {
     expect(item.confidence_label).toBe('Estimated');
   });
 
+  it('recomputes an impossible estimate and updates the meal totals', () => {
+    const row = { ...base, calories: 150, confidence_label: 'Estimated' as const, source_type: 'AI_ESTIMATE' as const };
+    const meal = finalizeMealResponse({ items: [row], totals: sumNutrition([row]) });
+    expect(meal.items[0]).toMatchObject({ calories: 219, confidence_label: 'Needs Review', review_status: 'required' });
+    expect(meal.totals.calories).toBe(219);
+  });
+
   it('leaves honest records alone', () => {
     const item = { ...base, calories: 230, confidence_label: 'Verified' as const, source_type: 'GENERIC_REFERENCE' as const };
     expect(finalizeFoodItem(item)).toBe(item);
   });
 
-  it('flags an impossible search result', () => {
-    const [result] = finalizeSearchResults([{
-      id: 'x', name: 'Funyuns', brand: null, restaurant: null, sourceLabel: 'Database match', sourceType: 'GENERIC_REFERENCE',
+  it('withholds an impossible search result', () => {
+    const results = finalizeSearchResults([{
+      id: 'x', name: 'Funyuns', brand: null, restaurant: null, sourceLabel: 'Brand verified', sourceType: 'GENERIC_REFERENCE',
       sourceName: 'Open Food Facts', providerId: 'open-food-facts', servingQuantity: 1, servingUnit: 'serving',
       calories: 68, protein: 1, carbs: 14, fat: 5, barcode: null, mealType: 'snack', confidenceScore: 0.7, estimated: false,
       needsReview: false, reason: null, sourceReusableMealId: null, items: [],
     }]);
-    expect(result!.needsReview).toBe(true);
+    expect(results).toEqual([]);
+  });
+});
+
+it('keeps the search summary and serving aligned after guarding a scaled result', () => {
+  const item = {
+    food_name: '100 Grand Bar', quantity: 100, unit: 'bar', calories: 46800, protein: 250, carbs: 7100, fat: 1930,
+    fiber: 0, sugar: 0, sodium: 0, source_type: 'GENERIC_REFERENCE' as const, confidence_label: 'Verified' as const,
+    nutrition_basis: {
+      type: 'per_serving' as const, provider_quantity: 1, provider_unit: 'bar', scale_factor: 100,
+      base_nutrition: { calories: 468, protein: 2.5, carbs: 71, fat: 19.3, fiber: 0, sugar: 0, sodium: 0 },
+    },
+  };
+  const [result] = finalizeSearchResults([{
+    id: '100-grand', name: item.food_name, brand: null, restaurant: null, sourceLabel: 'USDA verified', sourceType: 'GENERIC_REFERENCE',
+    sourceName: 'USDA', providerId: 'usda-fdc', servingQuantity: 100, servingUnit: 'bar',
+    calories: item.calories, protein: item.protein, carbs: item.carbs, fat: item.fat, barcode: null,
+    mealType: 'snack', confidenceScore: 0.9, estimated: false, needsReview: false, reason: null,
+    sourceReusableMealId: null, items: [item],
+  }]);
+  expect(result).toMatchObject({
+    calories: 468, protein: 3, carbs: 71, fat: 19, servingQuantity: 1, servingUnit: 'bar', needsReview: true,
   });
 });

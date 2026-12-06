@@ -39,6 +39,10 @@ function tokens(text: string) {
   return new Set(normalize(text).split(' ').filter((token) => token.length > 1));
 }
 
+function menuCount(name: string) {
+  return normalize(name).match(/\b(\d+)\s*(?:count|ct|pc|pieces?)\b/)?.[1];
+}
+
 /**
  * Only accept a catalog record when it is clearly the same dish. A loose match ("white rice" for
  * "Burrito Bowl with white rice") would show official-looking numbers for the wrong food.
@@ -51,6 +55,13 @@ export function findOfficialDish(dishName: string, chain: string) {
   if (!match || !match.food.brand || normalize(match.food.brand) !== normalize(chain) || !officialSourceIds.has(match.food.sourceId)) {
     return null;
   }
+  const requestedCount = menuCount(dishName);
+  const catalogCount = menuCount(match.food.canonicalName);
+  if (requestedCount && requestedCount !== catalogCount) return null;
+  const menuWords = tokens(dishName);
+  const catalogWords = tokens(match.food.canonicalName);
+  const modifiers = ['grilled', 'fried', 'breaded', 'spicy', 'deluxe', 'large', 'small'];
+  if (modifiers.some((word) => menuWords.has(word) !== catalogWords.has(word))) return null;
   if (match.exactAlias) return match.food;
   const dishTokens = tokens(cleanedName);
   const best = Math.max(...[match.food.canonicalName, ...match.food.aliases].map((alias) => {
@@ -106,7 +117,9 @@ function estimatedItem(name: string, kcal: number, protein: number, carbs: numbe
  */
 export function resolveMenuNutrition(menu: ParsedMenu, restaurantHint?: string | null) {
   const restaurant = menu.restaurant ?? restaurantHint ?? null;
-  const chain = matchOfficialChain(restaurant) ?? matchOfficialChain(restaurantHint);
+  const photoChain = matchOfficialChain(menu.restaurant);
+  const hintedChain = matchOfficialChain(restaurantHint);
+  const chain = photoChain && hintedChain && photoChain !== hintedChain ? null : photoChain ?? hintedChain;
   const dishes: MenuDish[] = [];
 
   menu.dishes.forEach((dish, index) => {

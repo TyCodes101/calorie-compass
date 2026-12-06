@@ -113,6 +113,32 @@ describe('barcode lookup helpers', () => {
     expect(succeeding.lookupBarcode).toHaveBeenCalledWith(expect.objectContaining({ barcode: '012345678905' }));
   });
 
+  it('prefers a plausible exact result to an impossible or provisional provider result', async () => {
+    function provider(id: string, calories: number, confidence: number): NutritionLookupProvider {
+      return {
+        id,
+        capabilities: { search: false, barcode: true, details: false, suggest: false },
+        lookup: vi.fn().mockResolvedValue(null),
+        lookupBarcode: vi.fn().mockResolvedValue(normalizeParsedMealResponse({
+          needs_clarification: false,
+          meal_type: 'snack',
+          confidence_score: confidence,
+          items: [{
+            food_name: 'Protein Shake', quantity: 1, unit: 'bottle', calories,
+            protein: 42, carbs: 8, fat: 4, is_trusted: true, source_type: 'GENERIC_REFERENCE',
+            source_name: 'Provider barcode database', confidence_label: 'Matched', provider_used: id,
+          }],
+        })),
+      };
+    }
+    const result = await lookupBarcodeWithProviders('012345678905', [
+      provider('impossible', 150, 0.95),
+      provider('provisional', 230, 0.55),
+      provider('exact', 230, 0.95),
+    ]);
+    expect(result.result).toMatchObject({ providerId: 'exact', calories: 230, needsReview: false });
+  });
+
   it('returns a normal miss when all configured barcode providers miss', async () => {
     const provider: NutritionLookupProvider = {
       id: 'missing',

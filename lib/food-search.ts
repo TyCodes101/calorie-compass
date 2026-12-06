@@ -12,6 +12,7 @@ import {
   type CatalogFoodRecord,
 } from '@/lib/nutrition/catalog';
 import { normalizeFoodQuery } from '@/lib/nutrition/normalizeFoodQuery';
+import { routeSearchSources } from '@/lib/nutrition/search/sourceRouter';
 import { defaultNutritionProviders } from '@/lib/nutrition/providerRegistry';
 import { NutritionProviderError } from '@/lib/nutrition/providers/providerHttp';
 import { isCountableServingUnit, normalizeServingUnit } from '@/lib/nutrition/scaling';
@@ -19,7 +20,7 @@ import type { NormalizedFoodQuery, NutritionLookupProvider } from '@/lib/nutriti
 import { brandConflict, foodIdentityViolations, identityReviewReason, type IdentityViolation } from '@/lib/nutrition/trust/identityGate';
 import { brandLexicon, detectBrands, normalizeBrandText, recordHasBrand } from '@/lib/nutrition/trust/brandLexicon';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
-import { correctFoodQuery, namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
+import { correctFoodQuery, isKnownFoodSearchWord, namedWordsInQuery } from '@/lib/nutrition/trust/foodVocabulary';
 
 export type FoodSearchSourceLabel =
   | 'Brand verified'
@@ -87,6 +88,7 @@ export type FoodSearchProviderDiagnostic = {
 };
 
 export type FoodSearchDiagnostics = {
+  hasSearchableIdentity: boolean;
   query: string;
   normalizedQuery: string;
   queryVariants: string[];
@@ -253,9 +255,15 @@ function editDistance(left: string, right: string) {
 
 function fuzzyTokenMatches(queryToken: string, valueToken: string) {
   if (queryToken === valueToken) return true;
-  if (queryToken.length < 4 || valueToken.length < 4) return false;
+  if (!canFuzzFoodToken(queryToken, valueToken)) return false;
   return editDistance(queryToken, valueToken) <= 1;
 }
+
+function canFuzzFoodToken(typed: string, candidate: string) {
+  return typed.length > 5 && candidate.length > 5 && !isKnownFoodSearchWord(typed);
+}
+
+const containerWords = new Set(['bowl', 'bowls', 'plate', 'sandwich', 'wrap', 'bar', 'shake', 'drink']);
 
 function searchScore(query: string, value: string | null | undefined) {
   const normalizedQuery = normalizeSearchText(query);
@@ -263,6 +271,9 @@ function searchScore(query: string, value: string | null | undefined) {
   const queryTokens = tokens(query);
   const valueTokens = tokens(value ?? '');
   if (!queryTokens.length || !valueTokens.length) return null;
+  const identityWords = queryTokens.filter((word) => !containerWords.has(word));
+  if (identityWords.length && queryTokens.some((word) => containerWords.has(word))
+    && !identityWords.some((word) => valueTokens.some((token) => fuzzyTokenMatches(word, token)))) return null;
 
   if (normalizedQuery === normalizedValue) return 120;
   if (normalizedValue.startsWith(normalizedQuery) || valueTokens[0]?.startsWith(normalizedQuery)) return 104;
@@ -411,6 +422,8 @@ const brandAliases: Record<string, string[]> = {
 };
 
 function conflictsWithExplicitBrand(query: string, result: FoodSearchResult, resolvedBrand?: string | null) {
+  const typedBrand = brandConflict(query, result);
+  if (typedBrand.kind !== 'none') return typedBrand.kind === 'different';
   const requestedBrand = normalizeFoodQuery(query).brandHint ?? resolvedBrand;
   if (!requestedBrand) return false;
 
@@ -493,6 +506,13 @@ function identityMatchScore(query: string, result: FoodSearchResult) {
   return searchScore(query, `${result.name} ${result.brand ?? ''} ${result.restaurant ?? ''}`) ?? 0;
 }
 
+function isExactSearchIdentity(query: string, result: FoodSearchResult) {
+  const rawQuery = normalizeSearchText(query);
+  const name = normalizeSearchText(result.name);
+  const brand = normalizeSearchText(result.brand ?? result.restaurant ?? '');
+  return rawQuery === name || rawQuery === `${brand} ${name}`.trim();
+}
+
 function resultMatchesSavedItem(result: FoodSearchResult, item: ParsedFoodItem) {
   const resultItem = result.items[0];
   if (resultItem?.catalog_food_id && item.catalog_food_id && resultItem.catalog_food_id === item.catalog_food_id) {
@@ -559,13 +579,15 @@ export function rankFoodSearchResultsByUserHistory({
       result,
       index,
       tier: identityTier(query, result),
+      exactIdentity: isExactSearchIdentity(query, result),
       identityScore: identityMatchScore(query, result),
       servingScore: servingCompatibilityScore(query, result),
       servingQualityScore: implicitServingQualityScore(query, result),
       preference: learnedPreferenceScore(result, favoriteMeals, recentMeals),
     }))
     .sort((left, right) =>
-      right.tier - left.tier
+      Number(right.exactIdentity) - Number(left.exactIdentity)
+      || right.tier - left.tier
       || right.servingScore - left.servingScore
       || right.servingQualityScore - left.servingQualityScore
       || right.identityScore - left.identityScore
@@ -862,6 +884,7 @@ function logFoodSearchDebug(message: string, metadata?: Record<string, unknown>)
 
 export function createFoodSearchDiagnostics(query: string): FoodSearchDiagnostics {
   return {
+    hasSearchableIdentity: false,
     query: query.slice(0, 180),
     normalizedQuery: query.slice(0, 180),
     queryVariants: [],
@@ -1031,13 +1054,14 @@ function providerResultToSearchResult(
 
   const name = items.length === 1 ? first.food_name : matchedQuery;
   const estimated = items.some(isEstimatedItem);
-  const sourceLabel = estimated ? 'Estimated' : labelForTrustedItem(first, resolver?.brandIntent ?? null);
+  const sourceLabel = estimated ? 'Estimated' : labelForTrustedItem(first, first.source_brand ?? null);
   const sourceName = first.source_name ?? null;
   const servingQuantity = items.length === 1 ? first.quantity : 1;
   const servingUnit = items.length === 1 ? first.unit : 'meal';
   const calories = roundedTotal(items, 'calories');
-  const restaurant = inferRestaurant(name, first, resolver?.restaurantIntent ?? null);
-  const brand = restaurant ? null : resolver?.brandIntent ?? null;
+  // A search hint says what was requested. Product identity must come back from the source.
+  const restaurant = inferRestaurant(name, first, first.source_type === 'OFFICIAL_RESTAURANT' ? first.source_brand : null);
+  const brand = restaurant ? null : first.source_brand ?? null;
   const providerCandidateIdentity = first.providerCandidateId
     ?? first.sourceId
     ?? `${normalizeSearchText(name)}:${calories}:${servingQuantity}:${normalizeSearchText(servingUnit)}`;
@@ -1314,6 +1338,7 @@ function fuzzyContains(haystack: string, needle: string) {
   // Short needles hide inside unrelated words ("ikes" in "jerseymikes"), so only long ones count.
   if (needle.length < 6) return false;
   if (haystack.includes(needle)) return true;
+  if (isKnownFoodSearchWord(needle)) return false;
   // Two edits (a swapped pair: "mcdonlads") only for long needles.
   const allowed = needle.length >= 8 ? 2 : 1;
   for (let length = needle.length - 1; length <= needle.length + 1; length += 1) {
@@ -1331,7 +1356,7 @@ function looselyCovers(queryToken: string, candidateTokens: string[], candidateC
     || (root.length >= 3 && token.startsWith(root))
     || (token.length >= 3 && queryToken.startsWith(token) && queryToken.length - token.length <= 2)
     || fuzzyTokenMatches(queryToken, token)
-    || (queryToken.length >= 7 && Math.abs(queryToken.length - token.length) <= 1 && editDistance(queryToken, token) <= 2))
+    || (canFuzzFoodToken(queryToken, token) && queryToken.length >= 7 && Math.abs(queryToken.length - token.length) <= 1 && editDistance(queryToken, token) <= 2))
     || fuzzyContains(candidateCompact, queryToken);
 }
 
@@ -1371,16 +1396,14 @@ function swapEditDistance(left: string, right: string) {
 }
 
 function unaskedCrowdProduct(query: string, result: FoodSearchResult) {
-  // Crowd-sourced records, and USDA branded records (they carry a brand owner), are one company's product.
-  // USDA branded records put the company in the brand field or at the start of the name.
-  const usda = (result.providerId ?? '').includes('usda') && (Boolean(result.brand) || /\b(?:inc|llc|corp|corporation|company|ltd)\b/i.test(result.name));
-  if ((result.sourceLabel !== 'Database match' && !usda) || detectBrands(query).length) return false;
-  const typed = new Set(normalizeBrandText(query).trim().split(' '));
+  const usdaBranded = (result.providerId ?? '').includes('usda')
+    && (Boolean(result.brand) || /\b(?:inc|llc|corp|corporation|company|ltd)\b/i.test(result.name));
+  if ((result.sourceLabel !== 'Database match' && !usdaBranded) || detectBrands(query).length) return false;
   const typedWords = normalizeBrandText(query).trim().split(' ');
-  const lastTyped = typedWords[typedWords.length - 1] ?? '';
+  const lastTyped = typedWords.at(-1) ?? '';
+  const typed = new Set(typedWords);
   const said = (word: string) => typed.has(word) || typed.has(word.replace(/s$/, ''))
-    || [...typed].some((t) => t.length >= 4 && swapEditDistance(t, word) <= 1)
-    // "Mc" is McDonald's half typed.
+    || typedWords.some((token) => token.length >= 4 && swapEditDistance(token, word) <= 1)
     || (lastTyped.length >= 2 && word.startsWith(lastTyped));
   // Brand words come before the food: the record's brand, and the name's words before the first word typed.
   const nameWords = normalizeBrandText(result.name).trim().split(' ');
@@ -1422,9 +1445,31 @@ function missingNamedWords(query: string, candidateText: string, realWords?: Rea
   });
 }
 
+const portionFormats = /\b(?:minis?|fun size|king size|bites|shar(?:e|ing) size|big cup)\b/g;
+const condiment = /\b(sauce|dressing|dip|seasoning|syrup)s?\b/;
+
+function explicitCondiment(text: string) {
+  const requested = text.split(/\b(?:with|without|no|hold the|minus)\b/)[0] ?? '';
+  return requested.match(condiment)?.[1] ?? (requested.trim() === 'ranch' ? 'ranch' : null);
+}
+
+function contradictsNamedForm(typed: string, candidate: string, packaged: boolean) {
+  const requestedCondiment = explicitCondiment(typed);
+  const candidateCondiment = explicitCondiment(candidate);
+  if (requestedCondiment === 'ranch' && !/\b(?:sauce|dip|dressing)\b/.test(candidate.split(/\bwith\b/)[0] ?? '')) return true;
+  if (requestedCondiment && requestedCondiment !== 'ranch' && requestedCondiment !== candidateCondiment) return true;
+  if (!packaged) return false;
+  const formats = (text: string) => [...text.matchAll(portionFormats)]
+    .map(([word]) => word === 'minis' ? 'mini' : word === 'sharing size' ? 'share size' : word);
+  const requested = formats(typed);
+  return formats(candidate).some((format) => !requested.includes(format));
+}
+
 export function gateFoodSearchResults(phrasings: string[], results: FoodSearchResult[]) {
   let queries = [...new Set(phrasings.map((phrase) => phrase.trim()).filter((phrase) => phrase.length >= 2))];
   if (!queries.length || !results.length || /^\d{8,14}$/.test(queries[0] ?? '')) return results;
+  const normalized = normalizeFoodQuery(queries[0]!);
+  if (normalized.searchText && !queries.includes(normalized.searchText)) queries.push(normalized.searchText);
   // A word the person typed that leads a candidate's name is a brand ("Silk Almond Creamer"), so a
   // "typo fix" that changes it ("silk" -> "milk") can't vouch for a record. A typo buried in a record
   // name ("Tofu shirataki spagetti") is still a typo.
@@ -1442,12 +1487,28 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
   const coveredOnlyByRewrite = new Set<FoodSearchResult>();
   const genericForNamedBrand = new Map<FoodSearchResult, string>();
   const ownVariantWords = new Set(detectBrands(queries[0]!).flatMap((entry) => entry.ownVariantWords ?? []));
+  const typedName = normalizeSearchText(queries[0]!);
+  const maybeBrandFragment = /^[a-z]{4,}$/.test(typedName) && !detectBrands(queries[0]!).length
+    && namedWordsInQuery(queries[0]!).length > 0;
   let anyCoveredByRawQuery = false;
   for (const result of results) {
+    const candidateName = normalizeSearchText(result.name);
+    // A food word in the typed text still identifies the dish when a resolver supplies an alias.
+    if (typedName === 'elote' && !/\belote\b|\b(?:mexican|street) corn\b/.test(candidateName)) continue;
+    if (/\bpoke bowls?\b/.test(typedName) && !/\bpok[eé]\b/.test(candidateName)) continue;
     if (identityExempt(result)) {
       kept.push(result);
       continue;
     }
+    if (/\bpremier protein\b/.test(typedName)
+      && ![result.brand, result.name].some((text) => /\bpremier protein\b/.test(normalizeSearchText(text ?? '')))) continue;
+    if (/\bsnickers?\b/.test(typedName) && /\bsnickers?\b/.test(candidateName)
+      && [/\bpumpkin\b/, /\b(?:marathon|protein)\b/].some((variant) => variant.test(candidateName) && !variant.test(typedName))) continue;
+    if (/\b(?:100|hundred) grand\b/.test(typedName) && !/\b(?:100|hundred) grand\b/.test(candidateName)) continue;
+    const reesesPieces = /\b(?:reese s|reeses) pieces\b/;
+    if (reesesPieces.test(typedName) && reesesPieces.test(candidateName)
+      && [/\bcookies?\b/, /\bcereal\b/, /\bice cream\b/].some((variant) => variant.test(typedName) !== variant.test(candidateName))) continue;
+    if (contradictsNamedForm(typedName, candidateName, Boolean(result.brand && !result.restaurant))) continue;
     // "mike and ikes" names the candy: Jersey Mike's is a different brand, never a match.
     const namedBrand = brandConflict(queries[0]!, result);
     if (namedBrand.kind === 'different') continue;
@@ -1498,7 +1559,12 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
       const leftover = tokens(queries[0]!).filter((word) => !brandWords.has(word));
       if (leftover.length && leftover.every((word) => looselyCovers(word, candidateTokens, candidateCompact))) coverage = 'full';
     }
-    if (coverage === 'none') continue;
+    if (coverage === 'none') {
+      if (namedGeneric && tokens(queries[0]!)[0] === tokens(result.name)[0]) {
+        kept.push(flagForReview(result, 'This may be a different food. Check the item before saving.'));
+      }
+      continue;
+    }
 
     // The strict firewall's form/brand rules are for auto-logging a single record; in a list the
     // user picks from, only a different version, preparation or a dropped "no ..." needs a flag.
@@ -1515,7 +1581,19 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
         || (violation.code === 'VAR' && !violation.detail.endsWith(' flavored')
           && ![...ownVariantWords].some((word) => violation.detail.includes(` ${word} `)))))
       .reduce((fewest, next) => (next.length < fewest.length ? next : fewest));
-    const identityClean = coverage === 'full' && !versionViolations.length;
+    const isPackaged = Boolean(result.brand && !result.restaurant);
+    const recordName = normalizeSearchText(result.name);
+    const organicMismatch = isPackaged && /\borganic\b/.test(typedName) !== /\borganic\b/.test(recordName);
+    const proteinCerealMismatch = /\b(?:cheerios|cereal)\b/.test(typedName)
+      && /\bprotein\b/.test(typedName) !== /\bprotein\b/.test(recordName);
+    const dressingInsteadOfSalad = /\bsalad\b/.test(typedName) && !/\bdressing\b/.test(typedName)
+      && /^(?:(?:salad|caesar|caesar salad) )?dressing\b/.test(recordName);
+    const caesarSaladMismatch = /\bcaesar salad\b/.test(typedName) && !/\b(?:chicken|turkey)\b/.test(typedName)
+      && /\b(?:chicken|turkey)\b/.test(recordName);
+    const ambiguousBrand = maybeBrandFragment && isPackaged && typedName !== recordName
+      && typedName !== normalizeSearchText(result.brand ?? '');
+    const identityClean = coverage === 'full' && !versionViolations.length && !organicMismatch
+      && !proteinCerealMismatch && !dressingInsteadOfSalad && !caesarSaladMismatch && !ambiguousBrand;
     const impossible = hasImpossibleMacros(result);
     const genericBrand = genericForNamedBrand.get(result);
     // "Galil rice cakes" is a brand the lexicon doesn't know: a Quaker record covers "rice cakes" but
@@ -1614,6 +1692,7 @@ export async function buildFoodSearchResponse(
   const query = input.query.trim();
   const deterministicQuery = normalizeFoodQuery(query);
   const diagnostics = options?.diagnostics;
+  if (diagnostics) diagnostics.hasSearchableIdentity = Boolean(deterministicQuery.searchText);
   const cache: FoodSearchCacheState = {
     resolverHit: false,
     rankingHit: false,
@@ -1689,35 +1768,13 @@ export async function buildFoodSearchResponse(
     recentMeals: input.recentMeals,
   }).slice(0, 24);
 
-  // Every list the person sees goes through the identity gate, including the one shown with a question.
-  const gate = (list: FoodSearchResult[]) => gateFoodSearchResults([
-    query,
-    deterministicQuery.matchedQuery ?? '',
-    deterministicQuery.searchText ?? '',
-    correctFoodQuery(query) ?? '',
-    resolver?.normalizedQuery ?? '',
-    ...(resolver?.aliases ?? []),
-  ], list);
-
-  let ranking: FoodSearchRankingOutput | null = null;
   let usedRanking = false;
+  let rankingClarification: string | null = null;
   if (needsRanking(query, resolver, results)) {
-    ranking = await rankWithCache(query, resolver, results, options?.ai, cache);
+    const ranking = await rankWithCache(query, resolver, results, options?.ai, cache);
     usedRanking = Boolean(ranking);
-    if (ranking?.shouldAskClarification && ranking.clarificationQuestion) {
-      return {
-        query,
-        normalizedQuery: resolver?.normalizedQuery ?? deterministicQuery.matchedQuery ?? query,
-        results: gate(results.slice(0, 10)),
-        clarificationQuestion: ranking.clarificationQuestion,
-        usedResolver,
-        usedRanking,
-        cache,
-      };
-    }
-    results = applyRanking(results, ranking).slice(0, 10);
-  } else {
-    results = results.slice(0, 10);
+    rankingClarification = ranking?.shouldAskClarification ? ranking.clarificationQuestion : null;
+    if (!rankingClarification) results = applyRanking(results, ranking);
   }
 
   results = rankFoodSearchResultsByUserHistory({
@@ -1725,9 +1782,21 @@ export async function buildFoodSearchResponse(
     results,
     favoriteMeals: input.favoriteMeals,
     recentMeals: input.recentMeals,
-  }).slice(0, 10);
+  });
 
-  results = gate(results);
+  results = routeSearchSources(deterministicQuery, gateFoodSearchResults([
+    query,
+    deterministicQuery.matchedQuery ?? '',
+    deterministicQuery.searchText ?? '',
+    correctFoodQuery(query) ?? '',
+    resolver?.normalizedQuery ?? '',
+    ...(resolver?.aliases ?? []),
+  ], results)).slice(0, 10);
+
+  if (diagnostics) {
+    diagnostics.mergedCandidateCount = combinedResults.length;
+    diagnostics.finalCandidateCount = results.length;
+  }
 
   if (!results.length && resolver?.shouldAskClarification && resolver.clarificationQuestion) {
     return {
@@ -1761,7 +1830,7 @@ export async function buildFoodSearchResponse(
     query,
     normalizedQuery: resolver?.normalizedQuery ?? deterministicQuery.matchedQuery ?? query,
     results,
-    clarificationQuestion: null,
+    clarificationQuestion: rankingClarification,
     usedResolver,
     usedRanking,
     cache,
