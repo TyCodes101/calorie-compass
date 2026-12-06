@@ -5,14 +5,11 @@ const sharedKey = 'preview-nutrition:usda-pacing';
 export async function allowPreviewUsdaRequest(
   env: Readonly<Record<string, string | undefined>> = process.env,
   reserve: (commit: string) => Promise<boolean> = reserveFromPreview,
-  wait: (ms: number) => Promise<unknown> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 ) {
   if (env.VERCEL_ENV !== 'preview') return true;
   const commit = env.VERCEL_GIT_COMMIT_SHA;
   if (!commit || !/^[a-f0-9]{40}$/.test(commit)) return false;
   try {
-    if (await reserve(commit)) return true;
-    await wait(intervalMs);
     return await reserve(commit);
   } catch {
     return false;

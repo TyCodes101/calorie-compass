@@ -16,6 +16,7 @@ type UsdaFood = {
   fdcId?: number;
   description?: string;
   brandOwner?: string;
+  brandName?: string;
   servingSize?: number;
   servingSizeUnit?: string;
   householdServingFullText?: string;
@@ -542,9 +543,12 @@ function buildUsdaResponse(
   const nutrient = (names: string[], numbers: string[] = []) => (
     findUsdaNutrient(bestMatch, names, numbers) * nutrientScale
   );
+  const brand = /\bpremier protein\b/.test(normalizeText(bestMatch.brandName ?? ''))
+    ? bestMatch.brandName
+    : bestMatch.brandOwner;
   const baseItem = {
-    food_name: bestMatch.brandOwner
-      ? `${bestMatch.brandOwner} ${bestMatch.description ?? ''}`.trim()
+    food_name: brand
+      ? `${brand} ${bestMatch.description ?? ''}`.trim()
       : bestMatch.description?.trim() || normalizedQuery.matchedQuery,
     quantity: servingQuantity,
     unit: servingUnit,
@@ -562,7 +566,7 @@ function buildUsdaResponse(
     is_trusted: !unresolvedServing,
     source_type: 'GENERIC_REFERENCE' as const,
     source_name: 'USDA FoodData Central',
-    source_brand: bestMatch.brandOwner ?? undefined,
+    source_brand: brand ?? undefined,
     confidence_label: unresolvedServing ? 'Needs Review' as const : 'Matched' as const,
     matched_query: normalizedQuery.matchedQuery,
     original_user_text: normalizedQuery.rawText,

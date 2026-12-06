@@ -2,4 +2,12 @@
 
 The first #96 preview used the isolated database before its smoke test. [Isolation probe](https://github.com/TyCodes101/calorie-compass/actions/runs/47577814341/job/145855090449)
 
-The adversarial run uses the same provider behavior as the app, with an additional preview-only safeguard for uncached USDA calls. Across preview instances, requests reserve a database slot at least 12.2 seconds apart, and each deployment can reserve at most 390 calls. If a slot remains unavailable after one interval, that lookup falls through without using the shared key. Production and cache hits use their existing paths. The run must still meet the accuracy bars.
+The adversarial run uses the same provider behavior as the app, with an additional preview-only safeguard for uncached USDA calls. Across preview instances, requests reserve a database slot at least 12.2 seconds apart, and each deployment can reserve at most 390 calls. When a slot is unavailable, the lookup now falls through immediately without using the shared key. Production and cache hits use their existing paths. The run must still meet the accuracy bars.
+
+## First isolated adversarial cycle
+
+Search hit its two-hour limit after 313 of 376 cases. The partial results recorded 224 right, 84 empty, one flagged critical and four transport timeouts. The critical was a Premier Nutrition Corporation record that did not identify the Premier Protein brand on its label. The same query was right on the saved production baseline. The grader counted “snickers bar” as right while the first result was a pumpkin Snickers variant. The search log did not establish an Open Food Facts 429. [Search](https://github.com/TyCodes101/calorie-compass/actions/runs/47578872665/job/145858484920)
+
+Chat completed 127 cases with zero confidently wrong and 86 transport timeouts. Both jobs passed the database probe before running. The run left two of the earlier sauce cases unobserved when search timed out. [Chat](https://github.com/TyCodes101/calorie-compass/actions/runs/47578872665/job/145858484909)
+
+The follow-up rejects unrequested Snickers variants and requires the Premier Protein product brand in the returned name or brand field. It also removes the retry wait from the preview quota gate while keeping the outbound limit. The reason for all transport timeouts remains unverified. A fresh isolated cycle must pass before catalog landing.
