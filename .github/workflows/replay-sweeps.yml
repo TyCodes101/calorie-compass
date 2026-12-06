@@ -1,0 +1,181 @@
+name: Replay Sweeps
+
+# Accuracy sweeps that cost $0 in OpenAI by default.
+#
+# The app runs inside this job (`next start` against a throwaway Postgres), not on Vercel. Every call it
+# makes to OpenAI and the nutrition providers goes through lib/testing/replay-fetch.ts: answers already in
+# the replay store (an Actions cache) come back instantly and free. On a miss, free providers go live and are
+# recorded; OpenAI goes live only inside `live_budget_usd` (default 0). Past the budget the call fails
+# closed and this job fails, so a degraded run is never graded as real.
+#
+# The first run after a prompt change needs a small live budget to record new answers (a full chat1000 run
+# is about $2-3). After that, reruns of the same suite on code that doesn't change prompts are free.
+on:
+  schedule:
+    # Nightly accuracy watch on main (replaces the old live production sweep). Replay only, $0.
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: chat1000, adversarial (search + chat), adversarial-chat, adversarial-search, simulate, or all
+        required: true
+        default: chat1000
+      only:
+        description: Optional ids or categories (chat1000 ids/categories, simulate user ids)
+        required: false
+      live_budget_usd:
+        description: Most OpenAI money this run may spend on cache misses. 0 = replay only, never charges.
+        required: false
+        default: '0'
+      refresh:
+        description: Re-record every answer instead of replaying (uses the budget above)
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  # One writer at a time, so two runs don't each save half a store.
+  group: replay-sweeps
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: replay
+          POSTGRES_PASSWORD: replay
+          POSTGRES_DB: replay
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U replay" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      SUITE: ${{ github.event.inputs.suite || 'adversarial' }}
+      ONLY: ${{ github.event.inputs.only }}
+      LIVE_BUDGET_USD: ${{ github.event.inputs.live_budget_usd || '0' }}
+      REFRESH: ${{ github.event.inputs.refresh || 'false' }}
+      DATABASE_URL: postgresql://replay:replay@127.0.0.1:5432/replay
+      DATABASE_URL_UNPOOLED: postgresql://replay:replay@127.0.0.1:5432/replay
+      MACROMESH_REPLAY_STORE: ${{ github.workspace }}/.replay-store
+      SIM_BASE_URL: http://127.0.0.1:3100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Restore replay store
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: .replay-store
+          key: replay-store-v1-${{ github.run_id }}
+          restore-keys: replay-store-v1-
+
+      - name: Decide mode and pacing
+        id: plan
+        run: |
+          mkdir -p .replay-store
+          rm -f .replay-store/stats.json
+          entries=$( [ -f .replay-store/store.jsonl ] && wc -l < .replay-store/store.jsonl || echo 0 )
+          echo "Replay store entries: $entries"
+          live=$(node -e "const v=Number(process.env.LIVE_BUDGET_USD);console.log(Number.isFinite(v)&&v>0?v:0)")
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$entries" = "0" ]; then
+            echo "No replay store yet. Nightly replay skipped (it never spends). Record one with workflow_dispatch and a live budget." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mode=replay; [ "$REFRESH" = "true" ] && mode=record
+          # Pure replay needs no pacing. Anything that may go live keeps the shared USDA key's 1,000/hour pace.
+          if [ "$live" = "0" ] && [ "$mode" = "replay" ]; then pace=fast; else pace=slow; fi
+          {
+            echo "skip=false"
+            echo "mode=$mode"
+            echo "live=$live"
+            echo "pace=$pace"
+          } >> "$GITHUB_OUTPUT"
+          echo "Mode $mode, live OpenAI budget \$$live, pace $pace" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install and build
+        if: steps.plan.outputs.skip != 'true'
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Start the app with replay on
+        if: steps.plan.outputs.skip != 'true'
+        env:
+          MACROMESH_REPLAY: ${{ steps.plan.outputs.mode }}
+          MACROMESH_REPLAY_MAX_LIVE_USD: ${{ steps.plan.outputs.live }}
+          # A live budget also allows up to 2,000 live calls; with $0 it allows none.
+          MACROMESH_REPLAY_MAX_LIVE_CALLS: ${{ steps.plan.outputs.live != '0' && '2000' || '0' }}
+          # Real keys only matter for recording. Placeholders keep every provider's code path on, so
+          # requests (and replay keys) match what production sends.
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY || 'sk-replay-placeholder' }}
+          OPENAI_FOOD_SEARCH_MODEL: ${{ secrets.OPENAI_FOOD_SEARCH_MODEL || 'gpt-4.1-mini' }}
+          USDA_FDC_API_KEY: ${{ secrets.USDA_FDC_API_KEY || 'replay-placeholder' }}
+          FATSECRET_CLIENT_ID: ${{ secrets.FATSECRET_CLIENT_ID || 'replay-placeholder' }}
+          FATSECRET_CLIENT_SECRET: ${{ secrets.FATSECRET_CLIENT_SECRET || 'replay-placeholder' }}
+          FATSECRET_SCOPE: ${{ secrets.FATSECRET_SCOPE }}
+          CALORIE_API_KEY: ${{ secrets.CALORIE_API_KEY || 'replay-placeholder' }}
+          OPEN_FOOD_FACTS_CONTACT: ${{ secrets.OPEN_FOOD_FACTS_CONTACT }}
+        run: |
+          nohup npx next start -p 3100 > app.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null http://127.0.0.1:3100/api/version && break
+            sleep 2
+          done
+          curl -sf -o /dev/null http://127.0.0.1:3100/api/version || { cat app.log; exit 1; }
+          grep -m1 replay.installed app.log || { echo "Replay did not install"; cat app.log; exit 1; }
+
+      - name: Chat 1,000
+        if: steps.plan.outputs.skip != 'true' && (env.SUITE == 'chat1000' || env.SUITE == 'all')
+        env:
+          CHAT1K_ONLY: ${{ github.event.inputs.only }}
+          CHAT1K_OUT: chat-1000-replay.jsonl
+          CHAT1K_INTERVAL_MS: ${{ steps.plan.outputs.pace == 'fast' && '0' || '6000' }}
+        run: node scripts/sweep-chat-1000.mjs
+
+      - name: Adversarial sweep
+        if: steps.plan.outputs.skip != 'true' && (env.SUITE == 'adversarial' || env.SUITE == 'adversarial-chat' || env.SUITE == 'adversarial-search' || env.SUITE == 'all')
+        env:
+          SWEEP: ${{ env.SUITE == 'adversarial-chat' && 'chat' || env.SUITE == 'adversarial-search' && 'search' || 'all' }}
+          SWEEP_SEARCH_INTERVAL_MS: ${{ steps.plan.outputs.pace == 'fast' && '0' || '3500' }}
+          SIM_CONCURRENCY: '1'
+        run: node scripts/sweep-adversarial.mjs
+
+      - name: Simulated users
+        if: steps.plan.outputs.skip != 'true' && (env.SUITE == 'simulate' || env.SUITE == 'all')
+        env:
+          SIM_ONLY: ${{ github.event.inputs.only }}
+          SIM_CONCURRENCY: '1'
+        run: node scripts/simulate-users.mjs
+
+      - name: Replay report (fails if any OpenAI call was blocked)
+        if: always() && steps.plan.outputs.skip != 'true'
+        run: node scripts/replay-report.mjs .replay-store/stats.json
+
+      - name: Save replay store
+        if: always() && steps.plan.outputs.skip != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .replay-store
+          key: replay-store-v1-${{ github.run_id }}
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.plan.outputs.skip != 'true'
+        with:
+          name: replay-results
+          path: |
+            chat-1000-replay.jsonl
+            .replay-store/stats.json
+            app.log
+          if-no-files-found: ignore

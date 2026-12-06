@@ -1,6 +1,7 @@
 import { checkLimit, day, fixedWindow, hour, memoryStore, minute, type CounterStore } from './core';
 import { globalAiLimit, limits } from './config';
 import { clientIp, rateIdentity } from './identity';
+import { isReplayActive } from '@/lib/testing/replay-env';
 
 export const AI_BUSY = 'AI logging is busy right now. You can still search, scan, or enter a food manually.';
 export type Policy = 'ai' | 'lookup' | 'write' | 'guest' | 'diagnostics' | 'events' | 'menu';
@@ -22,6 +23,8 @@ export async function limitRequest(
   userId?: string | null,
   options: { store?: CounterStore; now?: number; aiBudget?: number; budgetCost?: number } = {},
 ): Promise<Response | null> {
+  // A local replay sweep (never on Vercel) sends thousands of requests from one IP with no real spend.
+  if (!options.store && isReplayActive()) return null;
   const now = options.now ?? Date.now();
   const ip = rateIdentity(clientIp(headers));
   const user = userId ? rateIdentity(userId) : ip;
