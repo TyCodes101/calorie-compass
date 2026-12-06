@@ -352,7 +352,8 @@ enum FoodReportFields {
     static func rung(_ item: MealRequestItem) -> String {
         let name = (item.source_name ?? "").lowercased()
         if name.contains("correction") || name.contains("learned") { return "user_correction" }
-        if name.contains("barcode") { return "barcode" }
+        // Package label numbers are the same data a barcode record carries.
+        if name.contains("barcode") || name.contains("nutrition label") { return "barcode" }
         if label(item) == "estimate" { return "ai_estimate" }
         if item.source_type == "OFFICIAL_RESTAURANT" { return "restaurant_official" }
         if name.contains("usda") { return "usda_generic" }
@@ -362,7 +363,7 @@ enum FoodReportFields {
 
     static func path(_ item: MealRequestItem) -> String {
         let name = (item.source_name ?? "").lowercased()
-        if name.contains("barcode") { return "barcode" }
+        if name.contains("barcode") || name.contains("nutrition label") { return "barcode" }
         return item.match_type == "search" ? "search" : "chat"
     }
 }
