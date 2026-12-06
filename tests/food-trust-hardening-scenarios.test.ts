@@ -61,7 +61,7 @@ function expectSourceHonest(item: ParsedFoodItem) {
     expect(item.used_ai_fallback).not.toBe(true);
     expect(item.is_trusted).toBe(false);
     expect(item.review_status).toBe('required');
-    expect(item.notes).toMatch(/could not be converted|review/i);
+    expect(item.notes).toMatch(/could not be converted|review|right item/i);
     return;
   }
   if (item.source_type === 'AI_ESTIMATE' || item.used_ai_fallback || item.is_trusted === false) {

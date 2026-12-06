@@ -3,6 +3,7 @@
  * - "1/2 cup" -> "0.5 cup", "1 1/2 cups" -> "1.5 cups", "½" -> "0.5"
  * - "93/7 ground beef" -> "93 percent lean ground beef" (lean/fat ratios add up to 100)
  * - "2% milk" -> "2 percent milk"
+ * - "1/2 c rice" -> "0.5 cup rice"
  *
  * Without this, "1/2 cup rice" became 1 cup of "2 cup rice", "2% milk" became two milks and
  * "80/20 ground beef" became 80 servings.
@@ -47,5 +48,7 @@ export function normalizeQuantityNotation(text: string) {
       if (!bottom || bottom > 16 || top > bottom * 4) return match;
       return `${prefix}${formatQuantity(top / bottom)}`;
     })
-    .replace(/(\d+(?:\.\d+)?)\s*%/g, '$1 percent');
+    .replace(/(\d+(?:\.\d+)?)\s*%/g, '$1 percent')
+    // "1/2 c rice", "2c milk": a c right after a number is a cup.
+    .replace(/(\d)\s*c\b(?![-'’])/gi, '$1 cup');
 }

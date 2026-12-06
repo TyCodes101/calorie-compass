@@ -3,6 +3,7 @@ import type { FoodSearchResult } from '@/lib/food-search';
 import { hasImpossibleMacros } from '@/lib/nutrition/trust/macroCheck';
 import { absurdityOf, guardAbsurdAmount } from '@/lib/nutrition/trust/absurdityGuard';
 import { isReferenceChecked, referenceRangeMiss, referenceReason } from '@/lib/nutrition/trust/referenceRanges';
+import { statedAmountMiss, statedAmountMissReason } from '@/lib/nutrition/trust/statedAmount';
 import { countMiss, countMissReason, restaurantItemMiss, restaurantMissReason } from '@/lib/nutrition/trust/restaurantIdentity';
 
 /**
@@ -103,13 +104,32 @@ function isHomemadeItem(item: LabeledItem, message?: string | null) {
   return [item.userTextSpan, item.original_user_text, message].some((text) => Boolean(text && homemadeCue.test(text)));
 }
 
+/**
+ * An item whose amount clearly differs from the amount the person typed for it in this message
+ * ("1/2 c rice" logged as 1 cup, "600 grams of butter" as 1 tbsp) is wrong, not just uncertain, so
+ * it goes to Needs Review whatever its label: an estimate of the wrong amount is still wrong.
+ */
+function checkStatedAmount<T extends LabeledItem>(item: T, text: string | null | undefined, siblings: LabeledItem[]): T {
+  if (item.confidence_label === 'Needs Review') return item;
+  if (!statedAmountMiss(item, text, siblings)) return item;
+  return {
+    ...item,
+    confidence_label: 'Needs Review',
+    review_status: 'required',
+    ...(item.is_trusted ? { is_trusted: false } : {}),
+    notes: [item.notes, statedAmountMissReason].filter(Boolean).join(' '),
+  };
+}
+
 /** `said` is the person's words (this message and earlier turns); `message` is this message alone. */
-function finalizeItemInMeal<T extends LabeledItem>(item: T, said?: string | null, message?: string | null): T {
-  return finalizeFoodItem(isHomemadeItem(item, message === undefined ? said : message) ? asHomemade(item) : item, said);
+function finalizeItemInMeal<T extends LabeledItem>(item: T, said?: string | null, message?: string | null, siblings: LabeledItem[] = []): T {
+  const thisMessage = message === undefined ? said : message;
+  const finalized = finalizeFoodItem(isHomemadeItem(item, thisMessage) ? asHomemade(item) : item, said);
+  return checkStatedAmount(finalized, thisMessage, siblings.filter((other) => other !== item));
 }
 
 export function finalizeMealResponse<T extends { items: LabeledItem[]; totals?: Totals }>(meal: T, said?: string | null, message?: string | null): T {
-  const items = meal.items.map((item) => finalizeItemInMeal(item, said, message));
+  const items = meal.items.map((item) => finalizeItemInMeal(item, said, message, meal.items));
   // Totals follow the items only when the absurdity guard changed an amount.
   const amountsChanged = items.some((item, index) => item.calories !== meal.items[index]!.calories);
   return { ...meal, items, ...(amountsChanged && meal.totals ? { totals: sumTotals(items) } : {}) };
@@ -127,8 +147,8 @@ export function guardAssistantAmounts<T extends {
 }>(response: T, said?: string | null, message?: string | null): T {
   const meal = finalizeMealResponse(response.meal, said, message);
   const state = response.next_state;
-  const current = state.currentMealItems?.map((item) => finalizeItemInMeal(item, said, message));
-  const pendingItems = state.pendingMeal?.items?.map((item) => finalizeItemInMeal(item, said, message));
+  const current = state.currentMealItems?.map((item, _index, all) => finalizeItemInMeal(item, said, message, all));
+  const pendingItems = state.pendingMeal?.items?.map((item, _index, all) => finalizeItemInMeal(item, said, message, all));
   const same = (next: ParsedFoodItem[] | undefined, prev: ParsedFoodItem[] | null | undefined) => !next || next.every((item, index) => item === prev?.[index]);
   if (same(meal.items, response.meal.items) && same(current, state.currentMealItems) && same(pendingItems, state.pendingMeal?.items)) return response;
   const pending = pendingItems && state.pendingMeal
