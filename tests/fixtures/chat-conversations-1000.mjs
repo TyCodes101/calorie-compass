@@ -208,7 +208,7 @@ const LOOKALIKES = [
   { says: ['hot chocolate', 'mug of hot cocoa made with milk'], re: 'hot (chocolate|cocoa)|cocoa', min: 150, max: 330, not: 'hot dog', src: 'USDA hot chocolate made with milk: 1 cup = 192' },
   { says: ['sweet potato fries side', 'small order of sweet potato fries'], re: 'sweet potato fr', min: 200, max: 450, not: 'baked|sweet potato, cooked', src: 'USDA sweet potato fries, restaurant: 1 small order 113 g = 260-340' },
   { says: ['potato salad, 1 cup', 'cup of potato salad'], re: 'potato salad', min: 280, max: 400, not: '^potato$|baked potato', src: 'USDA potato salad, home-prepared: 1 cup 250 g = 358' },
-  { says: ['tuna salad sandwich', 'tuna salad on white bread'], re: 'tuna', min: 300, max: 600, not: 'can of tuna$|tuna, canned', src: 'USDA sandwich, tuna salad: 1 sandwich = 380-450' },
+  { says: ['tuna salad sandwich', 'tuna salad on white bread'], re: 'tuna', min: 300, max: 600, not: 'can of tuna$|tuna, canned', extraRe: 'bread', src: 'USDA sandwich, tuna salad: 1 sandwich = 380-450' },
   { says: ['peach rings', 'handful of peach rings candy'], re: 'peach ring|gummy|candy', min: 100, max: 300, not: '^peach$|peaches, raw', src: 'LABEL Black Forest peach rings 40 g = 130' },
   { says: ['swedish fish', 'bag of swedish fish'], re: 'swedish fish|candy|gumm', min: 100, max: 250, not: 'salmon|cod|tilapia|herring', src: 'LABEL Swedish Fish 2 oz bag = 200' },
   { says: ['goldfish crackers', 'handful of goldfish crackers'], re: 'goldfish', min: 70, max: 300, not: 'salmon|cod|tilapia|fish fillet', src: 'LABEL Goldfish 1 oz = 140' },
@@ -516,7 +516,7 @@ function buildCorpus() {
   });
 
   // Look-alikes.
-  for (const l of LOOKALIKES) for (const say of l.says) add('lookalike', [logTurn(say, [{ re: l.re, min: l.min, max: l.max, not: l.not, ref: Math.round((l.min + l.max) / 2), src: l.src }])]);
+  for (const l of LOOKALIKES) for (const say of l.says) add('lookalike', [logTurn(say, [{ re: l.re, min: l.min, max: l.max, not: l.not, ref: Math.round((l.min + l.max) / 2), src: l.src }], l.extraRe ? { allowExtraRe: l.extraRe } : undefined)]);
 
   // Big multi-item meals.
   const joiners = [', ', ' and ', ' + ', ' with ', ', and '];
