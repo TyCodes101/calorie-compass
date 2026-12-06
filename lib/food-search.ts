@@ -1504,6 +1504,7 @@ export function gateFoodSearchResults(phrasings: string[], results: FoodSearchRe
       && ![result.brand, result.name].some((text) => /\bpremier protein\b/.test(normalizeSearchText(text ?? '')))) continue;
     if (/\bsnickers?\b/.test(typedName) && /\bsnickers?\b/.test(candidateName)
       && [/\bpumpkin\b/, /\b(?:marathon|protein)\b/].some((variant) => variant.test(candidateName) && !variant.test(typedName))) continue;
+    if (/\b(?:100|hundred) grand\b/.test(typedName) && !/\b(?:100|hundred) grand\b/.test(candidateName)) continue;
     const reesesPieces = /\b(?:reese s|reeses) pieces\b/;
     if (reesesPieces.test(typedName) && reesesPieces.test(candidateName)
       && [/\bcookies?\b/, /\bcereal\b/, /\bice cream\b/].some((variant) => variant.test(typedName) !== variant.test(candidateName))) continue;

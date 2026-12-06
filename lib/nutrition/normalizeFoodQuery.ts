@@ -120,7 +120,10 @@ function extractConversationParts(text: string) {
   };
 }
 
+const hundredGrand = /^(?:100|hundred) grand(?: candy)?(?: bars?)?$/;
+
 function extractQuantity(text: string) {
+  if (hundredGrand.test(text)) return { quantity: 1, remainder: text };
   const measurementMatch = text.match(/^(?:(?:a|an|one)\s+)?(\d+(?:\.\d+)?)\s*(?:g|grams?|oz|ounces?|ml|milliliters?|cups|cup(?!\s+noodles?\b)|tbsp|tablespoons?|tsp|teaspoons?|scoops?)\s+(?!of$)(.+)$/);
   if (measurementMatch) {
     return {
@@ -325,6 +328,10 @@ function detectCompoundFood(text: string) {
 }
 
 function canonicalize(text: string) {
+  if (hundredGrand.test(text)) {
+    return { searchText: '100 grand bar', matchedQuery: '100 Grand Bar', unitHint: 'bar' as const };
+  }
+
   // "mike and ikes", "mike n ike", "mikeandikes": the candy, not Jersey Mike's.
   if (/\bmikes?\s*(?:and|&|n)?\s*ikes?\b/.test(text)) {
     return {
