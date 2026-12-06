@@ -5,7 +5,10 @@ on:
 
 jobs:
   preview-food-smoke:
-    if: github.event.deployment_status.state == 'success' && github.event.deployment_status.environment_url != ''
+    if: >-
+      github.event.deployment_status.state == 'success' &&
+      github.event.deployment_status.environment_url != '' &&
+      !contains(github.event.deployment_status.environment, 'Production')
     runs-on: ubuntu-latest
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -13,11 +16,12 @@ jobs:
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - name: Verify preview database isolation
-        if: "!contains(github.event.deployment_status.environment, 'Production')"
         env:
           ISOLATION_EXPECTED_COMMIT: ${{ github.event.deployment.sha }}
         run: node scripts/preview/assert-isolated-db.mjs
