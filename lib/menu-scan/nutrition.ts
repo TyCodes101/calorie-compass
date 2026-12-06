@@ -62,6 +62,22 @@ export function findOfficialDish(dishName: string, chain: string) {
   return best >= 0.75 ? match.food : null;
 }
 
+/**
+ * Photo and menu estimates run about a third low, mostly hidden fat (an NIH-run test of photo loggers,
+ * 2026). A dish cooked in fat gets a tablespoon of oil unless the estimate already says it has oil or
+ * butter, or the menu printed its calories.
+ */
+const cookedInFat = /\b(?:saut[eé]e?d?|pan[- ]?(?:fried|seared)|stir[- ]?fr(?:y|ied)|seared|grilled|roasted|griddled|blackened|scampi|fajitas?|hibachi|teppanyaki)\b/i;
+const namesFat = /\b(?:oil|butter|ghee|lard|fat)\b/i;
+export const COOKING_OIL = { kcal: 120, fatG: 14 };
+export const cookingOilNote = 'Includes about 1 tbsp of cooking oil, which restaurants usually add.';
+
+export function needsCookingOil(dish: { name: string; description: string | null; confidence: DishConfidence; estimate?: { portion?: string | null } | null }) {
+  if (dish.confidence === 'high') return false;
+  if (!cookedInFat.test(`${dish.name} ${dish.description ?? ''}`)) return false;
+  return !namesFat.test(dish.estimate?.portion ?? '');
+}
+
 const spread: Record<DishConfidence, number> = { high: 0.12, medium: 0.2, low: 0.3 };
 
 function roundTo(value: number, step: number) {
@@ -137,11 +153,13 @@ export function resolveMenuNutrition(menu: ParsedMenu, restaurantHint?: string |
 
     if (!dish.estimate) return;
     const confidence = dish.confidence;
-    const calories = roundTo(dish.estimate.kcal, 10);
+    const oil = needsCookingOil(dish);
+    const calories = roundTo(dish.estimate.kcal + (oil ? COOKING_OIL.kcal : 0), 10);
     const protein = roundTo(dish.estimate.proteinG, 1);
     const carbs = roundTo(dish.estimate.carbsG, 1);
-    const fat = roundTo(dish.estimate.fatG, 1);
-    const portion = dish.estimate.portion?.trim().slice(0, 60) || null;
+    const fat = roundTo(dish.estimate.fatG + (oil ? COOKING_OIL.fatG : 0), 1);
+    const statedPortion = dish.estimate.portion?.trim().slice(0, 60) || null;
+    const portion = oil ? [statedPortion, 'about 1 tbsp cooking oil'].filter(Boolean).join(', ') : statedPortion;
     dishes.push({
       id: dishId(dish.name, index),
       name: dish.name,
@@ -158,7 +176,12 @@ export function resolveMenuNutrition(menu: ParsedMenu, restaurantHint?: string |
       confidence,
       confidenceLabel: 'Estimated',
       portion,
-      reviewItem: estimatedItem(dish.name, calories, protein, carbs, fat, confidence, portion, restaurant),
+      reviewItem: oil
+        ? (() => {
+          const item = estimatedItem(dish.name, calories, protein, carbs, fat, confidence, portion, restaurant);
+          return { ...item, notes: [item.notes, cookingOilNote].filter(Boolean).join(' ') };
+        })()
+        : estimatedItem(dish.name, calories, protein, carbs, fat, confidence, portion, restaurant),
     });
   });
 
