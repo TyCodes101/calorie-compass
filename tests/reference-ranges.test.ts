@@ -54,6 +54,17 @@ describe('category reference ranges', () => {
     expect(referenceRangeMiss({ food_name: 'Rice, white, long-grain, regular, enriched, cooked', normalizedGrams: 316, calories: 410, userTextSpan: '2 cups of white rice' })).toBeNull();
   });
 
+  it('holds a plainly named candy bar to its one standard size', () => {
+    const york = { food_name: 'York Peppermint Pattie', quantity: 18, unit: 'g', calories: 69 };
+    expect(referenceRangeMiss({ ...york, userTextSpan: 'york peppermint pattie' })).toMatchObject({ id: 'york_pattie', kind: 'amount' });
+    expect(referenceRangeMiss({ ...york, userTextSpan: 'mini york peppermint pattie' })).toBeNull();
+    expect(referenceRangeMiss({ ...york, userTextSpan: '3 york peppermint patties' })).toBeNull();
+    expect(referenceRangeMiss({ ...york, quantity: 39, calories: 140, userTextSpan: 'a york peppermint pattie' })).toBeNull();
+    expect(referenceRangeMiss({ food_name: 'Snickers', calories: 80, normalizedGrams: 17, userTextSpan: 'fun size snickers' })).toBeNull();
+    expect(referenceRangeMiss({ food_name: 'Snickers', calories: 80, normalizedGrams: 17, userTextSpan: 'snickers bar' })).toMatchObject({ id: 'snickers_bar' });
+    expect(referenceRangeMiss({ food_name: 'Snickers, fun size', calories: 80, normalizedGrams: 17, matched_query: 'snickers' })).toBeNull();
+  });
+
   it('agrees with every sourced USDA reference value in the 1,000-chat corpus', () => {
     const cupGrams: Record<string, number> = { rice: 158, brownrice: 195, broccoli: 156, oatmeal: 234, wholemilk: 244, skim: 245 };
     const misses: string[] = [];

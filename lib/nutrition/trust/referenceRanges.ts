@@ -102,6 +102,36 @@ function cupMiss(item: RangeItem, grams: number | null): ReferenceMiss | null {
   return perCup < low || perCup > high ? { id: range.id, kind: 'amount', value: Math.round(perCup), range: range.gramsPerCup } : null;
 }
 
+/**
+ * One standard piece of a candy bar sold in one main size (package labels). "york peppermint
+ * pattie" with no size word is the 1.4 oz pattie, so a 69 kcal mini record can't be trusted for it.
+ */
+type PieceRange = { id: string; said: RegExp; perPiece: [number, number] };
+const pieceRanges: PieceRange[] = [
+  { id: 'york_pattie', said: /\bpepp?ermint patt(?:ie|y)\b/, perPiece: [130, 180] },
+  { id: 'snickers_bar', said: /\bsnickers(?: bar)?$/, perPiece: [215, 290] },
+  { id: 'kitkat_bar', said: /\bkit ?kat(?: bar)?$/, perPiece: [190, 240] },
+  { id: 'twix_bar', said: /\btwix(?: bar)?$/, perPiece: [220, 300] },
+  { id: 'milky_way_bar', said: /\bmilky way(?: bar)?$/, perPiece: [220, 290] },
+];
+const pieceSizeWords = /\b(?:mini|minis|miniature|snack|fun|bite|bites|small|king|share|sharing|big|giant|large|2 ?pack|bag|oz|ounce|ounces|g|grams?|half|piece|pieces|square|squares|finger)\b/;
+
+function pieceMiss(item: RangeItem): ReferenceMiss | null {
+  // A record that names its own size ("Snickers, fun size") says what it is.
+  if (pieceSizeWords.test(clean(item.food_name))) return null;
+  // Only demotes, so the looked-up query (matched_query) may stand in for the person's words.
+  for (const text of [item.userTextSpan, item.original_user_text, item.matched_query]) {
+    const said = clean(text).replace(/^(?:a|an|one|1)\s+/, '');
+    if (!said || pieceSizeWords.test(said) || /\d/.test(said)) continue;
+    const range = pieceRanges.find((entry) => entry.said.test(said));
+    if (!range) continue;
+    const calories = Number(item.calories) || 0;
+    const [low, high] = range.perPiece;
+    return calories < low * 0.85 || calories > high * 1.15 ? { id: range.id, kind: 'amount', value: Math.round(calories), range: range.perPiece } : null;
+  }
+  return null;
+}
+
 export const referenceReason = "These numbers don't look right for this food. Check them before saving.";
 
 type RangeItem = Partial<Pick<ParsedFoodItem,
@@ -154,7 +184,7 @@ export function referenceRangeMiss(item: RangeItem): ReferenceMiss | null {
   const calories = Number(item.calories) || 0;
   const grams = gramsOf(item);
   const amountGrams = grams ?? measuredGrams(item);
-  const cups = cupMiss(item, grams);
+  const cups = cupMiss(item, grams) ?? pieceMiss(item);
   if (cups) return cups;
   if (amountGrams) {
     for (const range of densityRanges) {
