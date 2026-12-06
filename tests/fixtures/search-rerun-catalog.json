@@ -1,0 +1,198 @@
+[
+  {
+    "q": "fries",
+    "want": "fries",
+    "genericOnly": true
+  },
+  {
+    "q": "french fries",
+    "want": "french fries",
+    "genericOnly": true
+  },
+  {
+    "q": "chicken",
+    "want": "chicken",
+    "genericOnly": true
+  },
+  {
+    "q": "cheese",
+    "want": "cheese",
+    "genericOnly": true
+  },
+  {
+    "q": "lettuce",
+    "want": "lettuce",
+    "genericOnly": true
+  },
+  {
+    "q": "white rice",
+    "want": "white rice",
+    "genericOnly": true
+  },
+  {
+    "q": "drink",
+    "want": "drink",
+    "genericOnly": true
+  },
+  {
+    "q": "coke",
+    "want": "coke",
+    "genericOnly": true
+  },
+  {
+    "q": "sprite",
+    "want": "sprite",
+    "genericOnly": true
+  },
+  {
+    "q": "latte",
+    "want": "latte",
+    "genericOnly": true
+  },
+  {
+    "q": "grande latte",
+    "want": "latte",
+    "genericOnly": true
+  },
+  {
+    "q": "medium latte",
+    "want": "latte",
+    "genericOnly": true
+  },
+  {
+    "q": "chicken sandwich",
+    "want": "chicken sandwich",
+    "genericOnly": true
+  },
+  {
+    "q": "spicy chicken sandwich",
+    "want": "spicy chicken sandwich",
+    "genericOnly": true
+  },
+  {
+    "q": "cheeseburger",
+    "want": "cheeseburger",
+    "genericOnly": true
+  },
+  {
+    "q": "hamburger",
+    "want": "hamburger",
+    "genericOnly": true
+  },
+  {
+    "q": "bacon cheeseburger",
+    "want": "bacon cheeseburger",
+    "genericOnly": true
+  },
+  {
+    "q": "pepperoni pizza",
+    "want": "pepperoni pizza",
+    "genericOnly": true
+  },
+  {
+    "q": "slider",
+    "want": "slider",
+    "genericOnly": true
+  },
+  {
+    "q": "nuggets",
+    "want": "nuggets",
+    "genericOnly": true
+  },
+  {
+    "q": "8 count nuggets",
+    "want": "nuggets",
+    "genericOnly": true
+  },
+  {
+    "q": "orange chicken",
+    "want": "orange chicken",
+    "genericOnly": true
+  },
+  {
+    "q": "turkey sub",
+    "want": "turkey sub",
+    "genericOnly": true
+  },
+  {
+    "q": "meatball sub",
+    "want": "meatball sub",
+    "genericOnly": true
+  },
+  {
+    "q": "mac and cheese",
+    "want": "mac and cheese",
+    "genericOnly": true
+  },
+  {
+    "q": "famous bowl",
+    "want": "famous bowl",
+    "genericOnly": true
+  },
+  {
+    "q": "chips",
+    "want": "chips",
+    "genericOnly": true
+  },
+  {
+    "q": "cookies",
+    "want": "cookies",
+    "genericOnly": true
+  },
+  {
+    "q": "in n out double double",
+    "want": "double double|double-double"
+  },
+  {
+    "q": "in-n-out double double protein style",
+    "want": "double.double.*protein style"
+  },
+  {
+    "q": "innout fries",
+    "want": "fries"
+  },
+  {
+    "q": "in n out cheeseburger",
+    "want": "cheeseburger"
+  },
+  {
+    "q": "in-n-out hamburger protein style",
+    "want": "hamburger.*protein style"
+  },
+  {
+    "q": "double double animal style",
+    "want": "double.double.*animal style"
+  },
+  "big mac sauce",
+  "chick fil a sauce",
+  "mike and ikes",
+  "cracker jack",
+  "white claw",
+  "peanut butter cups",
+  "sweet tarts",
+  "heath bar",
+  "elote",
+  "pay day bar",
+  "bk whopper",
+  "twix",
+  "fairlife 42g protein shake",
+  "quest bar",
+  "core power elite",
+  "starbucks pink drink",
+  "sbux frapp",
+  "mikes hard lemonade",
+  "white castle sliders",
+  "animal crackers",
+  "a&w root beer",
+  "panda express orange chicken",
+  "chick fil a nuggets 8 count",
+  "caesar salad",
+  "red bull",
+  "jack in the box tacos",
+  "kit kat",
+  "core power 26g",
+  "red bull sugar free",
+  "apple jacks",
+  "orange juice",
+  "egg mcmuffin"
+]
