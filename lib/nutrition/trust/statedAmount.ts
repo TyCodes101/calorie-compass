@@ -68,15 +68,18 @@ export function statedAmountFor(item: AmountItem, message: string | null | undef
   if (!head) return null;
   const pieces = deterministicParse(message).filter((piece) => words(piece.food?.value ?? piece.text).includes(head));
   if (pieces.length !== 1) return null;
+  // "2 cups rice with broccoli": one amount, two foods. Only judge a piece that names this one food.
+  const pieceFood = pieces[0]!.food?.value ?? pieces[0]!.text;
+  if (/\b(?:with|and|plus|on|in|over|topped)\b|[&+,]/i.test(pieceFood) || headWordOf({ food_name: pieceFood }) !== head) return null;
   const amount = pieces[0]!.amount?.value;
   const unit = canonicalUnit(amount?.unit);
   if (!amount || !unit || !(amount.qty > 0)) return null;
   // "half a cup of rice": a cup, halved.
   const fraction = pieces[0]!.fraction?.value;
   const qty = fraction && fraction > 0 && fraction < 1 ? amount.qty * fraction : amount.qty;
-  // "a 16 oz coffee" with "2 coffees": a count of containers, each that size. Not a total.
+  // "two 2 oz steaks", "2 16 oz coffees": a count of containers, each that size. Not a total.
   const count = pieces[0]!.count?.value;
-  if (count && count !== amount.qty && count > 1) return null;
+  if (count && count > 1) return null;
   return { qty, unit };
 }
 

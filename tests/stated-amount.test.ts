@@ -90,6 +90,17 @@ describe('stated amount exit check', () => {
     expect(statedAmountMiss(item({ food_name: 'Caffe Latte', unit: 'grande', quantity: 1 }), 'a 16 oz latte')).toBe(false);
   });
 
+  it('review findings: one amount for two foods, and per-container sizes', () => {
+    // "2 cups rice with broccoli": the 2 cups belong to the rice, not the broccoli.
+    const broccoli = item({ food_name: 'Broccoli', quantity: 1, unit: 'cup', calories: 31 });
+    expect(statedAmountFor(broccoli, '2 cups rice with broccoli')).toBeNull();
+    expect(scaleToStatedAmount(broccoli, '2 cups rice with broccoli').calories).toBe(31);
+    // "two 2 oz steaks" is 4 oz in total; never judge it against 2 oz.
+    const steak = item({ food_name: 'Steak', quantity: 4, unit: 'oz' });
+    expect(statedAmountFor(steak, 'two 2 oz steaks')).toBeNull();
+    expect(statedAmountMiss(steak, 'two 2 oz steaks')).toBe(false);
+  });
+
   it('sends the item to Needs Review in the meal, whatever its label', () => {
     const meal = finalizeMealResponse({ items: [item({ quantity: 1 }), item({ food_name: 'Eggs', unit: 'egg', quantity: 2, calories: 143, protein: 12.6, carbs: 0.7, fat: 9.5 })] }, '2 eggs and 1/2 c rice', '2 eggs and 1/2 c rice');
     expect(meal.items[0]!.confidence_label).toBe('Needs Review');
@@ -131,6 +142,10 @@ describe('offline chat logs what was said', () => {
     const [nuggets] = await offlineLog('6 piece chicken nuggets');
     expect(nuggets!.food_name).toBe('Chicken Nuggets');
     expect(nuggets!.calories).toBeLessThan(400);
+    // A weight is converted to pieces (about 16 g each), not read as 200 nuggets.
+    const [byWeight] = await offlineLog('200 g chicken nuggets');
+    expect(byWeight!.calories).toBeGreaterThan(400);
+    expect(byWeight!.calories).toBeLessThan(800);
     const [burger] = await offlineLog('a quarter pounder with cheese');
     expect(burger!.quantity).toBe(1);
     expect(burger!.calories).toBe(520);

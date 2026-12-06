@@ -10241,7 +10241,15 @@ function buildReviewableFallbackEstimate(message: string, items: MealAssistantIt
   const unit = primaryItem?.unit?.trim() || normalizedQuery.quantityUnit || normalizedQuery.unitHint || (/\bnuggets?\b/.test(normalized) ? 'piece' : 'serving');
   // Nuggets are estimated per piece, so "20 nuggets" is 20 of them (the general factor caps at 8).
   const perPiece = /\b(?:chicken\s+)?(?:mc)?nuggets?\b/.test(normalized);
-  const factor = perPiece ? Math.min(Math.max(quantity, 1), 50) : quantityFactorForFallback(primaryItem);
+  // A weight ("200 g chicken nuggets") is converted to pieces at about 16 g a nugget, never read as a count.
+  const gramsPerUnit: Record<string, number> = { g: 1, gram: 1, grams: 1, kg: 1000, oz: 28.35, ounce: 28.35, ounces: 28.35, lb: 453.6, lbs: 453.6, pound: 453.6, pounds: 453.6 };
+  const weightGrams = gramsPerUnit[unit.toLowerCase()] ? quantity * gramsPerUnit[unit.toLowerCase()]! : null;
+  const isCountUnit = /^(?:piece|pieces|pc|pcs|nuggets?|count|ct|serving|servings)$/i.test(unit);
+  const factor = perPiece && weightGrams
+    ? Math.min(Math.max(weightGrams / 16, 1), 50)
+    : perPiece && isCountUnit
+      ? Math.min(Math.max(quantity, 1), 50)
+      : quantityFactorForFallback(primaryItem);
   const nutrition = scaleFallbackNutrition(inferFallbackNutrition(normalized), factor);
 
   return {
