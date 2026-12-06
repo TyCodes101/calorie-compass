@@ -19,3 +19,9 @@ The reviewed code passed lint, typecheck, 4,503 tests, 830 accuracy-gate cases, 
 Compare search with the saved main run, including the full six-query replay and checks for transport errors and rate limits. Confirm chat coverage before counting zero confidently wrong as a pass. Run simulations after both adversarial jobs finish and the daily budget permits.
 
 The second search completed all 376 cases with 249 right, 126 empty, one flagged critical and zero transport errors. The six original critical cases returned three right or Estimated results and three empty results. The search grader flagged Reese’s Pieces candy because the printed USDA name split the product phrase with a comma. A Reese’s Pieces cookie appeared immediately below. The follow-up preserves the candy name in display text and excludes a different preparation unless it was requested. The 126 empties exceeded the 110 ceiling. The log did not establish an Open Food Facts 429. [Second search](https://github.com/TyCodes101/calorie-compass/actions/runs/47602742191/job/145934431196)
+
+## Third isolated adversarial cycle
+
+The candidate includes the main meal-contract integration, the original-message amount guard and the optional product-brand field. The merged code passed 4,623 tests and 832 accuracy cases. The expanded suite from main has 436 search and 167 chat cases. The isolated preview passed its guard and smoke before opt-in. [Pre-sweep smoke](https://github.com/TyCodes101/calorie-compass/actions/runs/47615969677)
+
+Second chat passed all 127 cases with zero independently flagged confident errors and zero transport errors. The third run checks the updated trust pipeline and the Reese’s Pieces regression on the same isolated setup. [Second chat](https://github.com/TyCodes101/calorie-compass/actions/runs/47602742191/job/145934430979)
