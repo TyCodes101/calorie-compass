@@ -3,7 +3,8 @@ import { NextResponse } from 'next/server';
 import { mealAssistantRequestSchema, type MealAssistantResponse } from '@/lib/ai/mealAssistantSchema';
 import { flagImplausibleAmounts } from '@/lib/ai/implausible-amounts';
 import { runMealAssistant } from '@/lib/ai/runMealAssistant';
-import { finalizeMealResponse } from '@/lib/nutrition/trust/finalize';
+import { applyMealContract } from '@/lib/ai/mealContract';
+import { finalizeMealResponse, guardAssistantAmounts } from '@/lib/nutrition/trust/finalize';
 import { ApiRequestParseError, parseJsonRequest } from '@/lib/api-request';
 import { getCurrentUserWithProfile } from '@/lib/current-user';
 import {
@@ -136,8 +137,10 @@ export async function POST(request: Request) {
         elapsedMs: trace.openaiIntent.durationMs, outcome: trace.openaiIntent.succeeded ? 'success' : 'failed' });
     }
     const environment = getFoodPipelineEnvironmentStatus();
-    const screened = flagImplausibleAmounts(screenAssistantAdvice(response));
-    const screenedResponse = { ...screened, meal: finalizeMealResponse(screened.meal) };
+    // Only the person's own words can allow a large amount: this message and their earlier turns.
+    const said = [message, ...(conversationHistory ?? []).filter((entry) => entry.role === 'user').map((entry) => entry.text)].join(', ');
+    const screened = flagImplausibleAmounts(guardAssistantAmounts(applyMealContract(screenAssistantAdvice(response), message), said));
+    const screenedResponse = { ...screened, meal: finalizeMealResponse(screened.meal, said) };
     const responseBody = environment.foodPipelineDebug && environment.nodeEnv !== 'production'
       ? { ...screenedResponse, pipeline_debug: sanitizedFoodPipelineTrace(trace) }
       : screenedResponse;

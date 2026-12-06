@@ -2419,7 +2419,8 @@ describe('meal assistant conversational coverage', () => {
       }),
     });
 
-    expect(classify).toHaveBeenCalledTimes(1);
+    // A count-only correction ("oh i meant 5") is applied before the classifier now, so it may not be called at all.
+    expect(classify.mock.calls.length).toBeLessThanOrEqual(1);
     expect(resolveItemNutrition).not.toHaveBeenCalled();
     expect(response.intent).toBe('quantity_change');
     expect(response.meal.items).toHaveLength(1);
