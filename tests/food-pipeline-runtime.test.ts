@@ -33,7 +33,7 @@ describe('food pipeline runtime policy', () => {
     });
 
     expect(status.openaiApiKey).toEqual({ present: false, nonEmpty: false });
-    expect(status.openaiMealModel).toMatchObject({ present: false, configured: false, name: 'gpt-4.1-mini' });
+    expect(status.openaiMealModel).toMatchObject({ present: false, configured: false, name: 'gpt-6-luna' });
     expect(status.usdaApiKey).toMatchObject({ present: false, nonEmpty: false, variable: null });
     expect(status.nutritionixAppId).toEqual({ present: false, nonEmpty: false });
     expect(status.nutritionixApiKey).toEqual({ present: false, nonEmpty: false });
@@ -76,7 +76,7 @@ describe('food pipeline runtime policy', () => {
 
   it('reads the model and API key dynamically from the supplied environment', () => {
     expect(getOpenAIMealModel({ OPENAI_MEAL_MODEL: 'gpt-dynamic' })).toMatchObject({ name: 'gpt-dynamic', configured: true });
-    expect(getOpenAIMealModel({})).toMatchObject({ name: 'gpt-4.1-mini', configured: false });
+    expect(getOpenAIMealModel({})).toMatchObject({ name: 'gpt-6-luna', configured: false });
     expect(getServerOpenAIApiKey({ OPENAI_API_KEY: '  key  ' })).toBe('key');
     expect(getServerOpenAIApiKey({ OPENAI_API_KEY: ' ' })).toBeNull();
   });

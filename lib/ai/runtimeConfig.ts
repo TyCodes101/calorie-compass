@@ -2,7 +2,10 @@ import { getCalorieApiConfiguration, getFatSecretConfiguration } from '@/lib/nut
 
 type RuntimeEnv = Record<string, string | undefined>;
 
-const DEFAULT_MEAL_MODEL = 'gpt-4.1-mini';
+// gpt-4.1-mini is deprecated. GPT-6 Luna is OpenAI's current low-cost model: $0.10 / $0.01 cached /
+// $0.50 per 1M tokens against gpt-4.1-mini's $0.40 / $0.10 / $1.60 (developers.openai.com, Dec 2026).
+// Set OPENAI_MEAL_MODEL=gpt-4.1-mini to roll back without a code change.
+const DEFAULT_MEAL_MODEL = 'gpt-6-luna';
 
 function readNonEmpty(env: RuntimeEnv, key: string) {
   const value = env[key]?.trim();

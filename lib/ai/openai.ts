@@ -1,4 +1,5 @@
 import OpenAI from 'openai';
+import { modelSamplingOptions } from '@/lib/ai/modelParams';
 
 import { analyzeMealText } from '@/lib/ai/analyze';
 import { buildClarificationDecision } from '@/lib/ai/clarification';
@@ -115,7 +116,7 @@ export async function parseMealText(
   const completion = await measuredCompletion('/api/ai/parse-meal', model, options?.userHash ?? null, () => client.chat.completions.create({
     model,
     max_completion_tokens: 1_200,
-    temperature: 0.15,
+    ...modelSamplingOptions(model, { temperature: 0.15 }),
     response_format: { type: 'json_object' },
     messages: [
       {
